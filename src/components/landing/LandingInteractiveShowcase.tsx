@@ -88,7 +88,7 @@ export const LandingInteractiveShowcase: React.FC<{
             }`}
           >
             <FileCheck2 className="h-4 w-4" />
-            <span>3. Fair $Z$-Score Judging</span>
+            <span>3. Fair Z-Score Judging</span>
           </button>
 
           <button
@@ -305,7 +305,7 @@ export const LandingInteractiveShowcase: React.FC<{
                 Zero Jury Bias
               </span>
               <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
-                GAUSSIAN $Z$-SCORE FAIR JUDGING ENGINE
+                GAUSSIAN Z-SCORE FAIR JUDGING ENGINE
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 A harsh judge giving 6/10 shouldn&apos;t penalize a brilliant team, and an easy judge giving 10/10 shouldn&apos;t inflate mediocrity.
@@ -370,7 +370,7 @@ export const LandingInteractiveShowcase: React.FC<{
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Statistical $Z$-Score</div>
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Statistical Z-Score</div>
                     <div className="font-fortnite text-3xl text-blue-950 font-mono">
                       {Number(zScore) >= 0 ? `+${zScore}` : zScore}σ
                     </div>

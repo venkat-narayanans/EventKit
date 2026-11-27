@@ -313,7 +313,7 @@ export const HeroProductMockup: React.FC = () => {
                       FAIR JURY RUBRICS
                     </div>
                     <div className="text-xs font-bold text-slate-900">
-                      Gaussian $Z$-Score Leaderboard
+                      Gaussian Z-Score Leaderboard
                     </div>
                   </div>
                 </div>

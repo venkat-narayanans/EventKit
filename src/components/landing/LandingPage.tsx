@@ -323,7 +323,7 @@ export const LandingPage: React.FC = () => {
         {/* Concise Value Proposition */}
         <p className="text-sm sm:text-base md:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
           Eliminate chaotic Google Forms, Excel judge arguments, Canva certificate copy-pasting, and last-minute NAAC panic.
-          One unified platform for printable QR entrance posters, Git commit milestone verification, fair Gaussian $Z$-score rubrics, and automated IQAC accreditation dossiers.
+          One unified platform for printable QR entrance posters, Git commit milestone verification, fair Gaussian Z-score rubrics, and automated IQAC accreditation dossiers.
         </p>
 
         {/* Action Buttons */}
@@ -369,7 +369,7 @@ export const LandingPage: React.FC = () => {
               0.0%
             </div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mt-0.5">
-              Jury Bias ($Z$-Score)
+              Jury Bias (Z-Score)
             </div>
           </div>
           <div>
@@ -492,7 +492,7 @@ export const LandingPage: React.FC = () => {
               <div className="flex items-start gap-2.5">
                 <span className="text-blue-600 font-bold text-sm">✓</span>
                 <span>
-                  <strong>Gaussian $Z$-Score Fair Normalization</strong> statistically equalizing judge grading curves so true merit always wins.
+                  <strong>Gaussian Z-Score Fair Normalization</strong> statistically equalizing judge grading curves so true merit always wins.
                 </span>
               </div>
               <div className="flex items-start gap-2.5">
@@ -603,10 +603,10 @@ export const LandingPage: React.FC = () => {
                 <Card3ZScoreSvg />
               </div>
               <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition">
-                Custom Rubrics & $Z$-Score Normalization
+                Custom Rubrics & Z-Score Normalization
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Design event-specific evaluation criteria. Automated Gaussian $Z$-score normalization neutralizes harsh vs lenient judge grading curves.
+                Design event-specific evaluation criteria. Automated Gaussian Z-score normalization neutralizes harsh vs lenient judge grading curves.
               </p>
             </div>
             <div className="text-[11px] font-bold text-blue-600 pt-1">
@@ -704,10 +704,10 @@ export const LandingPage: React.FC = () => {
                 3
               </span>
               <h3 className="font-fortnite text-lg text-blue-950 uppercase">
-                Audit Git & Fair $Z$-Score
+                Audit Git & Fair Z-Score
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Enforce 3-stage milestone checkpoints. Review code velocity and let the Gaussian $Z$-score engine normalize judge rating curves.
+                Enforce 3-stage milestone checkpoints. Review code velocity and let the Gaussian Z-score engine normalize judge rating curves.
               </p>
             </div>
 
@@ -1069,7 +1069,7 @@ export const LandingPage: React.FC = () => {
                 </li>
                 <li>
                   <a href="#showcase" className="hover:text-blue-600 transition">
-                    $Z$-Score Judging
+                    Z-Score Judging
                   </a>
                 </li>
                 <li>

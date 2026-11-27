@@ -136,7 +136,7 @@ export const LandingCalculator: React.FC<{
             </div>
             <div className="space-y-0.5">
               <div className="text-[10px] text-slate-400 font-bold uppercase">Judge Bias Conflicts</div>
-              <div className="font-bold text-emerald-700">0.0% ($Z$-score)</div>
+              <div className="font-bold text-emerald-700">0.0% (Z-score)</div>
             </div>
             <div className="space-y-0.5">
               <div className="text-[10px] text-slate-400 font-bold uppercase">NAAC IQAC Prep</div>
