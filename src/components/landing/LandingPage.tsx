@@ -126,67 +126,88 @@ export const LandingPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-600 selection:text-white overflow-x-hidden">
-      {/* 1. TOP APPLICATION NAVIGATION */}
-      <header className="sticky top-0 z-50 w-full border-b border-blue-100 bg-white/95 backdrop-blur-md">
+    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-600 selection:text-white overflow-x-clip">
+      {/* 1. TOP APPLICATION NAVIGATION (APPLE GLASSMORPHISM THEME) */}
+      <header className="fixed top-0 inset-x-0 z-50 w-full apple-glass transition-all duration-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           {/* Logo & Campus Live Badge */}
           <div className="flex items-center gap-3">
             <div
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="flex items-center gap-2.5 cursor-pointer"
+              className="flex items-center gap-2.5 cursor-pointer group"
             >
-              <div className="h-9 w-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-fortnite text-2xl shadow-sm shadow-blue-500/20">
+              <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-fortnite text-xl shadow-[0_2px_8px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.4)] transition-transform duration-200 group-hover:scale-105">
                 F
               </div>
-              <span className="font-fortnite text-2xl tracking-wide text-blue-950 uppercase">
+              <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
                 FESTRA<span className="text-blue-600">.</span>
               </span>
             </div>
 
-            {/* Live Campus Beacon */}
-            <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/70 px-2.5 py-0.5 text-[10px] font-bold text-blue-700">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            {/* Live Campus Beacon - Apple Glass Pill */}
+            <div className="hidden lg:flex items-center gap-2 rounded-full apple-glass-pill px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-xs">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]" />
+              </span>
               <span>2 Tracks Active</span>
             </div>
           </div>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-xs font-bold text-slate-600 uppercase tracking-wider">
-            <a href="#features" className="hover:text-blue-600 transition">
+          {/* Desktop Navigation Links - Apple Title Case with Frosted Hover */}
+          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 text-[13px] font-medium text-slate-600">
+            <a
+              href="#features"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
               Features
             </a>
-            <a href="#showcase" className="hover:text-blue-600 transition">
+            <a
+              href="#showcase"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
               Live Showcase
             </a>
-            <a href="#how-it-works" className="hover:text-blue-600 transition">
+            <a
+              href="#how-it-works"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
               How It Works
             </a>
-            <a href="#comparison" className="hover:text-blue-600 transition">
+            <a
+              href="#comparison"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
               Comparison
             </a>
-            <a href="#calculator" className="hover:text-blue-600 transition">
+            <a
+              href="#calculator"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
               Calculator
             </a>
-            <a href="#faq" className="hover:text-blue-600 transition">
+            <a
+              href="#faq"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
               FAQ
             </a>
           </nav>
 
-          {/* Header Action Buttons */}
+          {/* Header Action Buttons - Apple Frosted & Vibrant Blue Pills */}
           <div className="hidden sm:flex items-center gap-2.5">
             <button
               onClick={() => setViewMode("portal")}
-              className="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition"
+              className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150"
             >
               Student Portal
             </button>
             <button
               onClick={() => setViewMode("dashboard")}
-              className="px-4 py-1.5 rounded-xl bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition shadow-sm shadow-blue-600/25 flex items-center gap-1.5"
+              className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group"
             >
               <span>Launch Workspace</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
             </button>
           </div>
 
@@ -194,78 +215,78 @@ export const LandingPage: React.FC = () => {
           <div className="flex sm:hidden items-center gap-2">
             <button
               onClick={() => setViewMode("dashboard")}
-              className="px-3 py-1 rounded-xl bg-blue-600 text-[11px] font-bold text-white"
+              className="rounded-full bg-blue-600 px-3.5 py-1 text-xs font-semibold text-white shadow-sm"
             >
               Workspace
             </button>
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-xl text-slate-600 hover:bg-slate-100"
+              className="p-2 rounded-full apple-glass-pill text-slate-700 hover:bg-white/80 active:scale-95 transition-all"
               aria-label="Toggle Navigation Menu"
             >
               {isMobileMenuOpen ? (
-                <X className="h-5 w-5" />
+                <X className="h-4.5 w-4.5" />
               ) : (
-                <Menu className="h-5 w-5" />
+                <Menu className="h-4.5 w-4.5" />
               )}
             </button>
           </div>
         </div>
 
-        {/* Responsive Mobile Drawer */}
+        {/* Responsive Mobile Drawer - Apple Glass Sheet */}
         {isMobileMenuOpen && (
-          <div className="sm:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3 shadow-lg">
-            <nav className="flex flex-col gap-2.5 text-xs font-bold text-slate-700 uppercase">
+          <div className="sm:hidden border-t border-black/[0.06] bg-white/85 backdrop-blur-2xl px-5 py-4 space-y-3 shadow-2xl">
+            <nav className="flex flex-col gap-1 text-[14px] font-medium text-slate-700">
               <a
-                href="#comparison"
+                href="#features"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="py-1.5 hover:text-blue-600"
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
-                Comparison
+                Features
               </a>
               <a
                 href="#showcase"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="py-1.5 hover:text-blue-600"
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
                 Live Interactive Showcase
               </a>
               <a
                 href="#how-it-works"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="py-1.5 hover:text-blue-600"
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
                 How It Works
               </a>
               <a
-                href="#features"
+                href="#comparison"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="py-1.5 hover:text-blue-600"
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
-                Features
+                Comparison
               </a>
               <a
                 href="#calculator"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="py-1.5 hover:text-blue-600"
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
                 Sanity Calculator
               </a>
               <a
                 href="#faq"
                 onClick={() => setIsMobileMenuOpen(false)}
-                className="py-1.5 hover:text-blue-600"
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
                 FAQ
               </a>
             </nav>
-            <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+            <div className="pt-2 border-t border-black/[0.06] flex flex-col gap-2">
               <button
                 onClick={() => {
                   setIsMobileMenuOpen(false);
                   setViewMode("portal");
                 }}
-                className="w-full py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 text-center"
+                className="w-full py-2.5 rounded-full apple-glass-pill text-[13px] font-medium text-slate-800 text-center active:scale-98 transition"
               >
                 Open Student Portal
               </button>
@@ -274,7 +295,7 @@ export const LandingPage: React.FC = () => {
                   setIsMobileMenuOpen(false);
                   setViewMode("dashboard");
                 }}
-                className="w-full py-2.5 rounded-xl bg-blue-600 text-xs font-bold text-white text-center shadow-sm"
+                className="w-full py-2.5 rounded-full bg-gradient-to-b from-blue-600 to-blue-700 text-[13px] font-medium text-white text-center shadow-[0_2px_8px_rgba(37,99,235,0.3)] active:scale-98 transition"
               >
                 Launch Organizer Workspace
               </button>
@@ -284,7 +305,7 @@ export const LandingPage: React.FC = () => {
       </header>
 
       {/* 2. HERO SECTION */}
-      <section className="relative px-4 pt-10 sm:pt-16 pb-12 sm:pb-20 max-w-5xl mx-auto text-center space-y-6 overflow-hidden">
+      <section className="relative px-4 pt-24 sm:pt-28 pb-12 sm:pb-20 max-w-5xl mx-auto text-center space-y-6 overflow-hidden">
         {/* Subtle Ambient Radial Glow */}
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-blue-50/60 rounded-full blur-3xl pointer-events-none -z-10" />
 
