@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import {
   ShieldCheck,
@@ -37,8 +37,7 @@ import { HeroProductMockup } from "./HeroProductMockup";
 import { LandingInteractiveShowcase } from "./LandingInteractiveShowcase";
 
 export const LandingPage: React.FC = () => {
-  const { setViewMode, events, selectedEventId } = useStore();
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
+  const { setViewMode } = useStore();
 
   // Mobile Menu State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -51,50 +50,62 @@ export const LandingPage: React.FC = () => {
   // FAQ Accordion Open State (index of open item or null)
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  // Auth Section State
-  const [authTab, setAuthTab] = useState<"organizer" | "student">("organizer");
+  // Auth Section State ("signup" | "login") & Selected Plan
+  const [authTab, setAuthTab] = useState<"signup" | "login">("signup");
+  const [selectedPlan, setSelectedPlan] = useState<"single" | "pro" | "enterprise">("pro");
 
-  // Organizer Form State
-  const [orgCollege, setOrgCollege] = useState(
-    "National Institute of Technology, Trichy"
-  );
-  const [orgEmail, setOrgEmail] = useState("coordinator@nitt.edu");
-  const [orgPassword, setOrgPassword] = useState("••••••••");
+  // Create Account Form State
+  const [signupOrg, setSignupOrg] = useState("");
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
 
-  // Student Form State
-  const [studentSquad, setStudentSquad] = useState("Nexus Protocol");
-  const [studentEmail, setStudentEmail] = useState("aditya@nitt.edu");
-  const [ticketSearchCode, setTicketSearchCode] = useState("");
+  // Log In Form State
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
 
-  // Keyboard shortcut listener ('o' -> Organizer, 's' -> Student Portal)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input or textarea
-      if (
-        document.activeElement?.tagName === "INPUT" ||
-        document.activeElement?.tagName === "TEXTAREA"
-      ) {
-        return;
-      }
-      if (e.key === "o" || e.key === "O") {
-        setViewMode("dashboard");
-      } else if (e.key === "s" || e.key === "S") {
-        setViewMode("portal");
-      }
-    };
+  const goToAuth = (tab: "signup" | "login", plan?: "single" | "pro" | "enterprise") => {
+    setAuthTab(tab);
+    setAuthError(null);
+    if (plan) setSelectedPlan(plan);
+    setIsMobileMenuOpen(false);
+    const el = document.getElementById("auth");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [setViewMode]);
+  const scrollToPricing = () => {
+    setIsMobileMenuOpen(false);
+    const el = document.getElementById("pricing");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
+  };
 
-  const handleOrganizerSignIn = (e: React.FormEvent) => {
+  const handleCreateAccount = (e: React.FormEvent) => {
     e.preventDefault();
+    setAuthError(null);
+    if (!signupOrg.trim() || !signupName.trim() || !signupEmail.trim()) {
+      setAuthError("Please fill in your institution, name, and email address.");
+      return;
+    }
+    if (signupPassword.length < 6) {
+      setAuthError("Password must be at least 6 characters.");
+      return;
+    }
     setViewMode("dashboard");
   };
 
-  const handleStudentGo = (e: React.FormEvent) => {
+  const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    setViewMode("portal");
+    setAuthError(null);
+    if (!loginEmail.trim() || loginPassword.length < 6) {
+      setAuthError("Please enter a valid email and password (min 6 characters).");
+      return;
+    }
+    setViewMode("dashboard");
   };
 
   const faqItems = [
@@ -171,6 +182,12 @@ export const LandingPage: React.FC = () => {
               Comparison
             </a>
             <a
+              href="#pricing"
+              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+            >
+              Pricing
+            </a>
+            <a
               href="#faq"
               className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
             >
@@ -181,16 +198,16 @@ export const LandingPage: React.FC = () => {
           {/* Header Action Buttons - Apple Frosted & Vibrant Blue Pills */}
           <div className="hidden sm:flex items-center gap-2.5">
             <button
-              onClick={() => setViewMode("portal")}
+              onClick={() => goToAuth("login")}
               className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150"
             >
-              Student Portal
+              Log In
             </button>
             <button
-              onClick={() => setViewMode("dashboard")}
+              onClick={() => goToAuth("signup")}
               className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group"
             >
-              <span>Launch Workspace</span>
+              <span>Create Account</span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
             </button>
           </div>
@@ -198,10 +215,10 @@ export const LandingPage: React.FC = () => {
           {/* Mobile Menu Hamburger Toggle */}
           <div className="flex sm:hidden items-center gap-2">
             <button
-              onClick={() => setViewMode("dashboard")}
+              onClick={() => goToAuth("signup")}
               className="rounded-full bg-blue-600 px-3.5 py-1 text-xs font-semibold text-white shadow-sm"
             >
-              Workspace
+              Get Started
             </button>
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -250,6 +267,13 @@ export const LandingPage: React.FC = () => {
                 Comparison
               </a>
               <a
+                href="#pricing"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
+              >
+                Pricing
+              </a>
+              <a
                 href="#faq"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
@@ -259,22 +283,16 @@ export const LandingPage: React.FC = () => {
             </nav>
             <div className="pt-2 border-t border-black/[0.06] flex flex-col gap-2">
               <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setViewMode("portal");
-                }}
+                onClick={() => goToAuth("login")}
                 className="w-full py-2.5 rounded-full apple-glass-pill text-[13px] font-medium text-slate-800 text-center active:scale-98 transition"
               >
-                Open Student Portal
+                Log In
               </button>
               <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setViewMode("dashboard");
-                }}
+                onClick={() => goToAuth("signup")}
                 className="w-full py-2.5 rounded-full bg-gradient-to-b from-blue-600 to-blue-700 text-[13px] font-medium text-white text-center shadow-[0_2px_8px_rgba(37,99,235,0.3)] active:scale-98 transition"
               >
-                Launch Organizer Workspace
+                Create Account
               </button>
             </div>
           </div>
@@ -306,29 +324,24 @@ export const LandingPage: React.FC = () => {
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           <button
-            onClick={() => setViewMode("dashboard")}
+            onClick={() => goToAuth("signup")}
             className="rounded-xl bg-blue-600 px-6 sm:px-7 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-lg shadow-blue-600/25 flex items-center gap-2"
           >
-            <span>Launch Organizer Workspace</span>
+            <span>Get Started — Create Account</span>
             <ArrowRight className="h-4 w-4" />
           </button>
 
           <button
-            onClick={() => setViewMode("portal")}
+            onClick={scrollToPricing}
             className="rounded-xl border border-slate-300 bg-white px-6 sm:px-7 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition shadow-sm"
           >
-            Explore Student Registration Portal
+            View Plans & Pricing
           </button>
-        </div>
-
-        {/* Keyboard hint */}
-        <div className="text-[11px] text-slate-400 hidden sm:block">
-          Quick Navigation: Press <kbd className="font-mono bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-slate-600 font-bold">O</kbd> for Organizer Workspace • <kbd className="font-mono bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-slate-600 font-bold">S</kbd> for Student Portal
         </div>
 
         {/* HERO PRODUCT PREVIEW: AUTHENTIC LIVE FESTRA OPERATIONS CONSOLE */}
         <div className="pt-4 sm:pt-6">
-          <HeroProductMockup />
+          <HeroProductMockup onActionClick={() => goToAuth("signup")} />
         </div>
 
         {/* Quick Verified Metrics Strip */}
@@ -504,8 +517,8 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <LandingInteractiveShowcase
-          onLaunchOrganizer={() => setViewMode("dashboard")}
-          onOpenStudentPortal={() => setViewMode("portal")}
+          onLaunchOrganizer={() => goToAuth("signup")}
+          onOpenStudentPortal={() => goToAuth("signup")}
         />
       </section>
 
@@ -753,85 +766,292 @@ export const LandingPage: React.FC = () => {
         )}
       </section>
 
-      {/* 8. FAST WORKSPACE SIGN-IN & DEMO LAUNCH HUB */}
+      {/* 8. TRANSPARENT INSTITUTIONAL PRICING */}
+      <section id="pricing" className="px-4 py-16 max-w-6xl mx-auto space-y-10">
+        <div className="text-center space-y-2 max-w-2xl mx-auto">
+          <span className="text-[11px] font-fortnite uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+            SIMPLE, TRANSPARENT PRICING
+          </span>
+          <h2 className="font-fortnite text-3xl sm:text-4xl text-blue-950 uppercase tracking-wide">
+            PAY PER FEST OR LICENSE YOUR CAMPUS
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            No hidden per-student fees. Create an organizer account, choose your plan, and launch your entire technical fest in minutes.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+          {/* Plan 1: Single Event Pass */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-7 space-y-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div className="space-y-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Single Event Pass
+                </div>
+                <div className="mt-2 flex items-baseline gap-1">
+                  <span className="font-fortnite text-4xl text-slate-900">₹2,999</span>
+                  <span className="text-xs font-medium text-slate-500">/ event</span>
+                </div>
+                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                  Ideal for standalone department hackathons, coding sprints, or paper symposiums.
+                </p>
+              </div>
+              <ul className="space-y-2.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>1 Event Track (up to 150 squads)</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Printable A4 Notice Board QR Poster</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Digital Admit Passes &amp; Gate Scanner</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Custom Canva Certificate Studio</span>
+                </li>
+              </ul>
+            </div>
+            <button
+              onClick={() => goToAuth("signup", "single")}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 hover:border-slate-400 transition"
+            >
+              Get Single Event Pass
+            </button>
+          </div>
+
+          {/* Plan 2: Campus Pro (Most Popular) */}
+          <div className="rounded-3xl border-2 border-blue-600 bg-white p-7 space-y-6 flex flex-col justify-between shadow-xl shadow-blue-600/10 relative overflow-hidden">
+            <div className="absolute top-0 right-0 bg-blue-600 text-white font-fortnite text-[10px] uppercase px-4 py-1 rounded-bl-xl tracking-wider">
+              MOST POPULAR
+            </div>
+            <div className="space-y-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                  Campus Pro
+                </div>
+                <div className="mt-2 flex items-baseline gap-1">
+                  <span className="font-fortnite text-4xl text-blue-950">₹9,999</span>
+                  <span className="text-xs font-medium text-slate-500">/ semester</span>
+                </div>
+                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                  Full operating system for annual college tech fests, IEEE branches, and technical councils.
+                </p>
+              </div>
+              <ul className="space-y-2.5 text-xs text-slate-700 pt-2 border-t border-blue-100">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span><strong>Unlimited</strong> Event Tracks &amp; Squads</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Git Commit Radar &amp; 3-Stage Checkpoints</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Gaussian Z-Score Fair Judging Engine</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>1-Click Bulk Winner Certs &amp; Email Dispatch</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Automated NAAC 3.3.2 &amp; 5.3.3 IQAC Dossier</span>
+                </li>
+              </ul>
+            </div>
+            <button
+              onClick={() => goToAuth("signup", "pro")}
+              className="w-full rounded-xl bg-blue-600 py-3 text-xs font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 flex items-center justify-center gap-1.5"
+            >
+              <span>Create Account &amp; Subscribe</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Plan 3: University Enterprise */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-7 space-y-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div className="space-y-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  University License
+                </div>
+                <div className="mt-2 flex items-baseline gap-1">
+                  <span className="font-fortnite text-4xl text-slate-900">Custom</span>
+                  <span className="text-xs font-medium text-slate-500">/ year</span>
+                </div>
+                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
+                  Multi-campus &amp; multi-department deployment with dedicated IQAC compliance onboarding.
+                </p>
+              </div>
+              <ul className="space-y-2.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Everything in Campus Pro</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Unlimited Faculty &amp; Judge Seats</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Custom College Domain &amp; Branding</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>Dedicated Fest-Day Priority Support</span>
+                </li>
+              </ul>
+            </div>
+            <button
+              onClick={() => goToAuth("signup", "enterprise")}
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 hover:border-slate-400 transition"
+            >
+              Request Institutional License
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 9. CREATE ACCOUNT & LOG IN */}
       <section id="auth" className="px-4 py-16 max-w-xl mx-auto">
         <div className="rounded-3xl border border-blue-200 bg-white p-6 sm:p-8 shadow-xl shadow-blue-500/5 space-y-6">
           {/* Section Header */}
           <div className="text-center space-y-1">
             <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              ENTER FESTRA WORKSPACE
+              {authTab === "signup" ? "CREATE YOUR FESTRA ACCOUNT" : "SIGN IN TO YOUR ACCOUNT"}
             </h2>
             <p className="text-xs text-slate-500">
-              Select your role below to manage your event or access your squad pass.
+              {authTab === "signup"
+                ? "Set up your institution account and select your plan to begin."
+                : "Welcome back. Enter your credentials to access your events."}
             </p>
           </div>
 
           {/* Clean Segmented Tab Switcher */}
           <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
             <button
-              onClick={() => setAuthTab("organizer")}
+              type="button"
+              onClick={() => {
+                setAuthTab("signup");
+                setAuthError(null);
+              }}
               className={`flex-1 py-2 rounded-lg transition ${
-                authTab === "organizer"
+                authTab === "signup"
                   ? "bg-white text-blue-600 shadow-sm"
                   : "hover:text-slate-900"
               }`}
             >
-              College Event Organizer
+              Create Account
             </button>
             <button
-              onClick={() => setAuthTab("student")}
+              type="button"
+              onClick={() => {
+                setAuthTab("login");
+                setAuthError(null);
+              }}
               className={`flex-1 py-2 rounded-lg transition ${
-                authTab === "student"
+                authTab === "login"
                   ? "bg-white text-blue-600 shadow-sm"
                   : "hover:text-slate-900"
               }`}
             >
-              Participant / Student
+              Log In
             </button>
           </div>
 
-          {/* TAB 1: ORGANIZER SIGN IN */}
-          {authTab === "organizer" && (
-            <form onSubmit={handleOrganizerSignIn} className="space-y-4 text-xs">
+          {authError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+              {authError}
+            </div>
+          )}
+
+          {/* TAB 1: CREATE ACCOUNT */}
+          {authTab === "signup" && (
+            <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
+              <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+                    Selected Plan
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {selectedPlan === "single"
+                      ? "Single Event Pass — ₹2,999 / event"
+                      : selectedPlan === "enterprise"
+                      ? "University License — Custom"
+                      : "Campus Pro — ₹9,999 / semester"}
+                  </span>
+                </div>
+                <a
+                  href="#pricing"
+                  className="text-[11px] font-bold text-blue-600 hover:underline"
+                >
+                  Change
+                </a>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Building className="h-3.5 w-3.5 text-blue-600" />
-                  <span>College / Department / Club</span>
+                  <span>College / Institution / Organization</span>
                 </label>
                 <input
                   type="text"
                   required
-                  value={orgCollege}
-                  onChange={(e) => setOrgCollege(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  placeholder="e.g. National Institute of Technology"
+                  value={signupOrg}
+                  onChange={(e) => setSignupOrg(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                  <User className="h-3.5 w-3.5 text-blue-600" />
+                  <span>Organizer Full Name</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Priya Nair"
+                  value={signupName}
+                  onChange={(e) => setSignupName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Official Institutional Email</span>
+                  <span>Official Email Address</span>
                 </label>
                 <input
                   type="email"
                   required
-                  value={orgEmail}
-                  onChange={(e) => setOrgEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  placeholder="coordinator@college.edu"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Access Password / Coordinator PIN</span>
+                  <span>Password</span>
                 </label>
                 <input
                   type="password"
                   required
-                  value={orgPassword}
-                  onChange={(e) => setOrgPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  minLength={6}
+                  placeholder="Minimum 6 characters"
+                  value={signupPassword}
+                  onChange={(e) => setSignupPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
 
@@ -839,50 +1059,42 @@ export const LandingPage: React.FC = () => {
                 type="submit"
                 className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2"
               >
-                Sign In & Launch Organizer Workspace
+                Create Account &amp; Continue
               </button>
-
-              <div className="text-center text-[11px] text-slate-500 pt-1">
-                Demo mode active: Click to immediately open the full organizer dashboard.
-              </div>
             </form>
           )}
 
-          {/* TAB 2: STUDENT SQUAD PORTAL */}
-          {authTab === "student" && (
-            <form onSubmit={handleStudentGo} className="space-y-4 text-xs">
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold">Active Track</label>
-                <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-medium">
-                  {currentEvent.title}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <User className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Squad / Team Name</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={studentSquad}
-                  onChange={(e) => setStudentSquad(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
-                />
-              </div>
-
+          {/* TAB 2: LOG IN */}
+          {authTab === "login" && (
+            <form onSubmit={handleLogin} className="space-y-4 text-xs">
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Team Leader Email</span>
+                  <span>Email Address</span>
                 </label>
                 <input
                   type="email"
                   required
-                  value={studentEmail}
-                  onChange={(e) => setStudentEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  placeholder="you@college.edu"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-blue-600" />
+                  <span>Password</span>
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="Enter your password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
 
@@ -890,31 +1102,8 @@ export const LandingPage: React.FC = () => {
                 type="submit"
                 className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2"
               >
-                Access Squad Registration & Admit Pass
+                Log In
               </button>
-
-              {/* Ticket Search Shortcut */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <label className="text-[11px] font-semibold text-slate-500">
-                  Already have an issued ticket ID?
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="e.g. CF-TKT-6751"
-                    value={ticketSearchCode}
-                    onChange={(e) => setTicketSearchCode(e.target.value)}
-                    className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono uppercase focus:outline-none focus:border-blue-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("portal")}
-                    className="px-3.5 py-2 rounded-xl border border-blue-200 text-blue-600 text-xs font-bold hover:bg-blue-50 transition"
-                  >
-                    Lookup Pass
-                  </button>
-                </div>
-              </div>
             </form>
           )}
         </div>
@@ -984,17 +1173,17 @@ export const LandingPage: React.FC = () => {
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
-              onClick={() => setViewMode("dashboard")}
+              onClick={() => goToAuth("signup")}
               className="rounded-xl bg-blue-600 px-7 py-3.5 text-sm font-bold text-white hover:bg-blue-500 transition shadow-lg shadow-blue-500/30 flex items-center gap-2"
             >
-              <span>Launch Organizer Workspace</span>
+              <span>Create Account &amp; Get Started</span>
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
-              onClick={() => setViewMode("portal")}
+              onClick={scrollToPricing}
               className="rounded-xl border border-white/20 bg-white/10 backdrop-blur-sm px-6 py-3.5 text-sm font-bold text-white hover:bg-white/20 transition"
             >
-              Explore Student Registration
+              View Plans &amp; Pricing
             </button>
           </div>
         </div>
@@ -1089,12 +1278,18 @@ export const LandingPage: React.FC = () => {
               <p className="text-slate-600 leading-relaxed text-[11px]">
                 Engineered for college technical fest coordinators, club leads, and academic institutions across India.
               </p>
-              <div className="pt-1">
+              <div className="pt-1 flex items-center gap-2">
                 <button
-                  onClick={() => setViewMode("dashboard")}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-blue-600 text-xs font-bold hover:bg-blue-50 transition"
+                  onClick={() => goToAuth("signup")}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
                 >
-                  Enter Demo Workspace →
+                  Create Account →
+                </button>
+                <button
+                  onClick={() => goToAuth("login")}
+                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition"
+                >
+                  Log In
                 </button>
               </div>
             </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useStore } from "@/lib/store";
 import {
   ShieldCheck,
   QrCode,
@@ -22,8 +21,9 @@ import {
   FileText,
 } from "lucide-react";
 
-export const HeroProductMockup: React.FC = () => {
-  const { setViewMode, events, selectedEventId } = useStore();
+export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
+  onActionClick,
+}) => {
   const [activeTab, setActiveTab] = useState<"overview" | "roster" | "judging">("overview");
 
   return (
@@ -97,7 +97,7 @@ export const HeroProductMockup: React.FC = () => {
 
           <div className="hidden sm:flex items-center gap-2 text-xs">
             <button
-              onClick={() => setViewMode("dashboard")}
+              onClick={onActionClick}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-600 transition"
               title="Open Printable A4 Notice Board Poster"
             >
@@ -105,7 +105,7 @@ export const HeroProductMockup: React.FC = () => {
               <span>Print A4 Poster</span>
             </button>
             <button
-              onClick={() => setViewMode("dashboard")}
+              onClick={onActionClick}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-600 transition"
               title="Generate NAAC IQAC Compliance Dossier"
             >
@@ -224,7 +224,7 @@ export const HeroProductMockup: React.FC = () => {
                 </div>
               </div>
               <button
-                onClick={() => setViewMode("dashboard")}
+                onClick={onActionClick}
                 className="shrink-0 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg px-2.5 py-1.5 transition"
               >
                 View Poster →
@@ -380,7 +380,7 @@ export const HeroProductMockup: React.FC = () => {
                   Winner Certificates & NAAC Dossier automatically synced
                 </span>
                 <button
-                  onClick={() => setViewMode("dashboard")}
+                  onClick={onActionClick}
                   className="font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-0.5"
                 >
                   <span>Open Certificate Studio</span>
