@@ -16,7 +16,7 @@ import { StudentPortal } from "@/components/portal/StudentPortal";
 import { LandingPage } from "@/components/landing/LandingPage";
 
 export default function HomePage() {
-  const { viewMode, setViewMode, activeSection, setSelectedEventId } = useStore();
+  const { viewMode, setViewMode, activeSection, setSelectedEventId, currentUser } = useStore();
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
 
@@ -73,7 +73,7 @@ export default function HomePage() {
     setQrInitialEventId(null);
   };
 
-  if (viewMode === "landing") {
+  if (viewMode === "landing" || (viewMode === "dashboard" && !currentUser)) {
     return (
       <>
         <LandingPage />

@@ -37,7 +37,7 @@ import { HeroProductMockup } from "./HeroProductMockup";
 import { LandingInteractiveShowcase } from "./LandingInteractiveShowcase";
 
 export const LandingPage: React.FC = () => {
-  const { setViewMode } = useStore();
+  const { setViewMode, currentUser, registerAccount, loginAccount, logout } = useStore();
 
   // Mobile Menu State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -95,7 +95,16 @@ export const LandingPage: React.FC = () => {
       setAuthError("Password must be at least 6 characters.");
       return;
     }
-    setViewMode("dashboard");
+    const res = registerAccount({
+      email: signupEmail,
+      password: signupPassword,
+      name: signupName,
+      institution: signupOrg,
+      plan: selectedPlan,
+    });
+    if (!res.ok) {
+      setAuthError(res.error || "Could not create account.");
+    }
   };
 
   const handleLogin = (e: React.FormEvent) => {
@@ -105,7 +114,20 @@ export const LandingPage: React.FC = () => {
       setAuthError("Please enter a valid email and password (min 6 characters).");
       return;
     }
-    setViewMode("dashboard");
+    const res = loginAccount(loginEmail, loginPassword);
+    if (!res.ok) {
+      setAuthError(res.error || "Invalid email or password.");
+    }
+  };
+
+  const handleQuickTestLogin = () => {
+    setAuthError(null);
+    setLoginEmail("test@festra.app");
+    setLoginPassword("Test@123");
+    const res = loginAccount("test@festra.app", "Test@123");
+    if (!res.ok) {
+      setAuthError(res.error || "Test login failed.");
+    }
   };
 
   const faqItems = [
@@ -197,19 +219,39 @@ export const LandingPage: React.FC = () => {
 
           {/* Header Action Buttons - Apple Frosted & Vibrant Blue Pills */}
           <div className="hidden sm:flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <button
-              onClick={() => goToAuth("login")}
-              className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150 whitespace-nowrap"
-            >
-              Log In
-            </button>
-            <button
-              onClick={() => goToAuth("signup")}
-              className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
-            >
-              <span>Create Account</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
-            </button>
+            {currentUser ? (
+              <>
+                <button
+                  onClick={() => setViewMode("dashboard")}
+                  className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
+                >
+                  <span>Dashboard ({currentUser.name})</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
+                </button>
+                <button
+                  onClick={logout}
+                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50/80 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150 whitespace-nowrap"
+                >
+                  Log Out
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => goToAuth("login")}
+                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150 whitespace-nowrap"
+                >
+                  Log In
+                </button>
+                <button
+                  onClick={() => goToAuth("signup")}
+                  className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
+                >
+                  <span>Create Account</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
+                </button>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Hamburger Toggle */}
@@ -1104,6 +1146,23 @@ export const LandingPage: React.FC = () => {
               >
                 Log In
               </button>
+
+              {/* Quick Test Account Helper */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
+                <div className="text-[11px] text-slate-600">
+                  <div className="font-bold text-slate-800">Test Account</div>
+                  <div className="font-mono text-[10px] text-slate-500">
+                    test@festra.app • Test@123
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleQuickTestLogin}
+                  className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 transition"
+                >
+                  Quick Test Login
+                </button>
+              </div>
             </form>
           )}
         </div>

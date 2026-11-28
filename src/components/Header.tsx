@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ChevronDown,
   QrCode,
+  LogOut,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -30,6 +31,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
     selectedEventId,
     setSelectedEventId,
     resetAll,
+    currentUser,
+    logout,
   } = useStore();
 
   const sections = [
@@ -66,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             <select
               value={selectedEventId}
               onChange={(e) => setSelectedEventId(e.target.value)}
-              className="appearance-none rounded-full apple-glass-pill px-3.5 py-1.5 pr-8 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[220px] truncate transition shadow-xs"
+              className="appearance-none rounded-full apple-glass-pill px-3 py-1.5 pr-7 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none cursor-pointer max-w-[110px] sm:max-w-[140px] lg:max-w-[200px] truncate transition shadow-xs"
             >
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
@@ -120,16 +123,16 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           </button>
         </div>
 
-        {/* Right: QR Code Pass & Reset Action */}
-        <div className="flex items-center gap-1.5">
+        {/* Right: QR Code Pass, Reset & Log Out */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {onOpenQrModal && (
             <button
               onClick={onOpenQrModal}
               title="Generate Student Registration QR Code"
-              className="flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/70 backdrop-blur-md px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-blue-700 hover:bg-blue-100/80 transition active:scale-95 shadow-xs"
+              className="flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/70 backdrop-blur-md px-2.5 lg:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-blue-700 hover:bg-blue-100/80 transition active:scale-95 shadow-xs"
             >
-              <QrCode className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Registration QR</span>
+              <QrCode className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden lg:inline">Registration QR</span>
             </button>
           )}
 
@@ -144,6 +147,15 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           >
             <RefreshCw className="h-3 w-3" />
             <span className="hidden md:inline">Reset</span>
+          </button>
+
+          <button
+            onClick={logout}
+            title={currentUser ? `Log out (${currentUser.email})` : "Log out"}
+            className="flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50/70 backdrop-blur-md px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-rose-700 hover:bg-rose-100/80 transition active:scale-95 shadow-xs whitespace-nowrap"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log Out</span>
           </button>
         </div>
       </div>

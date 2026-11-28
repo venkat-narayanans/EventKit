@@ -125,7 +125,42 @@ const DEFAULT_CERT_CONFIG: CertificateConfig = {
   elements: CERTIFICATE_TEMPLATES[0].config.elements.map((e) => ({ ...e })),
 };
 
+export interface OrganizerAccount {
+  id: string;
+  email: string;
+  password: string;
+  name: string;
+  institution: string;
+  plan: "single" | "pro" | "enterprise";
+  createdAt: string;
+}
+
+const INITIAL_TEST_ACCOUNTS: OrganizerAccount[] = [
+  {
+    id: "acc-test-1",
+    email: "test@festra.app",
+    password: "Test@123",
+    name: "Test Organizer",
+    institution: "FESTRA Test University",
+    plan: "pro",
+    createdAt: "2026-11-01T00:00:00Z",
+  },
+];
+
 interface FestraStore {
+  // Authentication State
+  accounts: OrganizerAccount[];
+  currentUser: Omit<OrganizerAccount, "password"> | null;
+  registerAccount: (data: {
+    email: string;
+    password: string;
+    name: string;
+    institution: string;
+    plan: "single" | "pro" | "enterprise";
+  }) => { ok: boolean; error?: string };
+  loginAccount: (email: string, password: string) => { ok: boolean; error?: string };
+  logout: () => void;
+
   // Navigation & Workspace State
   viewMode: "landing" | "dashboard" | "portal"; // landing = fortnite theme landing page; dashboard = organizer tool; portal = student participant view
   setViewMode: (mode: "landing" | "dashboard" | "portal") => void;
@@ -202,6 +237,56 @@ interface FestraStore {
 export const useStore = create<FestraStore>()(
   persist(
     (set, get) => ({
+      accounts: INITIAL_TEST_ACCOUNTS,
+      currentUser: null,
+      registerAccount: ({ email, password, name, institution, plan }) => {
+        const normalizedEmail = email.trim().toLowerCase();
+        const existing = get().accounts.find(
+          (a) => a.email.toLowerCase() === normalizedEmail
+        );
+        if (existing) {
+          return {
+            ok: false,
+            error: "An account with this email already exists. Please log in instead.",
+          };
+        }
+        const newAccount: OrganizerAccount = {
+          id: `acc-${Date.now()}`,
+          email: normalizedEmail,
+          password,
+          name: name.trim(),
+          institution: institution.trim(),
+          plan,
+          createdAt: new Date().toISOString(),
+        };
+        const { password: _pw, ...safeUser } = newAccount;
+        set((state) => ({
+          accounts: [...state.accounts, newAccount],
+          currentUser: safeUser,
+          viewMode: "dashboard",
+        }));
+        return { ok: true };
+      },
+      loginAccount: (email, password) => {
+        const normalizedEmail = email.trim().toLowerCase();
+        const match = get().accounts.find(
+          (a) =>
+            a.email.toLowerCase() === normalizedEmail && a.password === password
+        );
+        if (!match) {
+          return {
+            ok: false,
+            error: "Invalid email or password. Try test@festra.app / Test@123.",
+          };
+        }
+        const { password: _pw, ...safeUser } = match;
+        set({ currentUser: safeUser, viewMode: "dashboard" });
+        return { ok: true };
+      },
+      logout: () => {
+        set({ currentUser: null, viewMode: "landing" });
+      },
+
       viewMode: "landing",
       setViewMode: (mode) => set({ viewMode: mode }),
 
@@ -684,6 +769,8 @@ export const useStore = create<FestraStore>()(
     {
       name: "festra-workspace-v4",
       partialize: (state) => ({
+        accounts: state.accounts,
+        currentUser: state.currentUser,
         viewMode: state.viewMode,
         activeSection: state.activeSection,
         selectedEventId: state.selectedEventId,
