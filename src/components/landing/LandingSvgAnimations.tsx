@@ -529,7 +529,7 @@ export const EventPipelineSvg: React.FC<{ className?: string }> = ({
     <div className={`w-full overflow-x-auto no-scrollbar py-2 ${className}`}>
       <div className="min-w-[620px] max-w-5xl mx-auto px-4">
         <svg
-          viewBox="0 0 740 90"
+          viewBox="0 0 740 112"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           className="w-full h-auto select-none"

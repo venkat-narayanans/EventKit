@@ -156,59 +156,59 @@ export const LandingPage: React.FC = () => {
           </div>
 
           {/* Desktop Navigation Links - Apple Title Case with Frosted Hover */}
-          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 text-[13px] font-medium text-slate-600">
+          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 text-[13px] font-medium text-slate-600 whitespace-nowrap">
             <a
               href="#features"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+              className="px-2.5 lg:px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               Features
             </a>
             <a
               href="#showcase"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+              className="px-2.5 lg:px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               Live Showcase
             </a>
             <a
               href="#how-it-works"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+              className="px-2.5 lg:px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               How It Works
             </a>
             <a
               href="#comparison"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+              className="px-2.5 lg:px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               Comparison
             </a>
             <a
               href="#pricing"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+              className="px-2.5 lg:px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               Pricing
             </a>
             <a
               href="#faq"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
+              className="px-2.5 lg:px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               FAQ
             </a>
           </nav>
 
           {/* Header Action Buttons - Apple Frosted & Vibrant Blue Pills */}
-          <div className="hidden sm:flex items-center gap-2.5">
+          <div className="hidden sm:flex items-center gap-2 shrink-0 whitespace-nowrap">
             <button
               onClick={() => goToAuth("login")}
-              className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150"
+              className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
               Log In
             </button>
             <button
               onClick={() => goToAuth("signup")}
-              className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group"
+              className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
             >
               <span>Create Account</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
             </button>
           </div>
 
