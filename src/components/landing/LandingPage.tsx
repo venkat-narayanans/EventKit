@@ -35,7 +35,6 @@ import {
 } from "./LandingSvgAnimations";
 import { HeroProductMockup } from "./HeroProductMockup";
 import { LandingInteractiveShowcase } from "./LandingInteractiveShowcase";
-import { LandingCalculator } from "./LandingCalculator";
 
 export const LandingPage: React.FC = () => {
   const { setViewMode, events, selectedEventId } = useStore();
@@ -130,7 +129,7 @@ export const LandingPage: React.FC = () => {
       {/* 1. TOP APPLICATION NAVIGATION (APPLE GLASSMORPHISM THEME) */}
       <header className="fixed top-0 inset-x-0 z-50 w-full apple-glass transition-all duration-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          {/* Logo & Campus Live Badge */}
+          {/* Logo */}
           <div className="flex items-center gap-3">
             <div
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -142,15 +141,6 @@ export const LandingPage: React.FC = () => {
               <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
                 FESTRA<span className="text-blue-600">.</span>
               </span>
-            </div>
-
-            {/* Live Campus Beacon - Apple Glass Pill */}
-            <div className="hidden lg:flex items-center gap-2 rounded-full apple-glass-pill px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]" />
-              </span>
-              <span>2 Tracks Active</span>
             </div>
           </div>
 
@@ -179,12 +169,6 @@ export const LandingPage: React.FC = () => {
               className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
             >
               Comparison
-            </a>
-            <a
-              href="#calculator"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150"
-            >
-              Calculator
             </a>
             <a
               href="#faq"
@@ -264,13 +248,6 @@ export const LandingPage: React.FC = () => {
                 className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
               >
                 Comparison
-              </a>
-              <a
-                href="#calculator"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
-              >
-                Sanity Calculator
               </a>
               <a
                 href="#faq"
@@ -776,12 +753,7 @@ export const LandingPage: React.FC = () => {
         )}
       </section>
 
-      {/* 8. TIME-SAVED & SANITY CALCULATOR */}
-      <section id="calculator" className="px-4 py-16 max-w-6xl mx-auto">
-        <LandingCalculator onLaunchOrganizer={() => setViewMode("dashboard")} />
-      </section>
-
-      {/* 9. FAST WORKSPACE SIGN-IN & DEMO LAUNCH HUB */}
+      {/* 8. FAST WORKSPACE SIGN-IN & DEMO LAUNCH HUB */}
       <section id="auth" className="px-4 py-16 max-w-xl mx-auto">
         <div className="rounded-3xl border border-blue-200 bg-white p-6 sm:p-8 shadow-xl shadow-blue-500/5 space-y-6">
           {/* Section Header */}
