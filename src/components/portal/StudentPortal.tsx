@@ -34,6 +34,8 @@ import {
   Layers,
 } from "lucide-react";
 import { Phone, Notification, Badge } from "@/kit";
+import { QrMatrix } from "@/components/QrMatrix";
+import { buildTicketQrPayload } from "@/lib/qr";
 
 export const StudentPortal: React.FC = () => {
   const { events, registerTeam, submitMilestone } = useStore();
@@ -320,8 +322,16 @@ export const StudentPortal: React.FC = () => {
             isMockupInside ? "border-white/[0.08]" : "border-slate-200"
           }`}
         >
-          <div className="rounded-xl bg-white p-2 shadow-sm flex-shrink-0 border border-slate-200">
-            <QrCode className="h-14 w-14 text-slate-900" />
+          <div className="rounded-xl bg-white p-1.5 shadow-sm flex-shrink-0 border border-slate-200">
+            <QrMatrix
+              value={buildTicketQrPayload(
+                currentEvent?.id || "hack-ai-2026",
+                issuedTicket?.id || "tm-preview",
+                issuedTicket?.ticketId || "TK-PREVIEW-8842"
+              )}
+              size={58}
+              ariaLabel="Student Admit Pass QR Code"
+            />
           </div>
           <div className="flex-1 space-y-1">
             <div className="text-[9px] uppercase font-bold text-slate-400">Admit Token</div>

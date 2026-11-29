@@ -19,6 +19,7 @@ import {
 } from "@/lib/certificate";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import { CertificateGallery } from "./CertificateGallery";
+import { compressImageFile } from "@/lib/media";
 import {
   AlignCenter,
   AlignLeft,
@@ -205,65 +206,74 @@ export const CertificateDesigner: React.FC = () => {
   const selectedKind = selectedElement ? getElementKind(selectedElement) : null;
 
   // Upload Handlers
-  const readFileAsDataUrl = (file: File, onLoad: (dataUrl: string) => void) => {
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const result = ev.target?.result as string;
-      if (result) onLoad(result);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleBackgroundUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBackgroundUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    readFileAsDataUrl(file, (url) => {
-      updateCertBackground(url);
-      showToast("Custom certificate background artwork applied!");
-    });
     e.target.value = "";
+    if (!file) return;
+    const { dataUrl, savedPercent } = await compressImageFile(file, {
+      maxWidth: 1600,
+      maxHeight: 1133,
+      quality: 0.82,
+    });
+    updateCertBackground(dataUrl);
+    showToast(
+      savedPercent > 5
+        ? `Custom background compressed (${savedPercent}% space saved) & applied!`
+        : "Custom certificate background artwork applied!"
+    );
   };
 
-  const handleAddImageLayer = (
+  const handleAddImageLayer = async (
     e: React.ChangeEvent<HTMLInputElement>,
     kindType: "logo" | "signature_img"
   ) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    readFileAsDataUrl(file, (dataUrl) => {
-      const isLogo = kindType === "logo";
-      const newId = addCertElement({
-        kind: "image",
-        type: kindType,
-        label: isLogo ? "College Logo" : "Signature Image",
-        text: "",
-        imageDataUrl: dataUrl,
-        xPercent: isLogo ? 14 : 78,
-        yPercent: isLogo ? 16 : 78,
-        widthPercent: isLogo ? 11 : 18,
-        heightPercent: isLogo ? 14 : 9,
-        borderRadius: 0,
-        fontSize: 16,
-        fontFamily: "Inter, sans-serif",
-        color: "#2563eb",
-        fontWeight: "600",
-        opacity: 1,
-        enabled: true,
-      });
-      setSelectedElementId(newId);
-      showToast(isLogo ? "College logo added! Drag & resize anywhere." : "Signature image added!");
-    });
     e.target.value = "";
+    if (!file) return;
+    const { dataUrl, savedPercent } = await compressImageFile(file, {
+      maxWidth: 480,
+      maxHeight: 480,
+      quality: 0.85,
+    });
+    const isLogo = kindType === "logo";
+    const newId = addCertElement({
+      kind: "image",
+      type: kindType,
+      label: isLogo ? "College Logo" : "Signature Image",
+      text: "",
+      imageDataUrl: dataUrl,
+      xPercent: isLogo ? 14 : 78,
+      yPercent: isLogo ? 16 : 78,
+      widthPercent: isLogo ? 11 : 18,
+      heightPercent: isLogo ? 14 : 9,
+      borderRadius: 0,
+      fontSize: 16,
+      fontFamily: "Inter, sans-serif",
+      color: "#2563eb",
+      fontWeight: "600",
+      opacity: 1,
+      enabled: true,
+    });
+    setSelectedElementId(newId);
+    const savedSuffix = savedPercent > 5 ? ` (${savedPercent}% compressed)` : "";
+    showToast(
+      isLogo
+        ? `College logo added${savedSuffix}! Drag & resize anywhere.`
+        : `Signature image added${savedSuffix}!`
+    );
   };
 
-  const handleReplaceSelectedImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleReplaceSelectedImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !selectedElement) return;
-    readFileAsDataUrl(file, (dataUrl) => {
-      updateCertElement(selectedElement.id, { imageDataUrl: dataUrl });
-      showToast("Image updated!");
-    });
     e.target.value = "";
+    if (!file || !selectedElement) return;
+    const { dataUrl } = await compressImageFile(file, {
+      maxWidth: 480,
+      maxHeight: 480,
+      quality: 0.85,
+    });
+    updateCertElement(selectedElement.id, { imageDataUrl: dataUrl });
+    showToast("Image compressed & updated!");
   };
 
   const handleAddTextPreset = (

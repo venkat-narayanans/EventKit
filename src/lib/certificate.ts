@@ -10,6 +10,7 @@ import {
   MilestoneSubmission,
   RegisteredTeam,
 } from "@/types";
+import { buildCertificateVerifyUrl, buildQrSvgPaths } from "./qr";
 
 export const CERT_CANVAS_WIDTH = 1200;
 export const CERT_CANVAS_HEIGHT = 850;
@@ -1803,15 +1804,21 @@ export function renderCertificateToSvg(
 
       if (kind === "qr") {
         const label = resolveElementText(el, recipient, eventTitle);
-        const bw = 230;
-        const bh = 54;
+        const verifyUrl = buildCertificateVerifyUrl(recipient?.certificateCode || label);
+        const { size: qrSize, pathData: qrPath } = buildQrSvgPaths(verifyUrl);
+        const bw = 236;
+        const bh = 56;
+        const boxX = cx - bw / 2 + 10;
+        const boxY = cy - 19;
+        const qrBoxSize = 38;
+        const scale = qrBoxSize / (qrSize + 2);
         return `
           <g opacity="${opacity}"${transformAttr}>
-            <rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="10" fill="#ffffff" fill-opacity="0.92" stroke="${el.color || "#2563eb"}" stroke-width="1.5"/>
-            <rect x="${cx - bw / 2 + 12}" y="${cy - 17}" width="34" height="34" rx="4" fill="#0f172a"/>
-            <rect x="${cx - bw / 2 + 17}" y="${cy - 12}" width="10" height="10" fill="#ffffff"/>
-            <rect x="${cx - bw / 2 + 31}" y="${cy - 12}" width="10" height="10" fill="#ffffff"/>
-            <rect x="${cx - bw / 2 + 17}" y="${cy + 2}" width="10" height="10" fill="#ffffff"/>
+            <rect x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" rx="10" fill="#ffffff" fill-opacity="0.95" stroke="${el.color || "#2563eb"}" stroke-width="1.5"/>
+            <g transform="translate(${boxX + scale}, ${boxY + scale}) scale(${scale})">
+              <rect x="-1" y="-1" width="${qrSize + 2}" height="${qrSize + 2}" fill="#ffffff"/>
+              <path d="${qrPath}" fill="#0f172a"/>
+            </g>
             <text x="${cx - bw / 2 + 58}" y="${cy - 2}" font-family="monospace" font-size="11" font-weight="700" fill="${el.color || "#1e3a8a"}">${escapeXml(label)}</text>
             <text x="${cx - bw / 2 + 58}" y="${cy + 13}" font-family="Inter, sans-serif" font-size="9" fill="#64748b">SHA-256 FESTRA PROOF</text>
           </g>

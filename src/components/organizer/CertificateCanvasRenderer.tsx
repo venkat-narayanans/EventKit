@@ -14,7 +14,9 @@ import {
   getElementKind,
   resolveElementText,
 } from "@/lib/certificate";
-import { QrCode, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
+import { QrMatrix } from "@/components/QrMatrix";
+import { buildCertificateVerifyUrl } from "@/lib/qr";
 
 interface CertificateCanvasRendererProps {
   config: CertificateConfig;
@@ -524,9 +526,13 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                 >
                   <div
                     style={{ borderColor: el.color }}
-                    className="rounded-lg bg-slate-50 p-1.5 border"
+                    className="rounded-lg bg-white p-1 border"
                   >
-                    <QrCode className="h-9 w-9 text-slate-900" />
+                    <QrMatrix
+                      value={buildCertificateVerifyUrl(recipient?.certificateCode || qrText)}
+                      size={40}
+                      ariaLabel="Certificate Verification QR"
+                    />
                   </div>
                   <div className="text-left">
                     <div

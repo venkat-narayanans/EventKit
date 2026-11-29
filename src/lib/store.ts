@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
+import {
+  indexedDBStorage,
+  normalizeCertificatesForStorage,
+  hydrateCertificatesFromStorage,
+  CompactCertificateRecord,
+} from "./storage";
 import {
   Event,
   RegisteredTeam,
@@ -768,21 +774,50 @@ export const useStore = create<FestraStore>()(
     }),
     {
       name: "festra-workspace-v4",
-      partialize: (state) => ({
-        accounts: state.accounts,
-        currentUser: state.currentUser,
-        viewMode: state.viewMode,
-        activeSection: state.activeSection,
-        selectedEventId: state.selectedEventId,
-        events: state.events,
-        teams: state.teams,
-        submissions: state.submissions,
-        rubrics: state.rubrics,
-        judgeScores: state.judgeScores,
-        finalizedLeaderboards: state.finalizedLeaderboards,
-        certConfig: state.certConfig,
-        customRecipients: state.customRecipients,
-      }),
+      storage: createJSONStorage(() => indexedDBStorage),
+      partialize: (state) => {
+        const { compactCertificates, templates } = normalizeCertificatesForStorage(
+          state.generatedCertificates
+        );
+        return {
+          accounts: state.accounts,
+          currentUser: state.currentUser,
+          viewMode: state.viewMode,
+          activeSection: state.activeSection,
+          selectedEventId: state.selectedEventId,
+          events: state.events,
+          teams: state.teams,
+          submissions: state.submissions,
+          rubrics: state.rubrics,
+          judgeScores: state.judgeScores,
+          finalizedLeaderboards: state.finalizedLeaderboards,
+          certConfig: state.certConfig,
+          customRecipients: state.customRecipients,
+          compactCertificates,
+          certTemplates: templates,
+        };
+      },
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState || {}) as Partial<FestraStore> & {
+          compactCertificates?: CompactCertificateRecord[];
+          certTemplates?: Record<string, CertificateConfig>;
+        };
+        const mergedCertConfig = persisted.certConfig || currentState.certConfig;
+        const hydratedCerts = persisted.compactCertificates
+          ? hydrateCertificatesFromStorage(
+              persisted.compactCertificates,
+              persisted.certTemplates,
+              mergedCertConfig
+            )
+          : persisted.generatedCertificates || currentState.generatedCertificates;
+
+        return {
+          ...currentState,
+          ...persisted,
+          certConfig: mergedCertConfig,
+          generatedCertificates: hydratedCerts,
+        };
+      },
     }
   )
 );

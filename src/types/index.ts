@@ -213,5 +213,6 @@ export interface GeneratedCertificate {
   recipient: CertificateRecipient;
   generatedAt: string;
   emailSentAt?: string;
+  templateVersionId?: string;
   templateSnapshot: CertificateConfig;
 }
