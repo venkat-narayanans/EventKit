@@ -132,29 +132,60 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     setIsEmailModalOpen(true);
   };
 
-  const handleBulkEmailSend = () => {
+  const handleBulkEmailSend = async () => {
     if (activeList.length === 0) return;
     setIsSendingEmails(true);
-    setSendProgress(12);
+    setSendProgress(20);
 
-    const step1 = setTimeout(() => setSendProgress(48), 220);
-    const step2 = setTimeout(() => setSendProgress(84), 480);
-    const step3 = setTimeout(() => {
-      setSendProgress(100);
-      onMarkEmailsSent(activeList.map((c) => c.id));
+    try {
+      const response = await fetch("/api/certificates/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: emailSubject,
+          origin: typeof window !== "undefined" ? window.location.origin : "https://festra.app",
+          certificates: activeList.map((c) => ({
+            id: c.id,
+            recipientEmail: c.recipient.email,
+            recipientName: c.recipient.name,
+            eventTitle: c.eventTitle,
+            certificateCode: c.recipient.certificateCode,
+            awardRole: c.recipient.awardRole,
+            batchType: c.batchType,
+            leaderboardPlace: c.recipient.leaderboardPlace,
+            projectTitle: c.recipient.projectTitle,
+          })),
+        }),
+      });
+      setSendProgress(80);
+
+      const result = (await response.json()) as {
+        ok: boolean;
+        mode?: string;
+        sentCount?: number;
+        sentIds?: string[];
+      };
+
+      if (response.ok && result.ok) {
+        setSendProgress(100);
+        onMarkEmailsSent(result.sentIds || activeList.map((c) => c.id));
+        const modeLabel =
+          result.mode === "resend"
+            ? "via live email dispatch"
+            : "(queued via verification link dispatch)";
+        showToast(
+          `Processed ${result.sentCount ?? activeList.length} ${
+            activeTab === "winner" ? "Winner" : "Participation"
+          } certificates ${modeLabel}!`
+        );
+      } else {
+        showToast("Email dispatch encountered an error. Check server configuration.");
+      }
+    } catch {
+      showToast("Network error while dispatching certificates.");
+    } finally {
       setIsSendingEmails(false);
-      showToast(
-        `Sent ${activeList.length} ${
-          activeTab === "winner" ? "Winner" : "Participation"
-        } certificates to registered email IDs!`
-      );
-    }, 760);
-
-    return () => {
-      clearTimeout(step1);
-      clearTimeout(step2);
-      clearTimeout(step3);
-    };
+    }
   };
 
   const handleSingleEmailDispatch = (cert: GeneratedCertificate) => {
