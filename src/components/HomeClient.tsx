@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useStore } from "@/lib/store";
+import { parseAppLocation, pushAppUrl } from "@/lib/navigation";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
 import { LandingPage } from "@/components/landing/LandingPage";
@@ -73,35 +74,46 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [qrInitialEventId, setQrInitialEventId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const prevViewModeRef = useRef(viewMode);
+
+  const applyBrowserUrl = useCallback(() => {
     if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const viewParam = params.get("view") || initialView;
-    const sectionParam = params.get("section");
-    const eventParam = params.get("event") || initialEventId;
-    const path = window.location.pathname.toLowerCase();
-
-    if (viewParam === "portal" || path === "/portal") {
-      setViewMode("portal");
-    } else if (viewParam === "scanner" || path === "/scanner") {
-      setViewMode("dashboard");
-      setActiveSection("scanner");
-    } else if (
-      viewParam === "dashboard" ||
-      path === "/dashboard" ||
-      path === "/workspace" ||
-      path === "/organizer"
-    ) {
-      setViewMode("dashboard");
-      if (sectionParam === "scanner") {
-        setActiveSection("scanner");
-      }
-    }
-
-    if (eventParam) {
-      setSelectedEventId(eventParam);
+    const parsed = parseAppLocation(
+      window.location.pathname,
+      window.location.search,
+      initialView,
+      initialEventId
+    );
+    setViewMode(parsed.viewMode);
+    setActiveSection(parsed.activeSection);
+    if (parsed.eventId) {
+      setSelectedEventId(parsed.eventId);
     }
   }, [initialView, initialEventId, setViewMode, setActiveSection, setSelectedEventId]);
+
+  useEffect(() => {
+    applyBrowserUrl();
+    window.addEventListener("popstate", applyBrowserUrl);
+    return () => {
+      window.removeEventListener("popstate", applyBrowserUrl);
+    };
+  }, [applyBrowserUrl]);
+
+  // Keep browser URL synchronized after explicit login/signup/logout transitions
+  useEffect(() => {
+    const prev = prevViewModeRef.current;
+    prevViewModeRef.current = viewMode;
+    if (typeof window === "undefined") return;
+
+    if (prev !== viewMode) {
+      const parsed = parseAppLocation(window.location.pathname, window.location.search);
+      if (viewMode === "dashboard" && parsed.viewMode === "landing") {
+        pushAppUrl({ view: "dashboard", section: activeSection });
+      } else if (viewMode === "landing" && parsed.viewMode !== "landing") {
+        pushAppUrl({ view: "landing" });
+      }
+    }
+  }, [viewMode, activeSection]);
 
   const openCreateEvent = () => {
     setEditingEvent(null);

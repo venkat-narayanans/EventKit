@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { pushAppUrl } from "@/lib/navigation";
 import {
   ShieldCheck,
   QrCode,
@@ -183,7 +184,10 @@ export const LandingPage: React.FC = () => {
             {currentUser ? (
               <>
                 <button
-                  onClick={() => setViewMode("dashboard")}
+                  onClick={() => {
+                    setViewMode("dashboard");
+                    pushAppUrl({ view: "dashboard", section: "events" });
+                  }}
                   className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
                 >
                   <span>Dashboard ({currentUser.name})</span>

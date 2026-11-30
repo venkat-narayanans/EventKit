@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
+import { pushAppUrl } from "@/lib/navigation";
 import { Event } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
 import {
@@ -74,17 +75,37 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     ? myEvents.find((e) => e.id === openedEventId) || null
     : null;
 
+  const syncOpenedEventFromUrl = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const p = new URLSearchParams(window.location.search);
+    const eventParam = p.get("event");
+    if (eventParam && myEvents.some((e) => e.id === eventParam)) {
+      setOpenedEventId(eventParam);
+      setSelectedEventId(eventParam);
+    } else if (!eventParam) {
+      setOpenedEventId(null);
+    }
+  }, [myEvents, setSelectedEventId]);
+
+  useEffect(() => {
+    syncOpenedEventFromUrl();
+    window.addEventListener("popstate", syncOpenedEventFromUrl);
+    return () => window.removeEventListener("popstate", syncOpenedEventFromUrl);
+  }, [syncOpenedEventFromUrl]);
+
   const handleOpenEvent = (eventId: string) => {
     setOpenedEventId(eventId);
     setSelectedEventId(eventId);
     setSelectedTeamId(null);
     setSearchTerm("");
+    pushAppUrl({ view: "dashboard", section: "events", eventId });
   };
 
   const handleBackToEvents = () => {
     setOpenedEventId(null);
     setSelectedTeamId(null);
     setSearchTerm("");
+    pushAppUrl({ view: "dashboard", section: "events" });
   };
 
   const formatDate = (iso: string) => {
@@ -120,7 +141,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setActiveSection("scanner")}
+              onClick={() => {
+                setActiveSection("scanner");
+                pushAppUrl({ view: "dashboard", section: "scanner" });
+              }}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
             >
               <ScanLine className="h-4 w-4" />
@@ -365,6 +389,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             onClick={() => {
               setSelectedEventId(openedEvent.id);
               setActiveSection("scanner");
+              pushAppUrl({
+                view: "dashboard",
+                section: "scanner",
+                eventId: openedEvent.id,
+              });
             }}
             className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
           >
@@ -533,6 +562,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               onClick={() => {
                 setSelectedEventId(openedEvent.id);
                 setActiveSection("scanner");
+                pushAppUrl({
+                  view: "dashboard",
+                  section: "scanner",
+                  eventId: openedEvent.id,
+                });
               }}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
             >

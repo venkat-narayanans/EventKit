@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useStore } from "@/lib/store";
+import { pushAppUrl } from "@/lib/navigation";
 import { Event, RegisteredTeam, TeamMember } from "@/types";
 import {
   Calendar,
@@ -86,16 +87,44 @@ export const StudentPortal: React.FC = () => {
   const [subProblem, setSubProblem] = useState("");
   const [isSubSubmitted, setIsSubSubmitted] = useState(false);
 
-  // URL Query Sync on mount (e.g. ?event=hack-ai-2026)
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const p = new URLSearchParams(window.location.search);
-      const eventParam = p.get("event");
-      if (eventParam && events.some((e) => e.id === eventParam)) {
-        setSelectedEventId(eventParam);
+  // URL Query Sync + Browser Back/Forward Support (?view=portal&event=...&pass=...)
+  const syncFromUrl = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const p = new URLSearchParams(window.location.search);
+    const eventParam = p.get("event");
+    const passParam = p.get("pass");
+
+    if (eventParam && events.some((e) => e.id === eventParam)) {
+      setSelectedEventId(eventParam);
+      if (passParam) {
+        const matched = teams.find(
+          (t) =>
+            t.eventId === eventParam &&
+            t.ticketId.toUpperCase() === passParam.toUpperCase()
+        );
+        if (matched) {
+          setIssuedTicket({
+            id: matched.id,
+            ticketId: matched.ticketId,
+            teamName: matched.teamName,
+            leaderName: matched.leaderName,
+            collegeName: matched.collegeName,
+          });
+        }
+      } else {
+        setIssuedTicket(null);
       }
+    } else {
+      setSelectedEventId(null);
+      setIssuedTicket(null);
     }
-  }, [events]);
+  }, [events, teams]);
+
+  useEffect(() => {
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, [syncFromUrl]);
 
   const currentEvent = selectedEventId
     ? events.find((e) => e.id === selectedEventId) || null
@@ -128,12 +157,14 @@ export const StudentPortal: React.FC = () => {
   const handleSelectEvent = (eventId: string) => {
     setSelectedEventId(eventId);
     setIssuedTicket(null);
+    pushAppUrl({ view: "portal", eventId });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleBackToCatalog = () => {
     setSelectedEventId(null);
     setIssuedTicket(null);
+    pushAppUrl({ view: "portal" });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -221,6 +252,11 @@ export const StudentPortal: React.FC = () => {
       teamName: created.teamName,
       leaderName: created.leaderName,
       collegeName: created.collegeName,
+    });
+    pushAppUrl({
+      view: "portal",
+      eventId: currentEvent.id,
+      passTicketId: created.ticketId,
     });
   };
 
@@ -1170,7 +1206,10 @@ export const StudentPortal: React.FC = () => {
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                         <button
-                          onClick={() => setIssuedTicket(null)}
+                          onClick={() => {
+                            setIssuedTicket(null);
+                            pushAppUrl({ view: "portal", eventId: currentEvent.id });
+                          }}
                           className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 font-fortnite text-sm sm:text-base text-slate-700 hover:bg-slate-50 tracking-wider uppercase transition shadow-sm"
                         >
                           Register Another Squad

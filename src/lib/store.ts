@@ -681,8 +681,6 @@ export const useStore = create<FestraStore>()(
         return {
           accounts: state.accounts,
           currentUser: state.currentUser,
-          viewMode: state.viewMode,
-          activeSection: state.activeSection,
           selectedEventId: state.selectedEventId,
           events: state.events,
           teams: state.teams,
@@ -713,6 +711,8 @@ export const useStore = create<FestraStore>()(
         return {
           ...currentState,
           ...persisted,
+          viewMode: currentState.viewMode,
+          activeSection: currentState.activeSection,
           certConfig: mergedCertConfig,
           generatedCertificates: hydratedCerts,
         };

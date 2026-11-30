@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
+import { pushAppUrl } from "@/lib/navigation";
 import {
   Layers,
   GitBranch,
@@ -15,6 +16,8 @@ import {
   LogOut,
   Building2,
   ScanLine,
+  ArrowLeft,
+  LayoutDashboard,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -25,6 +28,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal }) => {
   const {
     viewMode,
+    setViewMode,
     activeSection,
     setActiveSection,
     events,
@@ -46,21 +50,68 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
     { id: "compliance", label: "NAAC Dossier", icon: GraduationCap },
   ] as const;
 
+  const navigateHome = () => {
+    setViewMode("landing");
+    pushAppUrl({ view: "landing" });
+  };
+
+  const navigatePortalCatalog = () => {
+    setViewMode("portal");
+    pushAppUrl({ view: "portal" });
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+  };
+
+  const navigateOrganizer = () => {
+    setViewMode("dashboard");
+    setActiveSection("events");
+    pushAppUrl({ view: "dashboard", section: "events" });
+  };
+
   if (viewMode === "portal") {
     return (
       <header className="sticky top-0 z-40 w-full apple-glass transition-all duration-200">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-fortnite text-lg shadow-sm">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <button
+            type="button"
+            onClick={navigatePortalCatalog}
+            className="flex items-center gap-2.5 cursor-pointer group shrink-0"
+            title="All Events Catalog"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-fortnite text-lg shadow-sm transition-transform group-hover:scale-105">
               F
             </div>
             <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
               FESTRA<span className="text-blue-600">.</span>
             </span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <span className="hidden md:inline-flex rounded-full apple-glass-pill px-4 py-1.5 text-xs font-semibold text-blue-700">
+              Official Event Registration Portal
+            </span>
+
+            {currentUser && (
+              <button
+                type="button"
+                onClick={navigateOrganizer}
+                className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50/90 px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition active:scale-95"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>Organizer Dashboard</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={navigateHome}
+              className="inline-flex items-center gap-1.5 rounded-full apple-glass-pill px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-white/90 transition active:scale-95"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Home</span>
+            </button>
           </div>
-          <span className="rounded-full apple-glass-pill px-4 py-1.5 text-xs sm:text-sm font-semibold text-blue-700">
-            Official Event Registration Portal
-          </span>
         </div>
       </header>
     );
@@ -74,7 +125,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => setActiveSection("events")}
+            onClick={() => {
+              setActiveSection("events");
+              pushAppUrl({ view: "dashboard", section: "events", eventId: selectedEventId || undefined });
+            }}
             className="flex items-center gap-2 cursor-pointer group shrink-0"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-fortnite text-lg shadow-[0_2px_8px_rgba(37,99,235,0.3),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform duration-200 group-hover:scale-105">
@@ -92,7 +146,15 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             <div className="relative flex items-center">
               <select
                 value={selectedEventId}
-                onChange={(e) => setSelectedEventId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedEventId(nextId);
+                  pushAppUrl({
+                    view: "dashboard",
+                    section: activeSection,
+                    eventId: nextId || undefined,
+                  });
+                }}
                 disabled={myEvents.length === 0}
                 className="appearance-none rounded-full apple-glass-pill px-3 py-1.5 pr-7 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none cursor-pointer max-w-[130px] sm:max-w-[190px] lg:max-w-[230px] truncate transition shadow-xs disabled:opacity-60 disabled:cursor-default"
               >
@@ -144,7 +206,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           )}
 
           <button
-            onClick={logout}
+            onClick={() => {
+              logout();
+              pushAppUrl({ view: "landing" });
+            }}
             title={currentUser ? `Log out (${currentUser.email})` : "Log out"}
             className="flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50/70 backdrop-blur-md px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-rose-700 hover:bg-rose-100/80 transition active:scale-95 shadow-xs whitespace-nowrap"
           >
@@ -163,7 +228,14 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             return (
               <button
                 key={sec.id}
-                onClick={() => setActiveSection(sec.id)}
+                onClick={() => {
+                  setActiveSection(sec.id);
+                  pushAppUrl({
+                    view: "dashboard",
+                    section: sec.id,
+                    eventId: selectedEventId || undefined,
+                  });
+                }}
                 className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition min-h-[32px] ${
                   isActive
                     ? "bg-gradient-to-b from-blue-600 to-blue-700 text-white shadow-[0_2px_8px_rgba(37,99,235,0.3),inset_0_1px_0_rgba(255,255,255,0.3)] font-semibold"

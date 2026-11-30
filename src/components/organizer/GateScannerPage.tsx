@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
+import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
 import { decodeQrFromImageFile, decodeQrFromVideoFrame } from "@/lib/qrScanner";
 import {
@@ -277,7 +278,16 @@ export const GateScannerPage: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setActiveSection("events")}
+              onClick={() => {
+                const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
+                if (targetEvent) setSelectedEventId(targetEvent);
+                setActiveSection("events");
+                pushAppUrl({
+                  view: "dashboard",
+                  section: "events",
+                  eventId: targetEvent,
+                });
+              }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100 transition"
             >
               <Users className="h-4 w-4" />
@@ -584,7 +594,16 @@ export const GateScannerPage: React.FC = () => {
                 </h4>
                 <button
                   type="button"
-                  onClick={() => setActiveSection("events")}
+                  onClick={() => {
+                    const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
+                    if (targetEvent) setSelectedEventId(targetEvent);
+                    setActiveSection("events");
+                    pushAppUrl({
+                      view: "dashboard",
+                      section: "events",
+                      eventId: targetEvent,
+                    });
+                  }}
                   className="text-xs font-bold text-blue-600 hover:underline"
                 >
                   Full Name List →
