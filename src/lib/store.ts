@@ -26,104 +26,17 @@ import {
   generateBulkCertificates,
 } from "./certificate";
 
-const INITIAL_EVENTS: Event[] = [
-  {
-    id: "hack-ai-2026",
-    festId: "campus-fest-1",
-    title: "HackCampus: 24h AI Systems Hackathon",
-    category: "hackathon",
-    tagline: "Build production-ready distributed systems and AI applications",
-    description: "An intensive 24-hour sprint. Build real software, deploy to production, and pitch live to engineering leaders.",
-    accentColor: "#3b82f6", // Clean electric blue
-    venue: "Innovation Center / Lab 402",
-    startDate: "2026-11-20T09:00",
-    endDate: "2026-11-21T09:00",
-    registrationDeadline: "2026-11-19T23:59",
-    teamSizeMin: 2,
-    teamSizeMax: 4,
-    maxTeams: 50,
-    currentTeamsCount: 12,
-    isPaid: true,
-    ticketPrice: 200,
-    upiId: "fest@okicici",
-    prizes: {
-      first: "₹30,000",
-      second: "₹15,000",
-      third: "₹10,000",
-      pool: "₹55,000",
-    },
-    rules: [
-      "All code must be authored during the hackathon window",
-      "Git commit history will be verified for plagiarism and pre-built code",
-      "Teams must present a working deployed prototype and pitch deck",
-    ],
-  },
-  {
-    id: "paper-symposium-2026",
-    festId: "campus-fest-1",
-    title: "National Technical Paper Presentation",
-    category: "paper_presentation",
-    tagline: "Present peer-reviewed research in Machine Learning, Robotics & Systems",
-    description: "Submit and present technical research papers following IEEE standard two-column formatting.",
-    accentColor: "#10b981", // Emerald
-    venue: "Main Auditorium Hall A",
-    startDate: "2026-11-21T10:00",
-    endDate: "2026-11-21T16:00",
-    registrationDeadline: "2026-11-18T23:59",
-    teamSizeMin: 1,
-    teamSizeMax: 3,
-    maxTeams: 30,
-    currentTeamsCount: 8,
-    isPaid: false,
-    ticketPrice: 0,
-    prizes: {
-      first: "₹15,000",
-      second: "₹10,000",
-      third: "₹5,000",
-      pool: "₹30,000",
-    },
-    rules: [
-      "Max 6 pages IEEE manuscript format",
-      "Plagiarism similarity must be under 15%",
-      "8 mins presentation + 4 mins jury Q&A",
-    ],
-  },
-];
+const INITIAL_EVENTS: Event[] = [];
 
-const INITIAL_RUBRICS: RubricDimension[] = [
-  {
-    id: "r-tech",
-    eventId: "hack-ai-2026",
-    name: "Technical Complexity & Code Quality",
-    description: "Architecture, system design, test coverage, and clean abstractions",
-    weightPercentage: 35,
-    maxPoints: 10,
-  },
-  {
-    id: "r-novelty",
-    eventId: "hack-ai-2026",
-    name: "Novelty & Originality",
-    description: "Unique problem solving versus cloning tutorials",
-    weightPercentage: 25,
-    maxPoints: 10,
-  },
-  {
-    id: "r-ux",
-    eventId: "hack-ai-2026",
-    name: "UI / UX Polish & Execution",
-    description: "Visual hierarchy, zero-friction workflows, responsive feedback",
-    weightPercentage: 20,
-    maxPoints: 10,
-  },
-  {
-    id: "r-pitch",
-    eventId: "hack-ai-2026",
-    name: "Live Pitch & Q&A Defense",
-    description: "Clarity of value proposition, technical answers during jury defense",
-    weightPercentage: 20,
-    maxPoints: 10,
-  },
-];
+const INITIAL_RUBRICS: RubricDimension[] = [];
+
+export function getOrganizerEvents(
+  events: Event[],
+  currentUserId?: string
+): Event[] {
+  if (!currentUserId) return [];
+  return events.filter((e) => e.ownerId === currentUserId);
+}
 
 const DEFAULT_CERT_CONFIG: CertificateConfig = {
   eventId: "hack-ai-2026",
@@ -270,6 +183,8 @@ export const useStore = create<FestraStore>()(
           accounts: [...state.accounts, newAccount],
           currentUser: safeUser,
           viewMode: "dashboard",
+          activeSection: "events",
+          selectedEventId: "",
         }));
         return { ok: true };
       },
@@ -282,15 +197,21 @@ export const useStore = create<FestraStore>()(
         if (!match) {
           return {
             ok: false,
-            error: "Invalid email or password. Try test@festra.app / Test@123.",
+            error: "Invalid email or password.",
           };
         }
         const { password: _pw, ...safeUser } = match;
-        set({ currentUser: safeUser, viewMode: "dashboard" });
+        const ownedEvents = getOrganizerEvents(get().events, match.id);
+        set({
+          currentUser: safeUser,
+          viewMode: "dashboard",
+          activeSection: "events",
+          selectedEventId: ownedEvents[0]?.id || "",
+        });
         return { ok: true };
       },
       logout: () => {
-        set({ currentUser: null, viewMode: "landing" });
+        set({ currentUser: null, viewMode: "landing", selectedEventId: "" });
       },
 
       viewMode: "landing",
@@ -299,7 +220,7 @@ export const useStore = create<FestraStore>()(
       activeSection: "events",
       setActiveSection: (sec) => set({ activeSection: sec }),
 
-      selectedEventId: "hack-ai-2026",
+      selectedEventId: "",
       setSelectedEventId: (id) => set({ selectedEventId: id }),
 
       events: INITIAL_EVENTS,
@@ -308,6 +229,7 @@ export const useStore = create<FestraStore>()(
         const newEvent: Event = {
           ...eventData,
           id: newId,
+          ownerId: get().currentUser?.id,
           currentTeamsCount: 0,
         };
         set((state) => ({
@@ -324,66 +246,18 @@ export const useStore = create<FestraStore>()(
       deleteEvent: (id) => {
         set((state) => {
           const remaining = state.events.filter((e) => e.id !== id);
+          const remainingOwned = getOrganizerEvents(
+            remaining,
+            state.currentUser?.id
+          );
           return {
             events: remaining,
-            selectedEventId: remaining[0]?.id || "",
+            selectedEventId: remainingOwned[0]?.id || "",
           };
         });
       },
 
-      teams: [
-        {
-          id: "tm-1",
-          eventId: "hack-ai-2026",
-          teamName: "Nexus Protocol",
-          leaderName: "Karthik Raja",
-          leaderEmail: "karthik@nitt.edu",
-          collegeName: "NIT Trichy",
-          members: [
-            { id: "m1", name: "Karthik Raja", email: "karthik@nitt.edu", college: "NIT Trichy", role: "lead" },
-            { id: "m2", name: "Sneha Nair", email: "sneha@nitt.edu", college: "NIT Trichy", role: "member" },
-          ],
-          ticketId: "CF-TKT-9011",
-          paymentStatus: "verified",
-          utrNumber: "432190887123",
-          registeredAt: "2026-11-14T10:30:00Z",
-          checkedIn: true,
-        },
-        {
-          id: "tm-2",
-          eventId: "hack-ai-2026",
-          teamName: "Aether Systems",
-          leaderName: "Rohan Verma",
-          leaderEmail: "rohan@iitm.ac.in",
-          collegeName: "IIT Madras",
-          members: [
-            { id: "m3", name: "Rohan Verma", email: "rohan@iitm.ac.in", college: "IIT Madras", role: "lead" },
-            { id: "m4", name: "Ananya Iyer", email: "ananya@iitm.ac.in", college: "IIT Madras", role: "member" },
-          ],
-          ticketId: "CF-TKT-9012",
-          paymentStatus: "verified",
-          utrNumber: "432190887456",
-          registeredAt: "2026-11-14T11:15:00Z",
-          checkedIn: true,
-        },
-        {
-          id: "tm-3",
-          eventId: "hack-ai-2026",
-          teamName: "Quantum Drift",
-          leaderName: "Aditya Krishnan",
-          leaderEmail: "aditya@nitk.edu.in",
-          collegeName: "NIT Surathkal",
-          members: [
-            { id: "m5", name: "Aditya Krishnan", email: "aditya@nitk.edu.in", college: "NIT Surathkal", role: "lead" },
-            { id: "m6", name: "Diya Menon", email: "diya@nitk.edu.in", college: "NIT Surathkal", role: "member" },
-          ],
-          ticketId: "CF-TKT-9013",
-          paymentStatus: "verified",
-          utrNumber: "432190887789",
-          registeredAt: "2026-11-14T11:45:00Z",
-          checkedIn: true,
-        },
-      ],
+      teams: [],
       registerTeam: (teamData) => {
         const ticketId = `CF-TKT-${Math.floor(1000 + Math.random() * 9000)}`;
         const newTeam: RegisteredTeam = {
@@ -409,50 +283,7 @@ export const useStore = create<FestraStore>()(
         }));
       },
 
-      submissions: [
-        {
-          id: "sub-1",
-          teamId: "tm-1",
-          teamName: "Nexus Protocol",
-          eventId: "hack-ai-2026",
-          phase: 3,
-          problemStatement: "Sub-second Decentralized Credit Scoring via Rust & WASM",
-          techStack: ["Rust", "WASM", "Next.js", "Postgres"],
-          githubRepoUrl: "https://github.com/nexus-protocol/credit-core",
-          liveDemoUrl: "https://nexus-demo.vercel.app",
-          presentationDeckUrl: "https://cdn.example.com/nexus-deck.pdf",
-          commitsCount: 42,
-          submittedAt: "2026-11-14T14:20:00Z",
-        },
-        {
-          id: "sub-2",
-          teamId: "tm-2",
-          teamName: "Aether Systems",
-          eventId: "hack-ai-2026",
-          phase: 3,
-          problemStatement: "Distributed Edge Consensus for Multi-Agent Swarm Coordination",
-          techStack: ["Go", "Libp2p", "React", "WebSockets"],
-          githubRepoUrl: "https://github.com/aether-systems/swarm-consensus",
-          liveDemoUrl: "https://aether-swarm.vercel.app",
-          presentationDeckUrl: "https://cdn.example.com/aether-deck.pdf",
-          commitsCount: 36,
-          submittedAt: "2026-11-14T14:45:00Z",
-        },
-        {
-          id: "sub-3",
-          teamId: "tm-3",
-          teamName: "Quantum Drift",
-          eventId: "hack-ai-2026",
-          phase: 3,
-          problemStatement: "Real-Time Neural Traffic Flow Optimizer for Smart Campuses",
-          techStack: ["Python", "PyTorch", "FastAPI", "Next.js"],
-          githubRepoUrl: "https://github.com/quantum-drift/neural-traffic",
-          liveDemoUrl: "https://quantum-drift.vercel.app",
-          presentationDeckUrl: "https://cdn.example.com/quantum-deck.pdf",
-          commitsCount: 29,
-          submittedAt: "2026-11-14T15:05:00Z",
-        },
-      ],
+      submissions: [],
       submitMilestone: (subData) => {
         const newSub: MilestoneSubmission = {
           ...subData,
@@ -481,59 +312,7 @@ export const useStore = create<FestraStore>()(
         }));
       },
 
-      judgeScores: [
-        {
-          id: "sc-1",
-          eventId: "hack-ai-2026",
-          teamId: "tm-1",
-          teamName: "Nexus Protocol",
-          judgeName: "Dr. K. Ramanathan",
-          scores: {
-            "r-tech": 9.5,
-            "r-novelty": 9.5,
-            "r-ux": 9.0,
-            "r-pitch": 9.5,
-          },
-          totalRaw: 94.0,
-          normalizedScore: 95.0,
-          feedback: "Outstanding Rust + WASM architecture and sub-second benchmarks.",
-          evaluatedAt: "2026-11-14T15:00:00Z",
-        },
-        {
-          id: "sc-2",
-          eventId: "hack-ai-2026",
-          teamId: "tm-2",
-          teamName: "Aether Systems",
-          judgeName: "Dr. K. Ramanathan",
-          scores: {
-            "r-tech": 9.0,
-            "r-novelty": 9.0,
-            "r-ux": 8.5,
-            "r-pitch": 9.0,
-          },
-          totalRaw: 89.0,
-          normalizedScore: 90.0,
-          feedback: "Impressive distributed edge consensus and resilient swarm demo.",
-          evaluatedAt: "2026-11-14T15:10:00Z",
-        },
-        {
-          id: "sc-3",
-          eventId: "hack-ai-2026",
-          teamId: "tm-3",
-          teamName: "Quantum Drift",
-          judgeName: "Dr. K. Ramanathan",
-          scores: {
-            "r-tech": 8.5,
-            "r-novelty": 8.5,
-            "r-ux": 8.5,
-            "r-pitch": 8.0,
-          },
-          totalRaw: 84.0,
-          normalizedScore: 85.0,
-          feedback: "Strong neural optimization model with clear campus impact.",
-          evaluatedAt: "2026-11-14T15:20:00Z",
-        },
-      ],
+      judgeScores: [],
       submitScore: (scoreData) => {
         const rawScore = Object.values(scoreData.scores).reduce((a, b) => a + b, 0) / (Object.keys(scoreData.scores).length || 1) * 10;
         const newScore: JudgeScore = {
@@ -761,8 +540,12 @@ export const useStore = create<FestraStore>()(
 
       resetAll: () => {
         set({
-          events: INITIAL_EVENTS,
-          rubrics: INITIAL_RUBRICS,
+          events: [],
+          teams: [],
+          submissions: [],
+          rubrics: [],
+          judgeScores: [],
+          selectedEventId: "",
           certConfig: DEFAULT_CERT_CONFIG,
           customRecipients: {},
           generatedCertificates: [],
@@ -773,7 +556,7 @@ export const useStore = create<FestraStore>()(
       },
     }),
     {
-      name: "festra-workspace-v4",
+      name: "festra-workspace-v5",
       storage: createJSONStorage(() => indexedDBStorage),
       partialize: (state) => {
         const { compactCertificates, templates } = normalizeCertificatesForStorage(

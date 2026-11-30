@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
+import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import {
   GitBranch,
   Github,
@@ -19,7 +20,8 @@ import {
 import { Window, Code, Badge } from "@/kit";
 
 export const SubmissionsManager: React.FC = () => {
-  const { submissions, submitMilestone, teams, selectedEventId, events } = useStore();
+  const { submissions, submitMilestone, teams, selectedEventId, events, currentUser } = useStore();
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
 
   const [teamId, setTeamId] = useState(teams[0]?.id || "");
   const [phase, setPhase] = useState<1 | 2 | 3>(3);
@@ -38,8 +40,16 @@ export const SubmissionsManager: React.FC = () => {
     commits?: Array<{ sha: string; message: string; author: string; date: string }>;
   } | null>(null);
 
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
-  const filteredSubmissions = submissions.filter((s) => s.eventId === currentEvent?.id);
+  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  if (!currentEvent) {
+    return (
+      <EmptyWorkspaceState
+        title="No Active Event Selected"
+        description="Create an event in Events & Roster first to review team Git repositories, live demos, and milestone code freezes."
+      />
+    );
+  }
+  const filteredSubmissions = submissions.filter((s) => s.eventId === currentEvent.id);
 
   const activeInspectionSub =
     filteredSubmissions.find((s) => s.id === selectedSubmissionId) || filteredSubmissions[0];

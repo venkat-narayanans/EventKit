@@ -11,6 +11,7 @@ export type EventStatus = "draft" | "registration_open" | "in_progress" | "judgi
 
 export interface Event {
   id: string;
+  ownerId?: string;
   festId: string;
   title: string;
   category: EventCategory;

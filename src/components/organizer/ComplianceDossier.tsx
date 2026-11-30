@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
+import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import {
   GraduationCap,
   Download,
@@ -14,10 +15,19 @@ import {
 } from "lucide-react";
 
 export const ComplianceDossier: React.FC = () => {
-  const { events, teams, judgeScores, selectedEventId } = useStore();
+  const { events, teams, judgeScores, selectedEventId, currentUser } = useStore();
 
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
-  const eventTeams = teams.filter((t) => t.eventId === currentEvent?.id);
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  if (!currentEvent) {
+    return (
+      <EmptyWorkspaceState
+        title="No Active Event Selected"
+        description="Create an event and track registrations to automatically compile NAAC Criteria 3.3.2 & 5.3.3 IQAC audit dossiers."
+      />
+    );
+  }
+  const eventTeams = teams.filter((t) => t.eventId === currentEvent.id);
   const checkedInCount = eventTeams.filter((t) => t.checkedIn).length;
   const totalStudents = eventTeams.reduce((sum, t) => sum + (t.members?.length || 1), 0);
 

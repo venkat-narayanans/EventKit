@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import QRCode from "qrcode";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
 import {
   QrCode,
   X,
@@ -34,7 +34,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   onClose,
   initialEventId = null,
 }) => {
-  const { events } = useStore();
+  const { events: allEvents, currentUser } = useStore();
+  const events = getOrganizerEvents(allEvents, currentUser?.id);
 
   // "all" = General Fest Portal; otherwise specific event ID
   const [selectedTarget, setSelectedTarget] = useState<string>("all");

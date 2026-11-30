@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
 import {
   buildTicketQrPayload,
   evaluateGateScan,
@@ -30,9 +30,12 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   onClose,
   eventId,
 }) => {
-  const { teams, toggleCheckIn, events, selectedEventId } = useStore();
-  const activeEventId = eventId || selectedEventId;
-  const activeEvent = events.find((e) => e.id === activeEventId);
+  const { teams, toggleCheckIn, events, selectedEventId, currentUser } = useStore();
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const activeEventId = eventId || selectedEventId || myEvents[0]?.id;
+  const activeEvent = myEvents.find((e) => e.id === activeEventId);
+  const myEventIds = new Set(myEvents.map((e) => e.id));
+  const scopedTeams = teams.filter((t) => myEventIds.has(t.eventId));
 
   const [scanInput, setScanInput] = useState("");
   const [outcome, setOutcome] = useState<GateScanResult | null>(null);
@@ -75,7 +78,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   const processTicketScan = (rawPayload: string) => {
     const result = evaluateGateScan(
       rawPayload,
-      teams,
+      scopedTeams,
       activeEventId,
       activeEvent?.title
     );
@@ -144,7 +147,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
 
   if (!isOpen) return null;
 
-  const eventTeams = teams.filter((t) => !activeEventId || t.eventId === activeEventId);
+  const eventTeams = scopedTeams.filter((t) => !activeEventId || t.eventId === activeEventId);
   const sampleUnchecked = eventTeams.find((t) => !t.checkedIn);
   const checkedInTotal = eventTeams.filter((t) => t.checkedIn).length;
 

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
+import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import {
   FileCheck2,
   Sliders,
@@ -28,9 +29,11 @@ export const JudgingRubricsStudio: React.FC = () => {
     selectedEventId,
     events,
     setActiveSection,
+    currentUser,
   } = useStore();
 
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const eventRubrics = rubrics.filter((r) => r.eventId === currentEvent?.id);
   const eventTeams = teams.filter((t) => t.eventId === currentEvent?.id);
 
@@ -44,10 +47,19 @@ export const JudgingRubricsStudio: React.FC = () => {
 
   // Judge scoring state
   const [selectedTeamId, setSelectedTeamId] = useState(eventTeams[0]?.id || "");
-  const [judgeName, setJudgeName] = useState("Dr. K. Ramanathan");
+  const [judgeName, setJudgeName] = useState("");
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState("");
   const [isScoreSaved, setIsScoreSaved] = useState(false);
+
+  if (!currentEvent) {
+    return (
+      <EmptyWorkspaceState
+        title="No Active Event Selected"
+        description="Create an event in Events & Roster first to define custom weighted rubrics and score registered teams."
+      />
+    );
+  }
 
   const totalWeight = eventRubrics.reduce((acc, r) => acc + r.weightPercentage, 0);
   const selectedTeam = eventTeams.find((t) => t.id === selectedTeamId) || eventTeams[0];
@@ -284,13 +296,18 @@ export const JudgingRubricsStudio: React.FC = () => {
                   <select
                     value={selectedTeamId}
                     onChange={(e) => setSelectedTeamId(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    disabled={eventTeams.length === 0}
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
                   >
-                    {eventTeams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.teamName} ({t.collegeName})
-                      </option>
-                    ))}
+                    {eventTeams.length === 0 ? (
+                      <option value="">No registered squads yet</option>
+                    ) : (
+                      eventTeams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.teamName} ({t.collegeName})
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -299,9 +316,10 @@ export const JudgingRubricsStudio: React.FC = () => {
                   <input
                     type="text"
                     required
+                    placeholder="e.g. Dr. K. Ramanathan"
                     value={judgeName}
                     onChange={(e) => setJudgeName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
               </div>

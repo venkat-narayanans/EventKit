@@ -55,7 +55,7 @@ export const StudentPortal: React.FC = () => {
   const [teamName, setTeamName] = useState("");
   const [leaderName, setLeaderName] = useState("");
   const [leaderEmail, setLeaderEmail] = useState("");
-  const [collegeName, setCollegeName] = useState("National Institute of Technology, Trichy");
+  const [collegeName, setCollegeName] = useState("");
   const [teammates, setTeammates] = useState<{ id: string; name: string; email: string }[]>([
     { id: "m2", name: "", email: "" },
   ]);
@@ -312,7 +312,7 @@ export const StudentPortal: React.FC = () => {
                 isMockupInside ? "text-zinc-300" : "text-slate-600"
               }`}
             >
-              {collegeName.trim() || "NIT Trichy"}
+              {collegeName.trim() || "Participant Institution"}
             </div>
           </div>
         </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
+import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import {
   Trophy,
   Sparkles,
@@ -26,11 +27,21 @@ export const LeaderboardManager: React.FC = () => {
     finalizedLeaderboards,
     toggleFinalizeLeaderboard,
     generateWinnerCertificatesFromLeaderboard,
+    currentUser,
   } = useStore();
   const [showNormalized, setShowNormalized] = useState(true);
 
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
-  const eventId = currentEvent?.id || "hack-ai-2026";
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  if (!currentEvent) {
+    return (
+      <EmptyWorkspaceState
+        title="No Active Event Selected"
+        description="Create an event, enroll teams, and record judge scores to view live normalized leaderboard standings."
+      />
+    );
+  }
+  const eventId = currentEvent.id;
   const eventScores = judgeScores.filter((s) => s.eventId === eventId);
   const isFinalized = Boolean(finalizedLeaderboards[eventId]);
 
@@ -69,7 +80,7 @@ export const LeaderboardManager: React.FC = () => {
       teamName: data.teamName,
       projectTitle: submission?.problemStatement || `${data.teamName} — Verified Project`,
       memberCount: team?.members?.length || 1,
-      collegeName: team?.collegeName || "NIT Trichy",
+      collegeName: team?.collegeName || "Participant Institution",
       judgeCount: data.count,
       avgRaw,
       normalized,

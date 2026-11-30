@@ -2,7 +2,8 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
+import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import {
   CanvasElement,
   CertificateBadgeStyle,
@@ -11,7 +12,6 @@ import {
 import {
   CERTIFICATE_TEMPLATES,
   buildRecipientsFromEvent,
-  buildSample50Recipients,
   getElementKind,
   parseRecipientsFromText,
   renderCertificateToPngDataUrl,
@@ -130,18 +130,19 @@ export const CertificateDesigner: React.FC = () => {
     setCertGalleryTab,
     customRecipients,
     addCustomRecipients,
-    replaceCustomRecipients,
     clearCustomRecipients,
     generatedCertificates,
     generateAllCertificates,
     generateWinnerCertificatesFromLeaderboard,
     markCertificateEmailsSent,
+    currentUser,
   } = useStore();
 
-  const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
-  const eventId = currentEvent?.id || "hack-ai-2026";
-  const eventTitle = currentEvent?.title || "HackCampus 2026";
-  const isLeaderboardFinalized = Boolean(finalizedLeaderboards[eventId]);
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  const eventId = currentEvent?.id || "";
+  const eventTitle = currentEvent?.title || "Event";
+  const isLeaderboardFinalized = Boolean(eventId && finalizedLeaderboards[eventId]);
 
   // View mode synced with store so Leaderboard -> "Generate Certificates for Winners" opens Gallery directly
   const studioView = certStudioView;
@@ -447,14 +448,6 @@ export const CertificateDesigner: React.FC = () => {
     );
   };
 
-  // Load 50 realistic registered participants with 1 click
-  const handleLoad50DemoStudents = () => {
-    const sample50 = buildSample50Recipients(eventId);
-    replaceCustomRecipients(eventId, sample50);
-    setPreviewIdx(0);
-    showToast("50 registered participants loaded! Click 'Generate All' to create all 50 certificates.");
-  };
-
   // Import pasted names or CSV
   const handleImportCsvText = () => {
     if (!csvPasteText.trim()) return;
@@ -482,6 +475,15 @@ export const CertificateDesigner: React.FC = () => {
     reader.readAsText(file);
     e.target.value = "";
   };
+
+  if (!currentEvent) {
+    return (
+      <EmptyWorkspaceState
+        title="No Active Event Selected"
+        description="Create an event in Events & Roster first to design custom certificates and issue verified credentials."
+      />
+    );
+  }
 
   return (
     <div className="space-y-5 py-4 sm:py-6">
@@ -1140,18 +1142,8 @@ export const CertificateDesigner: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
                 <span className="text-slate-500">
-                  Drag any element directly on canvas. Step through students to verify auto-scaling.
+                  Drag any element directly on canvas. Step through recipients to verify auto-scaling.
                 </span>
-
-                {allRecipients.length < 50 && (
-                  <button
-                    onClick={handleLoad50DemoStudents}
-                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 font-bold text-blue-700 hover:bg-blue-100 transition"
-                  >
-                    <Users className="h-3 w-3" />
-                    <span>+ Load 50 Registered Students (Demo)</span>
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -1762,7 +1754,7 @@ export const CertificateDesigner: React.FC = () => {
                   CERTIFICATE RECIPIENT ROSTER ({allRecipients.length})
                 </h3>
                 <p className="text-slate-500 text-[11px]">
-                  Automatically synced with event registrations. Add 50 demo students or paste/upload a CSV list.
+                  Automatically synced with event registrations. Upload a CSV or paste a participant list below.
                 </p>
               </div>
               <button
@@ -1773,16 +1765,8 @@ export const CertificateDesigner: React.FC = () => {
               </button>
             </div>
 
-            {/* Quick 1-Click 50 Student Loader & CSV Upload */}
+            {/* CSV Upload */}
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={handleLoad50DemoStudents}
-                className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>LOAD 50 REGISTERED PARTICIPANTS (DEMO)</span>
-              </button>
-
               <button
                 onClick={() => csvFileInputRef.current?.click()}
                 className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-semibold text-blue-800 hover:bg-blue-100 transition"

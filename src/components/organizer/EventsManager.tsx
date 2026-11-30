@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, getOrganizerEvents } from "@/lib/store";
 import { Event, RegisteredTeam, TeamMember } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
 import {
@@ -14,7 +14,6 @@ import {
   ChevronUp,
   CreditCard,
   Crown,
-  ExternalLink,
   Mail,
   MapPin,
   Pencil,
@@ -46,8 +45,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     deleteEvent,
     teams,
     toggleCheckIn,
-    setViewMode,
+    currentUser,
   } = useStore();
+
+  const myEvents = getOrganizerEvents(events, currentUser?.id);
 
   // Level 1 (null) = list of organizer's events; Level 2 (eventId) = analytics & teams for clicked event
   const [openedEventId, setOpenedEventId] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   );
 
   const openedEvent = openedEventId
-    ? events.find((e) => e.id === openedEventId) || null
+    ? myEvents.find((e) => e.id === openedEventId) || null
     : null;
 
   const handleOpenEvent = (eventId: string) => {
@@ -116,7 +117,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
           <div>
             <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              YOUR CREATED EVENTS ({events.length})
+              YOUR CREATED EVENTS ({myEvents.length})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Click any event below to open its registration analytics, registered teams, and teammate details.
@@ -149,19 +150,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               <Plus className="h-4 w-4" />
               <span>CREATE EVENT</span>
             </button>
-
-            <button
-              onClick={() => setViewMode("portal")}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition min-h-[38px]"
-            >
-              <span>Student View</span>
-              <ExternalLink className="h-3 w-3" />
-            </button>
           </div>
         </div>
 
         {/* Empty State */}
-        {events.length === 0 ? (
+        {myEvents.length === 0 ? (
           <div className="rounded-3xl border border-blue-100 bg-white p-12 text-center space-y-3 shadow-sm">
             <h3 className="font-fortnite text-2xl text-blue-950 uppercase">
               NO EVENTS CREATED YET
@@ -180,7 +173,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         ) : (
           /* Clean Organizer Events Grid */
           <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-            {events.map((ev) => (
+            {myEvents.map((ev) => (
               <div
                 key={ev.id}
                 onClick={() => handleOpenEvent(ev.id)}
@@ -375,14 +368,6 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             <Pencil className="h-3.5 w-3.5" />
             <span>EDIT EVENT</span>
           </button>
-
-          <button
-            onClick={() => setViewMode("portal")}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition min-h-[38px]"
-          >
-            <span>Open Student Registration</span>
-            <ExternalLink className="h-3 w-3" />
-          </button>
         </div>
       </div>
 
@@ -474,12 +459,12 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 ? `No teams have registered for "${openedEvent.title}" yet.`
                 : "No teams match your search query."}
             </p>
-            {eventTeams.length === 0 && (
+            {eventTeams.length === 0 && onOpenQrModal && (
               <button
-                onClick={() => setViewMode("portal")}
+                onClick={() => onOpenQrModal(openedEvent.id)}
                 className="text-blue-600 font-semibold hover:underline"
               >
-                Switch to Student View to register a team
+                Share Event Registration QR &amp; Link to enroll squads
               </button>
             )}
           </div>
