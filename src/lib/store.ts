@@ -170,7 +170,7 @@ export const useStore = create<FestraStore>()(
           };
         }
         const newAccount: OrganizerAccount = {
-          id: `acc-${Date.now()}`,
+          id: `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           email: normalizedEmail,
           password,
           name: name.trim(),

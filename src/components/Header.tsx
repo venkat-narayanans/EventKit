@@ -56,7 +56,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </div>
-          <span className="rounded-full apple-glass-pill px-3 py-1 text-[11px] font-semibold text-blue-700">
+          <span className="rounded-full apple-glass-pill px-4 py-1.5 text-xs sm:text-sm font-semibold text-blue-700">
             Official Event Registration Portal
           </span>
         </div>

@@ -123,16 +123,15 @@ export const LandingInteractiveShowcase: React.FC<{
         {activeTab === "qr" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-5 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <Sparkles className="h-3.5 w-3.5 text-blue-600" />
                 Zero Gate Bottlenecks
               </span>
-              <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
-                ENCRYPTED QR PASSES & PRINTABLE A4 STANDEES
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 leading-tight">
+                Encrypted QR Passes &amp; Printable Standees
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Generate high-resolution printable posters for campus notice boards.
-                Students scan on mobile to claim digital Apple Wallet passes with cryptographic Admit Tokens.
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Print A4 posters for notice boards. Students scan on mobile to claim verified Admit Tokens.
               </p>
 
               {/* Mode Toggle */}
@@ -178,24 +177,24 @@ export const LandingInteractiveShowcase: React.FC<{
                 <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-slate-900 p-5 text-white shadow-xl space-y-4">
                   <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <div className="flex items-center gap-2">
-                      <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center font-fortnite text-sm text-white">
+                      <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-xs text-white">
                         F
                       </div>
-                      <span className="font-fortnite text-xs uppercase tracking-wider text-slate-300">
-                        FESTRA WALLET PASS
+                      <span className="font-semibold text-xs uppercase tracking-wider text-slate-300">
+                        FESTRA Wallet Pass
                       </span>
                     </div>
-                    <span className="rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold uppercase">
-                      VERIFIED ADMIT
+                    <span className="rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 text-[11px] font-semibold uppercase">
+                      Verified Admit
                     </span>
                   </div>
 
                   <div className="space-y-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-blue-400">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-400">
                       24h AI Systems Hackathon
                     </div>
-                    <div className="font-fortnite text-xl uppercase tracking-wide">
-                      TEAM NEXUS PROTOCOL
+                    <div className="font-extrabold text-xl tracking-tight">
+                      Team Nexus Protocol
                     </div>
                     <div className="text-xs text-slate-400">
                       Aditya Krishnan • NIT Trichy
@@ -207,31 +206,31 @@ export const LandingInteractiveShowcase: React.FC<{
                       <QrCode className="h-14 w-14 text-white" />
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-[9px] uppercase font-bold text-slate-400">Admit Token</div>
-                      <div className="font-fortnite text-base text-blue-600">CF-TKT-6751</div>
-                      <div className="text-[10px] text-slate-500">Fast Track Gate Kiosk Active</div>
+                      <div className="text-[11px] uppercase font-semibold text-slate-500">Admit Token</div>
+                      <div className="font-mono font-bold text-base text-blue-600">CF-TKT-6751</div>
+                      <div className="text-[11px] text-slate-500">Fast Track Gate Kiosk Active</div>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="w-full max-w-sm rounded-3xl border-2 border-blue-600 bg-white p-5 text-center space-y-3 shadow-lg">
                   <div className="flex items-center justify-between border-b pb-2">
-                    <span className="font-fortnite text-sm text-blue-950">FESTRA 2026</span>
-                    <span className="text-[10px] font-bold text-blue-600 uppercase bg-blue-50 px-2 py-0.5 rounded-full">
-                      CAMPUS FLYER
+                    <span className="font-bold text-sm text-slate-900">FESTRA 2026</span>
+                    <span className="text-[11px] font-semibold text-blue-700 uppercase bg-blue-50 px-2.5 py-0.5 rounded-full">
+                      Campus Flyer
                     </span>
                   </div>
-                  <h4 className="font-fortnite text-lg text-blue-950 uppercase leading-snug">
-                    HACKCAMPUS 24H SPRINT
+                  <h4 className="font-extrabold text-lg text-slate-950 tracking-tight">
+                    HackCampus 24h Sprint
                   </h4>
                   <div className="rounded-2xl border-2 border-dashed border-blue-300 p-3 mx-auto w-fit">
                     <QrCode className="h-28 w-28 text-slate-900" />
                   </div>
-                  <div className="text-[11px] font-bold text-blue-600 uppercase">
-                    SCAN WITH ANY PHONE TO REGISTER
+                  <div className="text-xs font-bold text-blue-600 uppercase">
+                    Scan with any phone to register
                   </div>
-                  <div className="text-[10px] text-slate-500 font-mono">
-                    festra.io/?view=portal&event=hack-ai-2026
+                  <div className="text-[11px] text-slate-500 font-mono">
+                    festra.io/?view=portal&amp;event=hack-ai-2026
                   </div>
                 </div>
               )}
@@ -243,22 +242,21 @@ export const LandingInteractiveShowcase: React.FC<{
         {activeTab === "git" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-5 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <Code2 className="h-3.5 w-3.5 text-blue-600" />
                 Anti-Plagiarism Engine
               </span>
-              <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
-                REAL-TIME COMMIT CADENCE & MILESTONE AUDITING
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 leading-tight">
+                Live Commit Velocity &amp; Milestone Audits
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Eliminate 11th-hour zip code dumping and pre-built tutorial clones.
-                Enforce 3 progress milestones (Abstract ➔ Prototype ➔ Final Freeze) with Git cryptographic commit audits.
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Verify real sprint progress across Abstract, Prototype, and Code Freeze checkpoints—blocking last-minute pre-built uploads.
               </p>
 
               <div className="space-y-2 pt-2 text-xs">
                 <div className="flex items-center gap-2 text-slate-700 font-semibold">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                  <span>Phase 1: Abstract & Architecture Lock (Verified)</span>
+                  <span>Phase 1: Abstract &amp; Architecture Lock (Verified)</span>
                 </div>
                 <div className="flex items-center gap-2 text-slate-700 font-semibold">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -279,12 +277,12 @@ export const LandingInteractiveShowcase: React.FC<{
                     <div className="h-3 w-3 rounded-full bg-rose-500" />
                     <div className="h-3 w-3 rounded-full bg-amber-500" />
                     <div className="h-3 w-3 rounded-full bg-emerald-500" />
-                    <span className="text-slate-500 text-[11px] ml-2">festra-git-radar — v2.4</span>
+                    <span className="text-slate-400 text-[11px] ml-2">festra-git-radar — v2.4</span>
                   </div>
-                  <span className="text-emerald-400 text-[10px] font-bold">● AUDIT PASSED</span>
+                  <span className="text-emerald-400 text-[11px] font-bold">● AUDIT PASSED</span>
                 </div>
 
-                <div className="space-y-1.5 text-[11px]">
+                <div className="space-y-1.5 text-xs">
                   <div className="text-slate-500">$ festra audit --repo github.com/squad/nexus --freeze</div>
                   <div className="text-blue-400">✓ Audited 28 git commits authored within 24-hr sprint window.</div>
                   <div className="text-emerald-400">✓ Plagiarism similarity check: 4.2% (Passed threshold &lt; 15%).</div>
@@ -300,16 +298,15 @@ export const LandingInteractiveShowcase: React.FC<{
         {activeTab === "judging" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-5 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
                 Zero Jury Bias
               </span>
-              <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
-                GAUSSIAN Z-SCORE FAIR JUDGING ENGINE
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 leading-tight">
+                Gaussian Z-Score Normalization
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                A harsh judge giving 6/10 shouldn&apos;t penalize a brilliant team, and an easy judge giving 10/10 shouldn&apos;t inflate mediocrity.
-                Statistical Gaussian normalization converts raw ratings into fair standard scores [Z = (X - &mu;) / &sigma;].
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Statistical normalization [Z = (X - &mu;) / &sigma;] equalizes strict and lenient judge curves so the strongest projects always win.
               </p>
 
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
@@ -342,7 +339,7 @@ export const LandingInteractiveShowcase: React.FC<{
                 <div>
                   <div className="flex justify-between text-xs font-semibold">
                     <span>Raw Judge Score:</span>
-                    <span className="font-fortnite text-sm text-blue-600">{judgeScore} / 10</span>
+                    <span className="font-bold text-sm text-blue-600 tabular-nums">{judgeScore} / 10</span>
                   </div>
                   <input
                     type="range"
@@ -370,24 +367,24 @@ export const LandingInteractiveShowcase: React.FC<{
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Statistical Z-Score</div>
-                    <div className="font-fortnite text-3xl text-blue-950 font-mono">
+                    <div className="text-[11px] uppercase font-semibold text-slate-500">Statistical Z-Score</div>
+                    <div className="text-3xl font-extrabold text-slate-950 font-mono tabular-nums">
                       {Number(zScore) >= 0 ? `+${zScore}` : zScore}σ
                     </div>
-                    <div className="text-[10px] text-slate-500">Standard deviations from judge mean</div>
+                    <div className="text-[11px] text-slate-500">Standard deviations from judge mean</div>
                   </div>
 
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Normalized Index</div>
-                    <div className="font-fortnite text-3xl text-emerald-600 font-mono">
+                    <div className="text-[11px] uppercase font-semibold text-slate-500">Normalized Index</div>
+                    <div className="text-3xl font-extrabold text-emerald-600 font-mono tabular-nums">
                       {normalizedOutOf100} / 100
                     </div>
-                    <div className="text-[10px] text-slate-500">Unbiased tournament leaderboard rating</div>
+                    <div className="text-[11px] text-slate-500">Unbiased tournament leaderboard rating</div>
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-600 leading-relaxed">
-                  Notice: An 8/10 from a <strong>Harsh Judge</strong> yields <strong>+{((8 - 5.5) / 1.2).toFixed(2)}σ</strong> (top 2%), whereas an 8/10 from a <strong>Lenient Judge</strong> normalizes to <strong>{((8 - 8.5) / 1.0).toFixed(2)}σ</strong>. Festra ensures true merit wins!
+                  An 8/10 from a <strong>Harsh Judge</strong> yields <strong>+{((8 - 5.5) / 1.2).toFixed(2)}σ</strong> (top 2%), while an 8/10 from a <strong>Lenient Judge</strong> normalizes to <strong>{((8 - 8.5) / 1.0).toFixed(2)}σ</strong>.
                 </div>
               </div>
             </div>
@@ -398,16 +395,15 @@ export const LandingInteractiveShowcase: React.FC<{
         {activeTab === "certs" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-5 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <Award className="h-3.5 w-3.5 text-blue-600" />
-                1-Click 50+ Bulk Generator
+                1-Click Bulk Generator
               </span>
-              <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
-                CANVA-GRADE CERTIFICATES WITH AUTOMATED WINNER BATCHING
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 leading-tight">
+                Instant Custom Certificates &amp; Winner Medals
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Design once in the built-in studio or upload custom Canva/Figma artwork.
-                Click 1 button to batch-generate 50+ uniform participation certificates and auto-populate winner medals directly from the finalized leaderboard!
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Upload Canva or Figma templates once and batch-issue verifiable participation and winner certificates straight from the leaderboard.
               </p>
 
               {/* Recipient Switcher */}
@@ -441,7 +437,7 @@ export const LandingInteractiveShowcase: React.FC<{
                     <button
                       key={name}
                       onClick={() => setCertRecipient(name)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-bold transition ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                         certRecipient === name
                           ? "bg-slate-900 text-white"
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -457,25 +453,25 @@ export const LandingInteractiveShowcase: React.FC<{
             {/* Right: Live Certificate Graphic Preview */}
             <div className="lg:col-span-7 flex justify-center">
               <div className="w-full max-w-md rounded-2xl border-4 border-blue-600 bg-white p-6 shadow-xl relative overflow-hidden text-center space-y-3">
-                <div className="text-[10px] uppercase font-bold tracking-widest text-slate-400">
-                  NATIONAL INSTITUTE OF TECHNOLOGY • FESTRA 2026
+                <div className="text-[11px] uppercase font-semibold tracking-widest text-slate-500">
+                  National Institute of Technology • FESTRA 2026
                 </div>
-                <div className="font-fortnite text-xl uppercase text-blue-950">
-                  {certType === "winner" ? "CERTIFICATE OF EXCELLENCE" : "CERTIFICATE OF PARTICIPATION"}
+                <div className="font-extrabold text-xl tracking-tight text-slate-950">
+                  {certType === "winner" ? "Certificate of Excellence" : "Certificate of Participation"}
                 </div>
                 <div className="text-xs text-slate-500">This credential is proud to verify that</div>
-                <div className="font-fortnite text-2xl text-blue-600 uppercase border-b-2 border-dashed border-slate-200 pb-1 mx-8">
+                <div className="font-extrabold text-2xl text-blue-600 tracking-tight border-b-2 border-dashed border-slate-200 pb-1 mx-8">
                   {certRecipient}
                 </div>
-                <div className="text-[11px] text-slate-600">
+                <div className="text-xs text-slate-600">
                   {certType === "winner"
                     ? "Secured 1st Place Champions in HackCampus 24h AI Systems Hackathon with Project Nexus."
                     : "Actively participated in the HackCampus 24h AI Systems Sprint at NIT Trichy."}
                 </div>
 
-                <div className="pt-2 flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-100">
+                <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
                   <span>ID: CERT-2026-8842</span>
-                  <span className="text-emerald-600 font-bold">✓ Blockchain Verified</span>
+                  <span className="text-emerald-600 font-bold">✓ Cryptographically Verified</span>
                 </div>
               </div>
             </div>
@@ -486,23 +482,22 @@ export const LandingInteractiveShowcase: React.FC<{
         {activeTab === "naac" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-5 space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <GraduationCap className="h-3.5 w-3.5 text-blue-600" />
-                Accreditation Audit Ready
+                Accreditation Ready
               </span>
-              <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
-                1-CLICK NAAC IQAC CRITERIA 3.3.2 & 5.3.3 REPORT
+              <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 leading-tight">
+                1-Click NAAC IQAC 3.3.2 &amp; 5.3.3 Reports
               </h3>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                No more scrambling through old WhatsApp chats months after the event.
-                Festra automatically compiles verified participant counts, institutional diversity, jury score distributions, and geo-tagged photos into an IQAC-compliant PDF audit dossier.
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Export structured PDF compliance dossiers with verified attendance counts, institutional diversity, and jury distributions in seconds.
               </p>
 
               <button
                 onClick={onLaunchOrganizer}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-xs text-white uppercase tracking-wider hover:bg-blue-700 transition shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-sm"
               >
-                <span>CREATE ACCOUNT TO EXPORT DOSSIERS</span>
+                <span>Create Account to Export Dossiers</span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -511,31 +506,31 @@ export const LandingInteractiveShowcase: React.FC<{
             <div className="lg:col-span-7">
               <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm space-y-3 text-xs">
                 <div className="flex items-center justify-between border-b pb-2">
-                  <div className="font-fortnite text-base text-blue-950">IQAC COMPLIANCE DOSSIER</div>
-                  <span className="rounded-full bg-blue-50 text-blue-700 font-bold px-2 py-0.5 text-[10px]">
-                    CRITERION 3.3.2
+                  <div className="font-bold text-base text-slate-950">IQAC Compliance Dossier</div>
+                  <span className="rounded-full bg-blue-50 text-blue-700 font-semibold px-2.5 py-0.5 text-[11px]">
+                    Criterion 3.3.2
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-400 font-bold">TOTAL PARTICIPANTS</div>
-                    <div className="font-fortnite text-xl text-blue-950">142</div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] text-slate-500 font-semibold">Total Participants</div>
+                    <div className="font-extrabold text-xl text-slate-950 tabular-nums">142</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-400 font-bold">OUTSIDE COLLEGES</div>
-                    <div className="font-fortnite text-xl text-blue-600">18</div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] text-slate-500 font-semibold">Outside Colleges</div>
+                    <div className="font-extrabold text-xl text-blue-600 tabular-nums">18</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                    <div className="text-[10px] text-slate-400 font-bold">GENDER DIVERSITY</div>
-                    <div className="font-fortnite text-xl text-emerald-600">38% F</div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] text-slate-500 font-semibold">Gender Diversity</div>
+                    <div className="font-extrabold text-xl text-emerald-600 tabular-nums">38% F</div>
                   </div>
                 </div>
 
-                <div className="text-[11px] text-slate-600 leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                <div className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200">
                   ✓ Verified Attendee Signatures Attached<br />
                   ✓ Statistical Score Distributions Graph Included<br />
-                  ✓ Signed by Faculty Coordinator & Technical Council President
+                  ✓ Signed by Faculty Coordinator &amp; Technical Council President
                 </div>
               </div>
             </div>

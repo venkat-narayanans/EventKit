@@ -50,7 +50,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
 
           {/* Live Arena Status Pill */}
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>50 SQUADS ACTIVE</span>
             </span>
@@ -123,19 +123,19 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
             <div className="rounded-2xl border border-blue-200/80 bg-white p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <div className="h-7 w-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-fortnite text-sm">
+                  <div className="h-7 w-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
                     F
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
-                      STUDENT ADMIT PASS
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
+                      Student Admit Pass
                     </div>
                     <div className="font-bold text-xs text-slate-900">
                       HackCampus 24h AI Hackathon
                     </div>
                   </div>
                 </div>
-                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" />
                   GATE SCANNED
                 </span>
@@ -144,22 +144,22 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               {/* Pass Holder Details */}
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                  <span className="block text-[10px] uppercase font-semibold text-slate-400">
+                  <span className="block text-[11px] uppercase font-semibold text-slate-500">
                     Lead Attendee
                   </span>
                   <span className="font-bold text-slate-800 truncate block">
                     Aditya Sharma
                   </span>
-                  <span className="text-[10px] text-slate-500">Roll #24CS089</span>
+                  <span className="text-[11px] text-slate-500">Roll #24CS089</span>
                 </div>
                 <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                  <span className="block text-[10px] uppercase font-semibold text-slate-400">
+                  <span className="block text-[11px] uppercase font-semibold text-slate-500">
                     Squad Name
                   </span>
                   <span className="font-bold text-blue-700 truncate block">
                     Nexus Protocol
                   </span>
-                  <span className="text-[10px] text-slate-500">4 Members Verified</span>
+                  <span className="text-[11px] text-slate-500">4 Members Verified</span>
                 </div>
               </div>
 
@@ -195,7 +195,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                 </div>
 
                 <div className="space-y-1 min-w-0">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                     Digital Ticket Token
                   </div>
                   <div className="font-mono text-xs font-bold text-slate-900">
@@ -242,7 +242,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                     <GitBranch className="h-3.5 w-3.5" />
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       LIVE CODE AUDIT
                     </div>
                     <div className="text-xs font-bold text-slate-900">
@@ -258,28 +258,28 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               {/* 3 Milestones Pipeline Indicator */}
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-2">
-                  <div className="text-[10px] font-bold text-blue-600 uppercase">
+                  <div className="text-[11px] font-semibold text-blue-600 uppercase">
                     M1: Architecture
                   </div>
                   <div className="text-xs font-bold text-slate-800">100% Passed</div>
                 </div>
                 <div className="rounded-xl border border-blue-300 bg-blue-100/50 p-2">
-                  <div className="text-[10px] font-bold text-blue-700 uppercase">
+                  <div className="text-[11px] font-semibold text-blue-700 uppercase">
                     M2: Working MVP
                   </div>
                   <div className="text-xs font-bold text-blue-900">Live Pushes</div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase">
+                  <div className="text-[11px] font-semibold text-slate-500 uppercase">
                     M3: Code Freeze
                   </div>
-                  <div className="text-xs font-semibold text-slate-500">Locks 11:59 PM</div>
+                  <div className="text-xs font-semibold text-slate-600">Locks 11:59 PM</div>
                 </div>
               </div>
 
               {/* Mini Terminal / Commit Stream */}
               <div className="rounded-xl bg-slate-950 p-3 text-slate-300 font-mono text-[11px] space-y-1.5">
-                <div className="flex items-center justify-between text-slate-400 text-[10px] border-b border-slate-800 pb-1">
+                <div className="flex items-center justify-between text-slate-400 text-[11px] border-b border-slate-800 pb-1">
                   <span>RECENT REPO PUSHES (NEXUS-PROTOCOL/AI-AGENT)</span>
                   <span className="text-emerald-400 flex items-center gap-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
@@ -290,13 +290,13 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                   <span className="truncate">
                     <span className="text-blue-400 font-bold">commit 8f3c1a:</span> feat: implement z-score normalizer
                   </span>
-                  <span className="text-slate-500 text-[10px] shrink-0 ml-2">2m ago</span>
+                  <span className="text-slate-400 text-[11px] shrink-0 ml-2">2m ago</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-400">
                   <span className="truncate">
                     <span className="text-blue-400 font-bold">commit 4b29df:</span> test: mock 50 judge scores calibration
                   </span>
-                  <span className="text-slate-500 text-[10px] shrink-0 ml-2">14m ago</span>
+                  <span className="text-slate-400 text-[11px] shrink-0 ml-2">14m ago</span>
                 </div>
               </div>
             </div>
@@ -309,7 +309,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                     <Award className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       FAIR JURY RUBRICS
                     </div>
                     <div className="text-xs font-bold text-slate-900">
@@ -317,7 +317,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                     </div>
                   </div>
                 </div>
-                <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
                   Z = (X - μ) / σ
                 </span>
               </div>
@@ -326,48 +326,48 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between rounded-xl bg-blue-50/60 border border-blue-200/80 px-3 py-2 text-xs">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-5 w-5 rounded-md bg-amber-400 text-white font-fortnite text-xs flex items-center justify-center shrink-0 shadow-xs">
+                    <span className="h-6 w-6 rounded-md bg-amber-400 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
                       #1
                     </span>
                     <div className="truncate">
                       <div className="font-bold text-slate-900 truncate">
-                        Nexus Protocol <span className="text-[10px] font-normal text-slate-500">(AI MedCare)</span>
+                        Nexus Protocol <span className="text-[11px] font-normal text-slate-500">(AI MedCare)</span>
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[11px] text-slate-500">
                         Judge Dr. Ramanathan (Strict: μ=5.8)
                       </div>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-mono font-bold text-blue-700 text-xs">
-                      +2.18σ <span className="text-[10px] font-normal text-slate-500">(94.6)</span>
+                      +2.18σ <span className="text-[11px] font-normal text-slate-500">(94.6)</span>
                     </div>
-                    <span className="text-[9px] font-bold uppercase text-emerald-600 bg-emerald-100/60 px-1.5 py-0.2 rounded">
-                      Gold 1st Prize
+                    <span className="text-[11px] font-semibold uppercase text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded">
+                      1st Prize
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-5 w-5 rounded-md bg-slate-300 text-slate-700 font-fortnite text-xs flex items-center justify-center shrink-0">
+                    <span className="h-6 w-6 rounded-md bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center shrink-0">
                       #2
                     </span>
                     <div className="truncate">
                       <div className="font-bold text-slate-800 truncate">
-                        Aura Vision <span className="text-[10px] font-normal text-slate-500">(Assistive AR)</span>
+                        Aura Vision <span className="text-[11px] font-normal text-slate-500">(Assistive AR)</span>
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[11px] text-slate-500">
                         Judge Prof. Sengupta (Lenient: μ=8.2)
                       </div>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="font-mono font-bold text-slate-700 text-xs">
-                      +1.84σ <span className="text-[10px] font-normal text-slate-500">(91.2)</span>
+                      +1.84σ <span className="text-[11px] font-normal text-slate-500">(91.2)</span>
                     </div>
-                    <span className="text-[9px] font-bold uppercase text-blue-600 bg-blue-100/60 px-1.5 py-0.2 rounded">
-                      Silver 2nd Prize
+                    <span className="text-[11px] font-semibold uppercase text-blue-700 bg-blue-100/70 px-1.5 py-0.5 rounded">
+                      2nd Prize
                     </span>
                   </div>
                 </div>
