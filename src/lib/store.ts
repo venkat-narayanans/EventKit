@@ -9,6 +9,7 @@ import {
 import {
   Event,
   RegisteredTeam,
+  TeamMember,
   MilestoneSubmission,
   RubricDimension,
   JudgeScore,
@@ -36,6 +37,32 @@ export function getOrganizerEvents(
 ): Event[] {
   if (!currentUserId) return [];
   return events.filter((e) => e.ownerId === currentUserId);
+}
+
+/**
+ * Normalizes a registered team's roster so every team always yields at least
+ * its Team Lead, and every member resolves a concrete boolean `present` flag.
+ */
+export function getNormalizedTeamMembers(team: RegisteredTeam): TeamMember[] {
+  const fallbackPresent = Boolean(team.checkedIn);
+  const raw: TeamMember[] =
+    team.members && team.members.length > 0
+      ? team.members
+      : [
+          {
+            id: `lead-${team.id}`,
+            name: team.leaderName,
+            email: team.leaderEmail,
+            college: team.collegeName,
+            role: "lead",
+          },
+        ];
+
+  return raw.map((m, idx) => ({
+    ...m,
+    id: m.id || `m-${team.id}-${idx + 1}`,
+    present: m.present ?? fallbackPresent,
+  }));
 }
 
 const DEFAULT_CERT_CONFIG: CertificateConfig = {
@@ -84,7 +111,14 @@ interface FestraStore {
   viewMode: "landing" | "dashboard" | "portal"; // landing = fortnite theme landing page; dashboard = organizer tool; portal = student participant view
   setViewMode: (mode: "landing" | "dashboard" | "portal") => void;
 
-  activeSection: "events" | "submissions" | "judging" | "leaderboard" | "certificates" | "compliance";
+  activeSection:
+    | "events"
+    | "scanner"
+    | "submissions"
+    | "judging"
+    | "leaderboard"
+    | "certificates"
+    | "compliance";
   setActiveSection: (section: FestraStore["activeSection"]) => void;
 
   selectedEventId: string;
@@ -100,6 +134,8 @@ interface FestraStore {
   teams: RegisteredTeam[];
   registerTeam: (team: Omit<RegisteredTeam, "id" | "registeredAt" | "checkedIn" | "ticketId">) => RegisteredTeam;
   toggleCheckIn: (teamId: string) => void;
+  checkInTeamMembers: (teamId: string, presentMemberIds?: string[]) => void;
+  toggleMemberPresence: (teamId: string, memberId: string) => void;
 
   // Milestone Submissions
   submissions: MilestoneSubmission[];
@@ -205,7 +241,7 @@ export const useStore = create<FestraStore>()(
         set({
           currentUser: safeUser,
           viewMode: "dashboard",
-          activeSection: "events",
+          activeSection: get().activeSection === "scanner" ? "scanner" : "events",
           selectedEventId: ownedEvents[0]?.id || "",
         });
         return { ok: true };
@@ -260,9 +296,29 @@ export const useStore = create<FestraStore>()(
       teams: [],
       registerTeam: (teamData) => {
         const ticketId = `CF-TKT-${Math.floor(1000 + Math.random() * 9000)}`;
+        const teamId = `tm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const seededMembers: TeamMember[] =
+          teamData.members && teamData.members.length > 0
+            ? teamData.members.map((m, idx) => ({
+                ...m,
+                id: m.id || `m-${teamId}-${idx + 1}`,
+                present: false,
+              }))
+            : [
+                {
+                  id: `lead-${teamId}`,
+                  name: teamData.leaderName,
+                  email: teamData.leaderEmail,
+                  college: teamData.collegeName,
+                  role: "lead",
+                  present: false,
+                },
+              ];
+
         const newTeam: RegisteredTeam = {
           ...teamData,
-          id: `tm-${Date.now()}`,
+          id: teamId,
+          members: seededMembers,
           ticketId,
           registeredAt: new Date().toISOString(),
           checkedIn: false,
@@ -276,10 +332,70 @@ export const useStore = create<FestraStore>()(
         return newTeam;
       },
       toggleCheckIn: (teamId) => {
+        const now = new Date().toISOString();
         set((state) => ({
-          teams: state.teams.map((t) =>
-            t.id === teamId ? { ...t, checkedIn: !t.checkedIn } : t
-          ),
+          teams: state.teams.map((t) => {
+            if (t.id !== teamId) return t;
+            const nextCheckedIn = !t.checkedIn;
+            const members = getNormalizedTeamMembers(t).map((m) => ({
+              ...m,
+              present: nextCheckedIn,
+              checkedInAt: nextCheckedIn ? m.checkedInAt || now : undefined,
+            }));
+            return {
+              ...t,
+              checkedIn: nextCheckedIn,
+              checkedInAt: nextCheckedIn ? now : undefined,
+              members,
+            };
+          }),
+        }));
+      },
+      checkInTeamMembers: (teamId, presentMemberIds) => {
+        const now = new Date().toISOString();
+        set((state) => ({
+          teams: state.teams.map((t) => {
+            if (t.id !== teamId) return t;
+            const members = getNormalizedTeamMembers(t).map((m) => {
+              const isPresent = presentMemberIds ? presentMemberIds.includes(m.id) : true;
+              return {
+                ...m,
+                present: isPresent,
+                checkedInAt: isPresent ? m.checkedInAt || now : undefined,
+              };
+            });
+            const anyPresent = members.some((m) => m.present);
+            return {
+              ...t,
+              checkedIn: anyPresent,
+              checkedInAt: anyPresent ? t.checkedInAt || now : undefined,
+              members,
+            };
+          }),
+        }));
+      },
+      toggleMemberPresence: (teamId, memberId) => {
+        const now = new Date().toISOString();
+        set((state) => ({
+          teams: state.teams.map((t) => {
+            if (t.id !== teamId) return t;
+            const members = getNormalizedTeamMembers(t).map((m) => {
+              if (m.id !== memberId) return m;
+              const nextPresent = !m.present;
+              return {
+                ...m,
+                present: nextPresent,
+                checkedInAt: nextPresent ? now : undefined,
+              };
+            });
+            const anyPresent = members.some((m) => m.present);
+            return {
+              ...t,
+              checkedIn: anyPresent,
+              checkedInAt: anyPresent ? t.checkedInAt || now : undefined,
+              members,
+            };
+          }),
         }));
       },
 

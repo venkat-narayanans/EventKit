@@ -125,6 +125,7 @@ export type GateScanResult =
     }
   | {
       status: "already_checked_in";
+      teamId: string;
       teamName: string;
       ticketId: string;
       message: string;
@@ -191,6 +192,7 @@ export function evaluateGateScan(
   if (matchedTeam.checkedIn) {
     return {
       status: "already_checked_in",
+      teamId: matchedTeam.id,
       teamName: matchedTeam.teamName,
       ticketId: matchedTeam.ticketId,
       message: "Duplicate Scan Blocked: This squad already checked in at the gate.",

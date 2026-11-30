@@ -14,6 +14,7 @@ import {
   QrCode,
   LogOut,
   Building2,
+  ScanLine,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -37,6 +38,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
 
   const sections = [
     { id: "events", label: "Events & Roster", icon: Layers },
+    { id: "scanner", label: "Gate Scanner", icon: ScanLine },
     { id: "submissions", label: "Submissions", icon: GitBranch },
     { id: "judging", label: "Rubrics & Judging", icon: FileCheck2 },
     { id: "leaderboard", label: "Leaderboard", icon: Trophy },

@@ -22,6 +22,10 @@ const EventsManager = dynamic(
   () => import("@/components/organizer/EventsManager").then((m) => m.EventsManager),
   { ssr: false }
 );
+const GateScannerPage = dynamic(
+  () => import("@/components/organizer/GateScannerPage").then((m) => m.GateScannerPage),
+  { ssr: false }
+);
 const SubmissionsManager = dynamic(
   () => import("@/components/organizer/SubmissionsManager").then((m) => m.SubmissionsManager),
   { ssr: false }
@@ -56,8 +60,14 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   initialView,
   initialEventId,
 }) => {
-  const { viewMode, setViewMode, activeSection, setSelectedEventId, currentUser } =
-    useStore();
+  const {
+    viewMode,
+    setViewMode,
+    activeSection,
+    setActiveSection,
+    setSelectedEventId,
+    currentUser,
+  } = useStore();
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
@@ -67,11 +77,15 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get("view") || initialView;
+    const sectionParam = params.get("section");
     const eventParam = params.get("event") || initialEventId;
     const path = window.location.pathname.toLowerCase();
 
     if (viewParam === "portal" || path === "/portal") {
       setViewMode("portal");
+    } else if (viewParam === "scanner" || path === "/scanner") {
+      setViewMode("dashboard");
+      setActiveSection("scanner");
     } else if (
       viewParam === "dashboard" ||
       path === "/dashboard" ||
@@ -79,12 +93,15 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       path === "/organizer"
     ) {
       setViewMode("dashboard");
+      if (sectionParam === "scanner") {
+        setActiveSection("scanner");
+      }
     }
 
     if (eventParam) {
       setSelectedEventId(eventParam);
     }
-  }, [initialView, initialEventId, setViewMode, setSelectedEventId]);
+  }, [initialView, initialEventId, setViewMode, setActiveSection, setSelectedEventId]);
 
   const openCreateEvent = () => {
     setEditingEvent(null);
@@ -145,6 +162,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
                 onOpenQrModal={openQrModal}
               />
             )}
+            {activeSection === "scanner" && <GateScannerPage />}
             {activeSection === "submissions" && <SubmissionsManager />}
             {activeSection === "judging" && <JudgingRubricsStudio />}
             {activeSection === "leaderboard" && <LeaderboardManager />}

@@ -45,6 +45,8 @@ export interface TeamMember {
   email: string;
   college: string;
   role: "lead" | "member";
+  present?: boolean;
+  checkedInAt?: string;
 }
 
 export interface RegisteredTeam {
@@ -60,6 +62,7 @@ export interface RegisteredTeam {
   utrNumber?: string;
   registeredAt: string;
   checkedIn: boolean;
+  checkedInAt?: string;
 }
 
 export interface MilestoneSubmission {

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { useStore, getOrganizerEvents } from "@/lib/store";
-import { Event, RegisteredTeam, TeamMember } from "@/types";
+import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
+import { Event } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
 import {
   ArrowLeft,
@@ -25,6 +25,7 @@ import {
   Trash2,
   Trophy,
   User,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -42,9 +43,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   const {
     events,
     setSelectedEventId,
+    setActiveSection,
     deleteEvent,
     teams,
     toggleCheckIn,
+    toggleMemberPresence,
     currentUser,
   } = useStore();
 
@@ -54,6 +57,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   const [openedEventId, setOpenedEventId] = useState<string | null>(null);
   // Level 3 (teamId) = expanded teammate details for clicked team
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
+  const [rosterView, setRosterView] = useState<"teams" | "namelist">("namelist");
+  const [attendanceFilter, setAttendanceFilter] = useState<"all" | "present" | "absent">("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [isGateScannerOpen, setIsGateScannerOpen] = useState(false);
 
@@ -94,18 +99,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     }
   };
 
-  const getTeamMembers = (team: RegisteredTeam): TeamMember[] => {
-    if (team.members && team.members.length > 0) return team.members;
-    return [
-      {
-        id: `lead-${team.id}`,
-        name: team.leaderName,
-        email: team.leaderEmail,
-        college: team.collegeName,
-        role: "lead",
-      },
-    ];
-  };
+  const getTeamMembers = getNormalizedTeamMembers;
 
   // =========================================================================
   // LEVEL 1: ORGANIZER'S CREATED EVENTS LIST (NO ANALYTICS UNTIL CLICKED)
@@ -120,13 +114,13 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               YOUR CREATED EVENTS ({myEvents.length})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Click any event below to open its registration analytics, registered teams, and teammate details.
+              Click any event below to open its registration analytics, registered teams, and live attendance name list.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => setIsGateScannerOpen(true)}
+              onClick={() => setActiveSection("scanner")}
               className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
             >
               <ScanLine className="h-4 w-4" />
@@ -283,12 +277,22 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   // =========================================================================
   const eventTeams = teams.filter((t) => t.eventId === openedEvent.id);
   const checkedInCount = eventTeams.filter((t) => t.checkedIn).length;
-  const totalParticipants = eventTeams.reduce(
-    (acc, t) => acc + getTeamMembers(t).length,
-    0
+  const allParticipantRows = eventTeams.flatMap((team) =>
+    getTeamMembers(team).map((member) => ({
+      team,
+      member,
+    }))
   );
+  const totalParticipants = allParticipantRows.length;
+  const presentParticipantsCount = allParticipantRows.filter(
+    (row) => Boolean(row.member.present)
+  ).length;
   const turnoutPercent =
-    eventTeams.length > 0 ? Math.round((checkedInCount / eventTeams.length) * 100) : 0;
+    totalParticipants > 0
+      ? Math.round((presentParticipantsCount / totalParticipants) * 100)
+      : eventTeams.length > 0
+      ? Math.round((checkedInCount / eventTeams.length) * 100)
+      : 0;
 
   const filteredTeams = eventTeams.filter((t) => {
     const q = searchTerm.trim().toLowerCase();
@@ -305,6 +309,20 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
       t.collegeName.toLowerCase().includes(q) ||
       t.ticketId.toLowerCase().includes(q) ||
       memberMatch
+    );
+  });
+
+  const filteredParticipantRows = allParticipantRows.filter(({ team, member }) => {
+    if (attendanceFilter === "present" && !member.present) return false;
+    if (attendanceFilter === "absent" && member.present) return false;
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      member.name.toLowerCase().includes(q) ||
+      member.email.toLowerCase().includes(q) ||
+      (member.college || team.collegeName).toLowerCase().includes(q) ||
+      team.teamName.toLowerCase().includes(q) ||
+      team.ticketId.toLowerCase().includes(q)
     );
   });
 
@@ -344,7 +362,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button
-            onClick={() => setIsGateScannerOpen(true)}
+            onClick={() => {
+              setSelectedEventId(openedEvent.id);
+              setActiveSection("scanner");
+            }}
             className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
           >
             <ScanLine className="h-4 w-4" />
@@ -389,13 +410,13 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 relative overflow-hidden shadow-sm">
           <div className="absolute top-0 left-0 w-1.5 h-full bg-sky-500" />
           <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Total Participants
+            Members Present
           </div>
           <div className="mt-1 text-2xl sm:text-3xl font-fortnite text-blue-950">
-            {totalParticipants}
+            {presentParticipantsCount} / {totalParticipants}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {openedEvent.teamSizeMin}–{openedEvent.teamSizeMax} members per team
+            {turnoutPercent}% member attendance
           </div>
         </div>
 
@@ -408,7 +429,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             {checkedInCount} / {eventTeams.length}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {turnoutPercent}% verified turnout
+            Gate QR verified squads
           </div>
         </div>
 
@@ -426,32 +447,186 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         </div>
       </div>
 
-      {/* REGISTERED TEAMS LIST (CLICK ANY TEAM TO SEE TEAMMATES DETAILS) */}
+      {/* REGISTERED TEAMS & NAME LIST (WITH LIVE GATE ATTENDANCE STATUS) */}
       <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-          <div>
-            <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-              <Users className="h-4 w-4 text-blue-600" />
-              REGISTERED TEAMS ({eventTeams.length})
-            </h3>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+                <Users className="h-4 w-4 text-blue-600" />
+                PARTICIPANT ROSTER &amp; NAME LIST
+              </h3>
+              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                {presentParticipantsCount} / {totalParticipants} Present
+              </span>
+            </div>
             <p className="text-xs text-slate-500">
-              Click any team below to inspect all teammates&apos; details, roles, and registered email IDs.
+              Scanning a pass on mobile automatically updates every member of that squad to <strong>Present</strong> here.
             </p>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search team, teammate, or college..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            {/* Roster Mode Toggle */}
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setRosterView("namelist")}
+                className={`px-3 py-1.5 rounded-lg transition ${
+                  rosterView === "namelist"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Name List ({totalParticipants})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRosterView("teams")}
+                className={`px-3 py-1.5 rounded-lg transition ${
+                  rosterView === "teams"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Squads ({eventTeams.length})
+              </button>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search name, squad, or token..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
-        {filteredTeams.length === 0 ? (
+        {rosterView === "namelist" && totalParticipants > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold">
+              {(["all", "present", "absent"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setAttendanceFilter(f)}
+                  className={`rounded-lg px-3 py-1.5 capitalize transition ${
+                    attendanceFilter === f
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {f === "all"
+                    ? `All (${totalParticipants})`
+                    : f === "present"
+                    ? `Present (${presentParticipantsCount})`
+                    : `Absent (${totalParticipants - presentParticipantsCount})`}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedEventId(openedEvent.id);
+                setActiveSection("scanner");
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
+            >
+              <ScanLine className="h-3.5 w-3.5" />
+              <span>Open Mobile Gate Scanner →</span>
+            </button>
+          </div>
+        )}
+
+        {rosterView === "namelist" ? (
+          filteredParticipantRows.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-500 space-y-2">
+              <Users className="h-8 w-8 text-slate-300 mx-auto" />
+              <p>
+                {totalParticipants === 0
+                  ? `No participants have registered for "${openedEvent.title}" yet.`
+                  : "No participants match the selected attendance filter or search query."}
+              </p>
+              {totalParticipants === 0 && onOpenQrModal && (
+                <button
+                  onClick={() => onOpenQrModal(openedEvent.id)}
+                  className="text-blue-600 font-semibold hover:underline"
+                >
+                  Share Event Registration QR &amp; Link to enroll squads
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">#</th>
+                    <th className="px-4 py-3">Participant Name</th>
+                    <th className="px-4 py-3">Squad / Role</th>
+                    <th className="px-4 py-3">Institution</th>
+                    <th className="px-4 py-3">Admit Token</th>
+                    <th className="px-4 py-3 text-right">Attendance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {filteredParticipantRows.map(({ team, member }, index) => {
+                    const isPresent = Boolean(member.present);
+                    const isLead = member.role === "lead";
+                    return (
+                      <tr
+                        key={`${team.id}-${member.id}`}
+                        className={isPresent ? "bg-emerald-50/30" : "hover:bg-slate-50/70"}
+                      >
+                        <td className="px-4 py-3 font-mono text-slate-500">{index + 1}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-bold text-slate-900 text-sm">{member.name}</div>
+                          <div className="text-[11px] text-slate-500">{member.email}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-blue-950">{team.teamName}</div>
+                          <span
+                            className={`inline-block mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              isLead
+                                ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {isLead ? "Team Lead" : "Member"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {member.college || team.collegeName}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold text-slate-700">
+                          {team.ticketId}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleMemberPresence(team.id, member.id)}
+                            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                              isPresent
+                                ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
+                                : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <UserCheck className="h-3.5 w-3.5" />
+                            <span>{isPresent ? "✓ Present" : "Awaiting"}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : filteredTeams.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-500 space-y-2">
             <Users className="h-8 w-8 text-slate-300 mx-auto" />
             <p>
@@ -472,6 +647,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           <div className="space-y-3">
             {filteredTeams.map((team) => {
               const members = getTeamMembers(team);
+              const presentInSquad = members.filter((m) => Boolean(m.present)).length;
               const isExpanded = selectedTeamId === team.id;
 
               return (
@@ -506,9 +682,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <h4 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide truncate">
                             {team.teamName}
                           </h4>
-                          <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-                            {members.length}{" "}
-                            {members.length === 1 ? "Teammate" : "Teammates"}
+                          <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700">
+                            {presentInSquad} / {members.length} Present
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -601,16 +776,23 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                           {members.map((member, idx) => {
                             const isLead = member.role === "lead";
+                            const isPresent = Boolean(member.present);
                             return (
                               <div
                                 key={member.id || idx}
-                                className="rounded-xl border border-blue-100 bg-white p-3.5 space-y-2 shadow-sm"
+                                className={`rounded-xl border p-3.5 space-y-2 shadow-sm ${
+                                  isPresent
+                                    ? "border-emerald-200 bg-emerald-50/40"
+                                    : "border-blue-100 bg-white"
+                                }`}
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="flex items-center gap-2.5 min-w-0">
                                     <div
                                       className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full font-bold text-xs ${
-                                        isLead
+                                        isPresent
+                                          ? "bg-emerald-600 text-white"
+                                          : isLead
                                           ? "bg-blue-600 text-white"
                                           : "bg-slate-100 text-slate-700 border border-slate-200"
                                       }`}
@@ -626,7 +808,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                         {member.name}
                                       </div>
                                       <span
-                                        className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                                           isLead
                                             ? "bg-blue-50 text-blue-700 border border-blue-200"
                                             : "bg-slate-100 text-slate-600"
@@ -636,6 +818,18 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                       </span>
                                     </div>
                                   </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleMemberPresence(team.id, member.id)}
+                                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                      isPresent
+                                        ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                    }`}
+                                  >
+                                    {isPresent ? "✓ Present" : "Mark Present"}
+                                  </button>
                                 </div>
 
                                 <div className="space-y-1 pt-2 border-t border-slate-100 text-[11px]">

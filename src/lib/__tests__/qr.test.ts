@@ -136,10 +136,12 @@ describe("Event Registration QR Generation", () => {
     const validQr = buildTicketQrPayload("hack-ai-2026", "tm-ok", "CF-TKT-6751");
     expect(evaluateGateScan(validQr, sampleTeams, "hack-ai-2026").status).toBe("success");
 
-    // 2. Duplicate check-in block
-    expect(evaluateGateScan("CF-TKT-1001", sampleTeams, "hack-ai-2026").status).toBe(
-      "already_checked_in"
-    );
+    // 2. Duplicate check-in block still includes teamId for member presence review
+    const dupResult = evaluateGateScan("CF-TKT-1001", sampleTeams, "hack-ai-2026");
+    expect(dupResult.status).toBe("already_checked_in");
+    if (dupResult.status === "already_checked_in") {
+      expect(dupResult.teamId).toBe("tm-dup");
+    }
 
     // 3. Payment pending block
     expect(evaluateGateScan("CF-TKT-2002", sampleTeams, "hack-ai-2026").status).toBe(

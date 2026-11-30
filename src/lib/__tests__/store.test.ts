@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useStore, getOrganizerEvents } from "../store";
+import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "../store";
 
 describe("Production Store Isolation & Zero-Synthetic Clean Slate", () => {
   beforeEach(() => {
@@ -75,5 +75,42 @@ describe("Production Store Isolation & Zero-Synthetic Clean Slate", () => {
     expect(loginA.ok).toBe(true);
     expect(getOrganizerEvents(useStore.getState().events, userA.id)).toHaveLength(1);
     expect(useStore.getState().selectedEventId).toMatch(/^evt-/);
+  });
+
+  it("marks every member of a squad present upon gate check-in and supports individual toggling", () => {
+    const team = useStore.getState().registerTeam({
+      eventId: "evt-gate-test",
+      teamName: "Quantum Crew",
+      leaderName: "Aarav",
+      leaderEmail: "aarav@nitt.edu",
+      collegeName: "NIT Trichy",
+      members: [
+        { id: "m1", name: "Aarav", email: "aarav@nitt.edu", college: "NIT Trichy", role: "lead" },
+        { id: "m2", name: "Meera", email: "meera@nitt.edu", college: "NIT Trichy", role: "member" },
+        { id: "m3", name: "Rohan", email: "rohan@nitt.edu", college: "NIT Trichy", role: "member" },
+      ],
+      paymentStatus: "verified",
+    });
+
+    // Initially all members are awaiting check-in
+    const beforeMembers = getNormalizedTeamMembers(useStore.getState().teams[0]);
+    expect(beforeMembers.every((m) => m.present === false)).toBe(true);
+
+    // Gate scan checks in squad -> every member marked present automatically
+    useStore.getState().checkInTeamMembers(team.id);
+    const checkedTeam = useStore.getState().teams.find((t) => t.id === team.id)!;
+    expect(checkedTeam.checkedIn).toBe(true);
+    const afterMembers = getNormalizedTeamMembers(checkedTeam);
+    expect(afterMembers).toHaveLength(3);
+    expect(afterMembers.every((m) => m.present === true && Boolean(m.checkedInAt))).toBe(true);
+
+    // Toggle one late/absent member -> only m3 flips, team remains checked in
+    useStore.getState().toggleMemberPresence(team.id, "m3");
+    const adjustedTeam = useStore.getState().teams.find((t) => t.id === team.id)!;
+    const adjustedMembers = getNormalizedTeamMembers(adjustedTeam);
+    expect(adjustedMembers.find((m) => m.id === "m1")?.present).toBe(true);
+    expect(adjustedMembers.find((m) => m.id === "m2")?.present).toBe(true);
+    expect(adjustedMembers.find((m) => m.id === "m3")?.present).toBe(false);
+    expect(adjustedTeam.checkedIn).toBe(true);
   });
 });

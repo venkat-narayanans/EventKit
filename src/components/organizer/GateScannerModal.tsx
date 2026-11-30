@@ -3,10 +3,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import {
-  buildTicketQrPayload,
   evaluateGateScan,
   GateScanResult,
 } from "@/lib/qr";
+import { decodeQrFromVideoFrame } from "@/lib/qrScanner";
 import {
   Camera,
   CheckCircle2,
@@ -30,7 +30,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   onClose,
   eventId,
 }) => {
-  const { teams, toggleCheckIn, events, selectedEventId, currentUser } = useStore();
+  const { teams, checkInTeamMembers, events, selectedEventId, currentUser } = useStore();
   const myEvents = getOrganizerEvents(events, currentUser?.id);
   const activeEventId = eventId || selectedEventId || myEvents[0]?.id;
   const activeEvent = myEvents.find((e) => e.id === activeEventId);
@@ -45,7 +45,9 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -68,9 +70,16 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   }, [isOpen]);
 
   const stopCamera = () => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
     setCameraActive(false);
   };
@@ -83,7 +92,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
       activeEvent?.title
     );
     if (result.status === "success") {
-      toggleCheckIn(result.teamId);
+      checkInTeamMembers(result.teamId);
     }
     setOutcome(result);
   };
@@ -97,22 +106,21 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
 
   const handleStartCamera = async () => {
     setCameraError(null);
-    const DetectorCtor = (window as unknown as {
-      BarcodeDetector?: new (opts: { formats: string[] }) => {
-        detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
-      };
-    }).BarcodeDetector;
-
-    if (!DetectorCtor) {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
       setCameraError(
-        "Live browser BarcodeDetector is unavailable in this browser. Use a USB QR scanner or paste the ticket token below."
+        "Live camera stream requires HTTPS or localhost. Enter the Admit Token below."
       );
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
       });
       streamRef.current = stream;
       setCameraActive(true);
@@ -121,24 +129,17 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
         await videoRef.current.play();
       }
 
-      const detector = new DetectorCtor({ formats: ["qr_code"] });
-      const scanLoop = async () => {
-        if (!streamRef.current || !videoRef.current) return;
-        try {
-          const codes = await detector.detect(videoRef.current);
-          if (codes.length > 0 && codes[0].rawValue) {
-            processTicketScan(codes[0].rawValue);
-            stopCamera();
-            return;
-          }
-        } catch {
-          // Ignore single frame decode failures
+      const scanLoop = () => {
+        if (!streamRef.current || !videoRef.current || !canvasRef.current) return;
+        const decoded = decodeQrFromVideoFrame(videoRef.current, canvasRef.current);
+        if (decoded) {
+          processTicketScan(decoded);
+          stopCamera();
+          return;
         }
-        if (streamRef.current) {
-          requestAnimationFrame(scanLoop);
-        }
+        rafRef.current = requestAnimationFrame(scanLoop);
       };
-      requestAnimationFrame(scanLoop);
+      rafRef.current = requestAnimationFrame(scanLoop);
     } catch {
       setCameraError("Camera access denied or no camera available on this device.");
       stopCamera();
@@ -148,7 +149,6 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   if (!isOpen) return null;
 
   const eventTeams = scopedTeams.filter((t) => !activeEventId || t.eventId === activeEventId);
-  const sampleUnchecked = eventTeams.find((t) => !t.checkedIn);
   const checkedInTotal = eventTeams.filter((t) => t.checkedIn).length;
 
   return (
@@ -193,14 +193,16 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
         <div className="p-6 space-y-5 text-xs">
           {/* Camera Preview / Trigger */}
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center space-y-3">
+            <video
+              ref={videoRef}
+              className={`w-full max-h-52 rounded-xl bg-black object-cover ${cameraActive ? "block" : "hidden"}`}
+              muted
+              playsInline
+              autoPlay
+            />
+            <canvas ref={canvasRef} className="hidden" />
             {cameraActive ? (
               <div className="space-y-2">
-                <video
-                  ref={videoRef}
-                  className="w-full max-h-52 rounded-xl bg-black object-cover"
-                  muted
-                  playsInline
-                />
                 <button
                   type="button"
                   onClick={stopCamera}
@@ -251,23 +253,6 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
                 Verify &amp; Check In
               </button>
             </div>
-            {sampleUnchecked && (
-              <button
-                type="button"
-                onClick={() =>
-                  processTicketScan(
-                    buildTicketQrPayload(
-                      sampleUnchecked.eventId,
-                      sampleUnchecked.id,
-                      sampleUnchecked.ticketId
-                    )
-                  )
-                }
-                className="text-[11px] font-semibold text-blue-600 hover:underline"
-              >
-                Simulate valid signed QR scan ({sampleUnchecked.teamName} • {sampleUnchecked.ticketId})
-              </button>
-            )}
           </form>
 
           {/* Scan Result Banner */}
