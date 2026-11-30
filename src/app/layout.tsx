@@ -1,29 +1,53 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
+import {
+  SITE_URL,
+  SITE_NAME,
+  SITE_FULL_TITLE,
+  SITE_DESCRIPTION,
+  buildOrganizationSchema,
+  buildSoftwareAppSchema,
+} from "@/lib/seo";
+
+const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
 
 export const metadata: Metadata = {
-  title: "FESTRA — Campus Event Operations & Hackathon Platform",
-  description:
-    "The all-in-one operating system for college hackathons, technical symposiums, and paper presentations. Features encrypted QR entrance passes, Git milestone verification, Gaussian Z-score fair judging, 1-click bulk certificate generation, and NAAC IQAC accreditation dossiers.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_FULL_TITLE,
+    template: "%s | FESTRA",
+  },
+  description: SITE_DESCRIPTION,
   keywords: [
     "campus event management",
     "college hackathon platform",
     "hackathon judging software",
-    "Z-score score normalization",
+    "Z-score normalization",
     "NAAC criteria 3.3.2 dossier",
     "digital admit ticket QR pass",
     "college tech fest certificates",
   ],
+  alternates: {
+    canonical: "/",
+  },
+  verification: googleVerification
+    ? {
+        google: googleVerification,
+      }
+    : undefined,
   openGraph: {
-    title: "FESTRA — Campus Event Operations & Hackathon Platform",
-    description:
-      "All-in-one operating system for college hackathons, paper symposiums, and tech fests. Automated QR passes, Git milestone audits, fair Z-score judging, and 1-click NAAC dossiers.",
     type: "website",
+    siteName: SITE_NAME,
+    title: SITE_FULL_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
   },
   twitter: {
     card: "summary_large_image",
-    title: "FESTRA — Campus Event Operations Platform",
-    description: "The modern operating system for college hackathons and technical fests.",
+    title: SITE_FULL_TITLE,
+    description: SITE_DESCRIPTION,
   },
 };
 
@@ -32,10 +56,38 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const orgSchema = buildOrganizationSchema();
+  const appSchema = buildSoftwareAppSchema();
+
   return (
     <html lang="en">
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-blue-600 selection:text-white">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(appSchema) }}
+        />
         {children}
+
+        {gaMeasurementId && (
+          <>
+            <Script
+              src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}
+              strategy="afterInteractive"
+            />
+            <Script id="festra-google-analytics" strategy="afterInteractive">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('js', new Date());
+                gtag('config', '${gaMeasurementId}', { page_path: window.location.pathname });
+              `}
+            </Script>
+          </>
+        )}
       </body>
     </html>
   );

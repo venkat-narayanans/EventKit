@@ -497,9 +497,9 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
                     {selectedEvent ? selectedEvent.category.replace("_", " ") : "COLLEGE FEST TRACKS"}
                   </span>
-                  <h1 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
+                  <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
                     {selectedEvent ? selectedEvent.title : "CAMPUS EVENTS & REGISTRATION"}
-                  </h1>
+                  </h2>
                   <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                     {selectedEvent
                       ? selectedEvent.tagline
@@ -514,7 +514,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={qrDataUrl}
-                        alt="Scan QR"
+                        alt={`Printable QR poster code for ${selectedEvent ? selectedEvent.title : "campus event registration"}`}
+                        loading="lazy"
                         className="h-48 w-48 sm:h-56 sm:w-56 object-contain"
                       />
                     )}

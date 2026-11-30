@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useStore } from "@/lib/store";
 import {
   ShieldCheck,
@@ -1303,28 +1304,33 @@ export const LandingPage: React.FC = () => {
             {/* Links column 2 */}
             <div className="md:col-span-2 space-y-2.5">
               <div className="font-bold uppercase tracking-wider text-slate-900 text-[11px]">
-                Accreditation
+                Resources &amp; Legal
               </div>
               <ul className="space-y-1.5 text-slate-600">
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    NAAC Criteria 3.3.2
+                  <Link href="/verify/LOOKUP" className="hover:text-blue-600 transition">
+                    Verify Certificate
+                  </Link>
+                </li>
+                <li>
+                  <a href="#pricing" className="hover:text-blue-600 transition">
+                    Campus Pricing
                   </a>
                 </li>
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    NAAC Criteria 5.3.3
-                  </a>
+                  <Link href="/contact" className="hover:text-blue-600 transition">
+                    Contact Support
+                  </Link>
                 </li>
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    NIRF Outreach Index
-                  </a>
+                  <Link href="/privacy" className="hover:text-blue-600 transition">
+                    Privacy Policy
+                  </Link>
                 </li>
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    IQAC Audit Dossiers
-                  </a>
+                  <Link href="/terms" className="hover:text-blue-600 transition">
+                    Terms of Service
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -1359,9 +1365,15 @@ export const LandingPage: React.FC = () => {
               © 2026 FESTRA Campus Event Engine. All rights reserved.
             </div>
             <div className="flex items-center gap-4">
-              <span>Privacy Policy</span>
-              <span>Terms of Service</span>
-              <span>IQAC Compliance</span>
+              <Link href="/privacy" className="hover:text-blue-600 transition">
+                Privacy Policy
+              </Link>
+              <Link href="/terms" className="hover:text-blue-600 transition">
+                Terms of Service
+              </Link>
+              <Link href="/contact" className="hover:text-blue-600 transition">
+                Contact
+              </Link>
             </div>
           </div>
         </div>

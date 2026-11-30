@@ -1,255 +1,29 @@
-"use client";
+import type { Metadata } from "next";
+import { VerifyCertificateClient } from "@/components/verify/VerifyCertificateClient";
 
-import React, { useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
-import { useStore } from "@/lib/store";
-import { CertificateCanvasRenderer } from "@/components/organizer/CertificateCanvasRenderer";
-import {
-  renderCertificateToPngDataUrl,
-  renderCertificateToSvg,
-} from "@/lib/certificate";
-import {
-  ShieldCheck,
-  Award,
-  Download,
-  FileCode2,
-  Printer,
-  Search,
-  AlertCircle,
-  ArrowLeft,
-  Building,
-  Calendar,
-  Hash,
-} from "lucide-react";
+interface VerifyPageProps {
+  params: { code: string };
+}
 
-export default function VerifyCertificatePage() {
-  const params = useParams<{ code: string }>();
-  const router = useRouter();
-  const { generatedCertificates } = useStore();
+export async function generateMetadata({
+  params,
+}: VerifyPageProps): Promise<Metadata> {
+  const decoded = decodeURIComponent(params.code || "LOOKUP").trim();
+  const isLookup = decoded === "LOOKUP";
 
-  const rawCode = decodeURIComponent(params?.code || "").trim();
-  const [lookupInput, setLookupInput] = useState(rawCode);
-  const [isDownloading, setIsDownloading] = useState(false);
-
-  const matchedCert = generatedCertificates.find(
-    (c) => c.recipient.certificateCode.toLowerCase() === rawCode.toLowerCase()
-  );
-
-  const handleLookup = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lookupInput.trim()) return;
-    router.push(`/verify/${encodeURIComponent(lookupInput.trim())}`);
+  return {
+    title: isLookup
+      ? "Verify Certificate"
+      : `Verify Certificate ${decoded}`,
+    description: isLookup
+      ? "Verify the authenticity and cryptographic hash of any FESTRA-issued hackathon or symposium certificate."
+      : `Inspect cryptographic verification proof and recipient details for FESTRA credential ${decoded}.`,
+    alternates: {
+      canonical: `/verify/${encodeURIComponent(decoded)}`,
+    },
   };
+}
 
-  const handleDownloadPng = async () => {
-    if (!matchedCert) return;
-    setIsDownloading(true);
-    try {
-      const dataUrl = await renderCertificateToPngDataUrl(
-        matchedCert.templateSnapshot,
-        matchedCert.recipient,
-        matchedCert.eventTitle,
-        2
-      );
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `${matchedCert.recipient.certificateCode}_${matchedCert.recipient.name.replace(/\s+/g, "_")}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } finally {
-      setIsDownloading(false);
-    }
-  };
-
-  const handleDownloadSvg = () => {
-    if (!matchedCert) return;
-    const svg = renderCertificateToSvg(
-      matchedCert.templateSnapshot,
-      matchedCert.recipient,
-      matchedCert.eventTitle
-    );
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${matchedCert.recipient.certificateCode}.svg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/80 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-fortnite text-lg shadow-sm">
-              F
-            </div>
-            <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
-              FESTRA<span className="text-blue-600">.</span>
-            </span>
-          </Link>
-
-          <form onSubmit={handleLookup} className="flex items-center gap-2 flex-1 max-w-sm">
-            <div className="relative flex-1">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={lookupInput}
-                onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="Enter Certificate Code..."
-                className="w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs font-mono focus:bg-white focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-            <button
-              type="submit"
-              className="rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
-            >
-              Verify
-            </button>
-          </form>
-        </div>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to FESTRA Home</span>
-        </Link>
-
-        {matchedCert ? (
-          <div className="space-y-6">
-            <div className="rounded-3xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-                <div className="flex items-center gap-3">
-                  <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
-                    <ShieldCheck className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                      Cryptographically Verified Credential
-                    </span>
-                    <h1 className="font-fortnite text-2xl sm:text-3xl text-slate-900 uppercase mt-1">
-                      {matchedCert.recipient.name}
-                    </h1>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={handleDownloadPng}
-                    disabled={isDownloading}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shadow-sm disabled:opacity-60"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>{isDownloading ? "Rendering..." : "Download PNG"}</span>
-                  </button>
-                  <button
-                    onClick={handleDownloadSvg}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                  >
-                    <FileCode2 className="h-3.5 w-3.5" />
-                    <span>SVG</span>
-                  </button>
-                  <button
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    <span>Print</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                    <Award className="h-3 w-3 text-blue-600" />
-                    Award / Recognition
-                  </div>
-                  <div className="font-bold text-slate-900">
-                    {matchedCert.recipient.leaderboardPlace || matchedCert.recipient.awardRole}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {matchedCert.eventTitle}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                    <Building className="h-3 w-3 text-blue-600" />
-                    Squad &amp; Institution
-                  </div>
-                  <div className="font-bold text-slate-900">
-                    {matchedCert.recipient.teamName}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {matchedCert.recipient.collegeName}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                    <Calendar className="h-3 w-3 text-blue-600" />
-                    Issue Date
-                  </div>
-                  <div className="font-bold text-slate-900">
-                    {matchedCert.recipient.issueDate}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {matchedCert.recipient.projectTitle || "Verified Official Issue"}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
-                  <div className="text-[10px] font-bold uppercase text-slate-400 flex items-center gap-1">
-                    <Hash className="h-3 w-3 text-blue-600" />
-                    Verification Hash
-                  </div>
-                  <div className="font-mono font-bold text-slate-900 truncate">
-                    {matchedCert.recipient.certificateCode}
-                  </div>
-                  <div className="font-mono text-[10px] text-emerald-700 truncate">
-                    {matchedCert.recipient.verificationHash}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm overflow-hidden">
-              <CertificateCanvasRenderer
-                config={matchedCert.templateSnapshot}
-                recipient={matchedCert.recipient}
-                eventTitle={matchedCert.eventTitle}
-                interactive={false}
-              />
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-amber-200 bg-white p-8 sm:p-12 text-center space-y-4 shadow-sm max-w-xl mx-auto">
-            <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-              <AlertCircle className="h-6 w-6" />
-            </div>
-            <h1 className="font-fortnite text-2xl sm:text-3xl text-slate-900 uppercase">
-              Certificate Not Found in Registry
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              No issued certificate matching code{" "}
-              <span className="font-mono font-bold text-slate-900">
-                {rawCode || "N/A"}
-              </span>{" "}
-              was found in this device&apos;s local registry. Generate certificates in the Organizer Cert Studio or enter a valid code above.
-            </p>
-          </div>
-        )}
-      </main>
-    </div>
-  );
+export default function VerifyCertificatePage({ params }: VerifyPageProps) {
+  return <VerifyCertificateClient code={params.code} />;
 }

@@ -416,7 +416,8 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                   {el.imageDataUrl ? (
                     <img
                       src={el.imageDataUrl}
-                      alt={el.label}
+                      alt={el.label || "Certificate visual asset"}
+                      loading="lazy"
                       draggable={false}
                       style={{
                         borderRadius:
