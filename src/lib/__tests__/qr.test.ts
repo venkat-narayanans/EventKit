@@ -5,7 +5,9 @@ import {
   verifyTicketQrPayload,
   buildCertificateVerifyUrl,
   buildQrSvgPaths,
+  evaluateGateScan,
 } from "../qr";
+import type { RegisteredTeam } from "@/types";
 
 describe("Event Registration QR Generation", () => {
   const origin = "https://festra.campus.edu";
@@ -85,5 +87,73 @@ describe("Event Registration QR Generation", () => {
     expect(size).toBeGreaterThanOrEqual(21);
     expect(pathData.startsWith("M")).toBe(true);
     expect(pathData.length).toBeGreaterThan(50);
+  });
+
+  it("evaluates offline gate scans for approval, duplicate block, pending payment, wrong track, and tampered sig", () => {
+    const sampleTeams: RegisteredTeam[] = [
+      {
+        id: "tm-ok",
+        eventId: "hack-ai-2026",
+        teamName: "Hyperion Systems",
+        leaderName: "Rohan",
+        leaderEmail: "rohan@nitt.edu",
+        collegeName: "NIT Trichy",
+        members: [],
+        ticketId: "CF-TKT-6751",
+        paymentStatus: "verified",
+        registeredAt: "2026-11-29T00:00:00Z",
+        checkedIn: false,
+      },
+      {
+        id: "tm-dup",
+        eventId: "hack-ai-2026",
+        teamName: "Nexus Protocol",
+        leaderName: "Karthik",
+        leaderEmail: "karthik@nitt.edu",
+        collegeName: "NIT Trichy",
+        members: [],
+        ticketId: "CF-TKT-1001",
+        paymentStatus: "verified",
+        registeredAt: "2026-11-29T00:00:00Z",
+        checkedIn: true,
+      },
+      {
+        id: "tm-unpaid",
+        eventId: "hack-ai-2026",
+        teamName: "Pending Squad",
+        leaderName: "Sam",
+        leaderEmail: "sam@nitt.edu",
+        collegeName: "NIT Trichy",
+        members: [],
+        ticketId: "CF-TKT-2002",
+        paymentStatus: "pending",
+        registeredAt: "2026-11-29T00:00:00Z",
+        checkedIn: false,
+      },
+    ];
+
+    // 1. Valid signed ticket
+    const validQr = buildTicketQrPayload("hack-ai-2026", "tm-ok", "CF-TKT-6751");
+    expect(evaluateGateScan(validQr, sampleTeams, "hack-ai-2026").status).toBe("success");
+
+    // 2. Duplicate check-in block
+    expect(evaluateGateScan("CF-TKT-1001", sampleTeams, "hack-ai-2026").status).toBe(
+      "already_checked_in"
+    );
+
+    // 3. Payment pending block
+    expect(evaluateGateScan("CF-TKT-2002", sampleTeams, "hack-ai-2026").status).toBe(
+      "payment_pending"
+    );
+
+    // 4. Wrong event track block
+    expect(
+      evaluateGateScan(validQr, sampleTeams, "paper-symposium-2026", "Symposium").status
+    ).toBe("invalid");
+
+    // 5. Tampered signature block
+    expect(
+      evaluateGateScan("FESTRA|TKT|hack-ai-2026|tm-ok|CF-TKT-6751|BADSIG00", sampleTeams).status
+    ).toBe("invalid");
   });
 });

@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import type { RegisteredTeam } from "@/types";
 
 const TICKET_SIGNING_SALT = "festra-offline-gate-v1-2026";
 
@@ -110,4 +111,99 @@ export function buildQrSvgPaths(text: string): { size: number; pathData: string 
   }
 
   return { size, pathData: parts.join("") };
+}
+
+export type GateScanResult =
+  | {
+      status: "success";
+      teamId: string;
+      teamName: string;
+      ticketId: string;
+      collegeName: string;
+      memberCount: number;
+      message: string;
+    }
+  | {
+      status: "already_checked_in";
+      teamName: string;
+      ticketId: string;
+      message: string;
+    }
+  | {
+      status: "payment_pending";
+      teamName: string;
+      ticketId: string;
+      message: string;
+    }
+  | {
+      status: "invalid";
+      message: string;
+    };
+
+/**
+ * Pure offline gate check-in evaluator used by GateScannerModal and unit tests.
+ */
+export function evaluateGateScan(
+  rawPayload: string,
+  teams: RegisteredTeam[],
+  activeEventId?: string,
+  activeEventTitle?: string
+): GateScanResult {
+  const parsed = verifyTicketQrPayload(rawPayload);
+  if (!parsed.valid) {
+    return {
+      status: "invalid",
+      message: parsed.reason || "Invalid or tampered QR ticket.",
+    };
+  }
+
+  const matchedTeam = teams.find(
+    (t) =>
+      (parsed.teamId && t.id === parsed.teamId) ||
+      (parsed.ticketId && t.ticketId.toUpperCase() === parsed.ticketId.toUpperCase())
+  );
+
+  if (!matchedTeam) {
+    return {
+      status: "invalid",
+      message: `Ticket "${parsed.ticketId || rawPayload}" not found in local offline roster.`,
+    };
+  }
+
+  if (activeEventId && matchedTeam.eventId !== activeEventId) {
+    return {
+      status: "invalid",
+      message: `Ticket belongs to another track (${matchedTeam.eventId}), not ${
+        activeEventTitle || activeEventId
+      }.`,
+    };
+  }
+
+  if (matchedTeam.paymentStatus === "pending") {
+    return {
+      status: "payment_pending",
+      teamName: matchedTeam.teamName,
+      ticketId: matchedTeam.ticketId,
+      message: "Payment / UTR verification is still pending for this squad.",
+    };
+  }
+
+  if (matchedTeam.checkedIn) {
+    return {
+      status: "already_checked_in",
+      teamName: matchedTeam.teamName,
+      ticketId: matchedTeam.ticketId,
+      message: "Duplicate Scan Blocked: This squad already checked in at the gate.",
+    };
+  }
+
+  return {
+    status: "success",
+    teamId: matchedTeam.id,
+    teamName: matchedTeam.teamName,
+    ticketId: matchedTeam.ticketId,
+    collegeName: matchedTeam.collegeName,
+    memberCount: matchedTeam.members?.length || 1,
+    message: "Cryptographic signature verified & squad checked in!",
+  };
 }

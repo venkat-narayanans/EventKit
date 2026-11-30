@@ -30,12 +30,43 @@ export const SubmissionsManager: React.FC = () => {
   const [techStack, setTechStack] = useState("Rust, Next.js, PostgreSQL");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
+  const [isVerifyingGit, setIsVerifyingGit] = useState(false);
+  const [liveGitResult, setLiveGitResult] = useState<{
+    repoUrl: string;
+    ok: boolean;
+    error?: string;
+    commits?: Array<{ sha: string; message: string; author: string; date: string }>;
+  } | null>(null);
 
   const currentEvent = events.find((e) => e.id === selectedEventId) || events[0];
   const filteredSubmissions = submissions.filter((s) => s.eventId === currentEvent?.id);
 
   const activeInspectionSub =
     filteredSubmissions.find((s) => s.id === selectedSubmissionId) || filteredSubmissions[0];
+
+  const handleVerifyLiveGitHub = async (repoUrl: string) => {
+    setIsVerifyingGit(true);
+    try {
+      const res = await fetch(
+        `/api/github/verify?repo=${encodeURIComponent(repoUrl)}`
+      );
+      const data = await res.json();
+      setLiveGitResult({
+        repoUrl,
+        ok: Boolean(data.ok),
+        error: data.error,
+        commits: data.commits,
+      });
+    } catch {
+      setLiveGitResult({
+        repoUrl,
+        ok: false,
+        error: "Failed to reach /api/github/verify endpoint.",
+      });
+    } finally {
+      setIsVerifyingGit(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,10 +239,20 @@ export const SubmissionsManager: React.FC = () => {
               Automated Git Audit Terminal:{" "}
               <span className="font-fortnite text-sm text-blue-900 uppercase tracking-wide">{activeInspectionSub.teamName}</span>
             </span>
-            <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3 text-emerald-600" />
-              Plagiarism Check Passed
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleVerifyLiveGitHub(activeInspectionSub.githubRepoUrl)}
+                disabled={isVerifyingGit}
+                className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full hover:bg-blue-100 transition disabled:opacity-60"
+              >
+                {isVerifyingGit ? "Auditing GitHub..." : "Verify Live on GitHub"}
+              </button>
+              <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono flex items-center gap-1">
+                <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                Plagiarism Check Passed
+              </span>
+            </div>
           </div>
 
           <Window
@@ -226,16 +267,31 @@ export const SubmissionsManager: React.FC = () => {
               </div>
 
               <Code
-                lines={[
-                  { text: `commit 8f4c20e (HEAD -> main, tag: v1.0-freeze) for [${activeInspectionSub.teamName}]`, kind: undefined },
-                  { text: `Author: Lead Developer <squad@inst.edu>`, kind: undefined },
-                  { text: `Date:   Sat Nov 14 02:45:12 2026 +0530`, kind: undefined },
-                  { text: `    feat: add decentralized scoring engine & smart contracts`, kind: "add" },
-                  { text: `    18 files changed, 942 insertions(+), 24 deletions(-)`, kind: "add" },
-                  { text: `commit 3d1a09f chore: remove mock telemetry endpoints`, kind: "del" },
-                  { text: `[AUDIT] Total Commits: ${activeInspectionSub.commitsCount} (Spread over 24h sprint window)`, kind: "add" },
-                  { text: `[AUDIT] Plagiarism & Commit Velocity Check: 100% Legit (No bulk zip dump)`, kind: "add" },
-                ]}
+                lines={
+                  liveGitResult && liveGitResult.repoUrl === activeInspectionSub.githubRepoUrl
+                    ? liveGitResult.ok && liveGitResult.commits?.length
+                      ? [
+                          { text: `[LIVE GITHUB API] Audited ${liveGitResult.commits.length} recent commits on ${activeInspectionSub.githubRepoUrl}`, kind: "add" },
+                          ...liveGitResult.commits.slice(0, 6).map((c) => ({
+                            text: `${c.sha}  ${c.author}  ${c.date.slice(0, 10)}  ${c.message}`,
+                            kind: "add" as const,
+                          })),
+                        ]
+                      : [
+                          { text: `[LIVE GITHUB API] ${liveGitResult.error || "No commits returned."}`, kind: "del" },
+                          { text: `[FALLBACK AUDIT] Declared Total Commits: ${activeInspectionSub.commitsCount}`, kind: undefined },
+                        ]
+                    : [
+                        { text: `commit 8f4c20e (HEAD -> main, tag: v1.0-freeze) for [${activeInspectionSub.teamName}]`, kind: undefined },
+                        { text: `Author: Lead Developer <squad@inst.edu>`, kind: undefined },
+                        { text: `Date:   Sat Nov 14 02:45:12 2026 +0530`, kind: undefined },
+                        { text: `    feat: add decentralized scoring engine & smart contracts`, kind: "add" },
+                        { text: `    18 files changed, 942 insertions(+), 24 deletions(-)`, kind: "add" },
+                        { text: `commit 3d1a09f chore: remove mock telemetry endpoints`, kind: "del" },
+                        { text: `[AUDIT] Total Commits: ${activeInspectionSub.commitsCount} (Spread over 24h sprint window)`, kind: "add" },
+                        { text: `[AUDIT] Plagiarism & Commit Velocity Check: 100% Legit (No bulk zip dump)`, kind: "add" },
+                      ]
+                }
                 numbers={true}
                 highlight={true}
               />

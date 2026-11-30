@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { Event, RegisteredTeam, TeamMember } from "@/types";
+import { GateScannerModal } from "./GateScannerModal";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +20,7 @@ import {
   Pencil,
   Plus,
   QrCode,
+  ScanLine,
   Search,
   Ticket,
   Trash2,
@@ -52,6 +54,15 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   // Level 3 (teamId) = expanded teammate details for clicked team
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isGateScannerOpen, setIsGateScannerOpen] = useState(false);
+
+  const gateScannerModal = (
+    <GateScannerModal
+      isOpen={isGateScannerOpen}
+      onClose={() => setIsGateScannerOpen(false)}
+      eventId={openedEventId || undefined}
+    />
+  );
 
   const openedEvent = openedEventId
     ? events.find((e) => e.id === openedEventId) || null
@@ -113,6 +124,14 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setIsGateScannerOpen(true)}
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
+            >
+              <ScanLine className="h-4 w-4" />
+              <span>GATE SCANNER</span>
+            </button>
+
             {onOpenQrModal && (
               <button
                 onClick={() => onOpenQrModal()}
@@ -261,6 +280,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             ))}
           </div>
         )}
+        {gateScannerModal}
       </div>
     );
   }
@@ -330,6 +350,14 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => setIsGateScannerOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
+          >
+            <ScanLine className="h-4 w-4" />
+            <span>GATE SCANNER</span>
+          </button>
+
           {onOpenQrModal && (
             <button
               onClick={() => onOpenQrModal(openedEvent.id)}
@@ -653,6 +681,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </div>
         )}
       </div>
+      {gateScannerModal}
     </div>
   );
 };
