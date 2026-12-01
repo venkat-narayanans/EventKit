@@ -35,6 +35,9 @@ const globalForWorkspace = globalThis as typeof globalThis & {
 };
 
 function resolveStoreFilePath(): string {
+  if (typeof process !== "undefined" && process.env?.VITEST) {
+    return path.join(os.tmpdir(), "festra-server-store-vitest.json");
+  }
   const localPath = path.join(process.cwd(), ".festra-server-store.json");
   try {
     fs.accessSync(process.cwd(), fs.constants.W_OK);

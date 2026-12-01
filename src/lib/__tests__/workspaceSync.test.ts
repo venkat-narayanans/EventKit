@@ -1,10 +1,14 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { GET as workspaceGet, POST as workspacePost } from "@/app/api/workspace/route";
 import { resetServerWorkspace } from "../serverStore";
 import { Event, RegisteredTeam } from "@/types";
 
 describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
   beforeEach(() => {
+    resetServerWorkspace();
+  });
+
+  afterAll(() => {
     resetServerWorkspace();
   });
 
