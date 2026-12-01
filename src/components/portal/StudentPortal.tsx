@@ -76,7 +76,18 @@ export const StudentPortal: React.FC = () => {
     event?: Event;
   } | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [phoneWidth, setPhoneWidth] = useState<number>(340);
   const [showMobileDeviceMockup, setShowMobileDeviceMockup] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const updateWidth = () => {
+      setPhoneWidth(window.innerWidth < 400 ? 290 : 340);
+    };
+    updateWidth();
+    window.addEventListener("resize", updateWidth);
+    return () => window.removeEventListener("resize", updateWidth);
+  }, []);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
   // Milestone submission state
@@ -520,14 +531,14 @@ export const StudentPortal: React.FC = () => {
         onClick={() => setPassModalData(null)}
       >
         <div
-          className="relative w-full max-w-lg animate-in fade-in zoom-in-95 duration-150"
+          className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150 pt-3 pr-1"
           onClick={(e) => e.stopPropagation()}
         >
           <button
             type="button"
             onClick={() => setPassModalData(null)}
             aria-label="Close Admit Pass"
-            className="absolute -top-3 -right-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-700 border border-slate-200 shadow-lg hover:bg-slate-50 transition"
+            className="absolute top-1 right-0 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-700 border border-slate-200 shadow-lg hover:bg-slate-50 transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1464,7 +1475,7 @@ export const StudentPortal: React.FC = () => {
           </div>
 
           {/* Right Column: Stageshow Authentic iPhone 18 Pro Preview */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center">
+          <div className="lg:col-span-5 flex flex-col items-center justify-center max-w-full overflow-hidden">
             <div className="text-center mb-3">
               <span className="text-xs font-fortnite uppercase tracking-wider text-slate-500">
                 {activeTab === "register" ? "Apple Wallet Live Pass Preview" : "Hacker Milestone Device Terminal"}
@@ -1472,11 +1483,11 @@ export const StudentPortal: React.FC = () => {
             </div>
 
             <Phone
-              width={340}
+              width={phoneWidth}
               frame="pro"
               dark
               time="10:00"
-              className="shadow-xl transition duration-300 hover:scale-[1.01]"
+              className="shadow-xl transition duration-300 hover:scale-[1.01] max-w-full"
             >
               {issuedTicket && activeTab === "register" && (
                 <Notification

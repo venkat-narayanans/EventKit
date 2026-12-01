@@ -416,6 +416,12 @@ export const GateScannerPage: React.FC = () => {
               </div>
             )}
 
+            {typeof window !== "undefined" && !window.isSecureContext && (
+              <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">
+                <strong>Mobile HTTP Note:</strong> iOS Safari &amp; Android Chrome require HTTPS for live video stream. Tap <strong>Photo / Screenshot</strong> above to snap &amp; verify passes with your phone camera, or run <code className="font-mono font-bold">npm run dev:mobile</code> on your PC for local HTTPS.
+              </div>
+            )}
+
             {/* Manual Admit Token Input */}
             <form onSubmit={handleManualSubmit} className="space-y-2 pt-2 border-t border-slate-100">
               <label className="text-xs sm:text-sm font-bold text-slate-700 block">

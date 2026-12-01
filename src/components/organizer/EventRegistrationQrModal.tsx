@@ -44,6 +44,25 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   const [qrSvg, setQrSvg] = useState<string>("");
   const [isCopied, setIsCopied] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [lanIp, setLanIp] = useState<string | null>(null);
+  const [useLanOrigin, setUseLanOrigin] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined") return;
+    const host = window.location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") return;
+
+    fetch("/api/network")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { primaryIp?: string | null } | null) => {
+        if (data?.primaryIp) {
+          setLanIp(data.primaryIp);
+        }
+      })
+      .catch(() => {
+        // Ignore network helper lookup errors
+      });
+  }, [isOpen]);
 
   // Sync initial event id when modal opens
   useEffect(() => {
@@ -63,11 +82,21 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
       ? events.find((e) => e.id === selectedTarget) || null
       : null;
 
-  // Build target URL
-  const origin =
-    typeof window !== "undefined" && window.location.origin
-      ? window.location.origin
-      : "http://localhost:3000";
+  // Build target URL (auto-swaps localhost -> Wi-Fi LAN IP so phones on same Wi-Fi can scan & open!)
+  const origin = (() => {
+    if (typeof window === "undefined" || !window.location.origin) {
+      return "http://localhost:3000";
+    }
+    const { protocol, hostname, port, origin: winOrigin } = window.location;
+    if ((hostname === "localhost" || hostname === "127.0.0.1") && lanIp && useLanOrigin) {
+      return `${protocol}//${lanIp}${port ? `:${port}` : ""}`;
+    }
+    return winOrigin;
+  })();
+
+  const isLocalHost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
   const targetUrl =
     selectedTarget === "all"
@@ -201,7 +230,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
       <div className="fixed inset-0" onClick={onClose} />
 
       {/* Main Modal Card */}
-      <div className="relative w-full max-w-3xl rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 shadow-2xl z-10 space-y-5 my-8 max-h-[92vh] overflow-y-auto no-scrollbar">
+      <div className="relative w-full max-w-3xl rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 shadow-2xl z-10 space-y-5 my-4 sm:my-8 max-h-[92dvh] overflow-y-auto no-scrollbar">
         {/* Header Bar */}
         <div className="flex items-start justify-between border-b border-blue-100 pb-4">
           <div className="space-y-1">
@@ -279,6 +308,26 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
         </div>
 
         {/* TAB 1: DIGITAL QR & LINK HUB */}
+        {isLocalHost && lanIp && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="text-emerald-950">
+              <strong className="block sm:inline">Android &amp; iOS Local Wi-Fi Testing:</strong>{" "}
+              <span className="text-emerald-800">
+                {useLanOrigin
+                  ? `QR points to ${origin} so phones on the same Wi-Fi can open it.`
+                  : "QR points to localhost (desktop only)."}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUseLanOrigin(!useLanOrigin)}
+              className="shrink-0 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 font-bold text-emerald-700 hover:bg-emerald-100 transition"
+            >
+              {useLanOrigin ? `Using LAN IP (${lanIp})` : "Switch to Phone LAN IP"}
+            </button>
+          </div>
+        )}
+
         {modalTab === "qr" && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
             {/* Left Column: Big Scannable QR Code */}

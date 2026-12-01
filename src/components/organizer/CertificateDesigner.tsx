@@ -1745,7 +1745,7 @@ export const CertificateDesigner: React.FC = () => {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-blue-100 bg-white p-6 shadow-2xl space-y-5 text-xs"
+            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-2xl space-y-5 text-xs"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
