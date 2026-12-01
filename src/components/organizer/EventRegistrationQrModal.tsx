@@ -2,7 +2,11 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import QRCode from "qrcode";
-import { useStore, getOrganizerEvents } from "@/lib/store";
+import {
+  useStore,
+  getOrganizerEvents,
+  pushWorkspaceToServer,
+} from "@/lib/store";
 import {
   QrCode,
   X,
@@ -70,6 +74,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   // Sync initial event id only when modal opens or initialEventId changes
   useEffect(() => {
     if (!isOpen) return;
+    void pushWorkspaceToServer();
     const storeState = useStore.getState();
     const owned = getOrganizerEvents(storeState.events, storeState.currentUser?.id);
     if (initialEventId && owned.some((e) => e.id === initialEventId)) {

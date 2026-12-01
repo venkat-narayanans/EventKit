@@ -37,6 +37,98 @@ const INITIAL_EVENTS: Event[] = [];
 
 const INITIAL_RUBRICS: RubricDimension[] = [];
 
+function canSyncWithServer(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof fetch === "function" &&
+    !(typeof process !== "undefined" && Boolean(process.env?.VITEST))
+  );
+}
+
+function syncToServer(payload: Record<string, unknown>): void {
+  if (!canSyncWithServer()) return;
+  try {
+    void fetch("/api/workspace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  } catch {
+    // Non-fatal in offline/test contexts
+  }
+}
+
+export async function pushWorkspaceToServer(): Promise<void> {
+  if (!canSyncWithServer()) return;
+  const s = useStore.getState();
+  try {
+    await fetch("/api/workspace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "syncWorkspace",
+        workspace: {
+          events: s.events,
+          teams: s.teams,
+          submissions: s.submissions,
+          rubrics: s.rubrics,
+          judgeScores: s.judgeScores,
+          finalizedLeaderboards: s.finalizedLeaderboards,
+        },
+      }),
+    });
+  } catch {
+    // Ignore transient network errors
+  }
+}
+
+export async function fetchPortalEventsFromServer(): Promise<boolean> {
+  if (!canSyncWithServer()) return false;
+  try {
+    const res = await fetch("/api/workspace?scope=portal", {
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { ok?: boolean; events?: Event[] };
+    if (data?.ok && Array.isArray(data.events)) {
+      useStore.getState().mergeServerWorkspace({ events: data.events }, "portal");
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchOrganizerWorkspaceFromServer(
+  organizerId?: string
+): Promise<boolean> {
+  if (!canSyncWithServer() || !organizerId) return false;
+  try {
+    const res = await fetch(
+      `/api/workspace?scope=organizer&organizerId=${encodeURIComponent(organizerId)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      ok?: boolean;
+      events?: Event[];
+      teams?: RegisteredTeam[];
+      submissions?: MilestoneSubmission[];
+      rubrics?: RubricDimension[];
+      judgeScores?: JudgeScore[];
+      finalizedLeaderboards?: Record<string, boolean>;
+    };
+    if (data?.ok) {
+      useStore.getState().mergeServerWorkspace(data, "organizer");
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function getOrganizerEvents(
   events: Event[],
   currentUserId?: string
@@ -192,6 +284,19 @@ interface FestraStore {
 
   // Reset to initial clean state
   resetAll: () => void;
+
+  // Cross-device server synchronization
+  mergeServerWorkspace: (
+    data: {
+      events?: Event[];
+      teams?: RegisteredTeam[];
+      submissions?: MilestoneSubmission[];
+      rubrics?: RubricDimension[];
+      judgeScores?: JudgeScore[];
+      finalizedLeaderboards?: Record<string, boolean>;
+    },
+    mode: "portal" | "organizer"
+  ) => void;
 }
 
 export const useStore = create<FestraStore>()(
@@ -343,11 +448,20 @@ export const useStore = create<FestraStore>()(
           selectedEventId: newId,
           activeSection: "events",
         }));
+        syncToServer({ action: "upsertEvent", event: newEvent });
       },
       updateEvent: (id, updates) => {
+        let updatedEvent: Event | undefined;
         set((state) => ({
-          events: state.events.map((e) => (e.id === id ? { ...e, ...updates } : e)),
+          events: state.events.map((e) => {
+            if (e.id !== id) return e;
+            updatedEvent = { ...e, ...updates };
+            return updatedEvent;
+          }),
         }));
+        if (updatedEvent) {
+          syncToServer({ action: "upsertEvent", event: updatedEvent });
+        }
       },
       deleteEvent: (id) => {
         set((state) => {
@@ -361,6 +475,7 @@ export const useStore = create<FestraStore>()(
             selectedEventId: remainingOwned[0]?.id || "",
           };
         });
+        syncToServer({ action: "deleteEvent", eventId: id });
       },
 
       teams: [],
@@ -399,6 +514,7 @@ export const useStore = create<FestraStore>()(
             e.id === teamData.eventId ? { ...e, currentTeamsCount: e.currentTeamsCount + 1 } : e
           ),
         }));
+        syncToServer({ action: "registerTeam", team: newTeam });
         return newTeam;
       },
       toggleCheckIn: (teamId) => {
@@ -420,6 +536,7 @@ export const useStore = create<FestraStore>()(
             };
           }),
         }));
+        syncToServer({ action: "toggleCheckIn", teamId });
       },
       checkInTeamMembers: (teamId, presentMemberIds) => {
         const now = new Date().toISOString();
@@ -443,6 +560,7 @@ export const useStore = create<FestraStore>()(
             };
           }),
         }));
+        syncToServer({ action: "checkInTeam", teamId, presentMemberIds });
       },
       toggleMemberPresence: (teamId, memberId) => {
         const now = new Date().toISOString();
@@ -467,6 +585,7 @@ export const useStore = create<FestraStore>()(
             };
           }),
         }));
+        syncToServer({ action: "toggleMemberPresence", teamId, memberId });
       },
 
       submissions: [],
@@ -479,6 +598,7 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           submissions: [newSub, ...state.submissions.filter((s) => s.teamId !== subData.teamId || s.phase !== subData.phase)],
         }));
+        syncToServer({ action: "submitMilestone", submission: newSub });
       },
 
       rubrics: INITIAL_RUBRICS,
@@ -738,6 +858,43 @@ export const useStore = create<FestraStore>()(
           finalizedLeaderboards: {},
           certStudioView: "editor",
           certGalleryTab: "participation",
+        });
+      },
+      mergeServerWorkspace: (data, mode) => {
+        set((state) => {
+          if (mode === "portal") {
+            return {
+              events: Array.isArray(data.events) ? data.events : state.events,
+            };
+          }
+
+          const mergeById = <T extends { id: string }>(
+            serverItems: T[] | undefined,
+            localItems: T[]
+          ): T[] => {
+            const map = new Map<string, T>();
+            for (const item of localItems) map.set(item.id, item);
+            for (const item of serverItems || []) map.set(item.id, item);
+            return Array.from(map.values());
+          };
+
+          const mergedEvents = mergeById(data.events, state.events);
+          const mergedTeams = mergeById(data.teams, state.teams);
+          const mergedSubs = mergeById(data.submissions, state.submissions);
+          const mergedRubrics = mergeById(data.rubrics, state.rubrics);
+          const mergedScores = mergeById(data.judgeScores, state.judgeScores);
+
+          return {
+            events: mergedEvents,
+            teams: mergedTeams,
+            submissions: mergedSubs,
+            rubrics: mergedRubrics,
+            judgeScores: mergedScores,
+            finalizedLeaderboards: {
+              ...state.finalizedLeaderboards,
+              ...(data.finalizedLeaderboards || {}),
+            },
+          };
         });
       },
     }),

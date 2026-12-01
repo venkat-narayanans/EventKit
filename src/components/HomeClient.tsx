@@ -2,7 +2,12 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
-import { useStore } from "@/lib/store";
+import {
+  useStore,
+  pushWorkspaceToServer,
+  fetchPortalEventsFromServer,
+  fetchOrganizerWorkspaceFromServer,
+} from "@/lib/store";
 import { parseAppLocation, pushAppUrl } from "@/lib/navigation";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
@@ -105,6 +110,30 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       window.removeEventListener("popstate", applyBrowserUrl);
     };
   }, [applyBrowserUrl]);
+
+  // Keep events, registrations & attendance synchronized across PC and mobile devices
+  useEffect(() => {
+    if (viewMode === "portal") {
+      void fetchPortalEventsFromServer();
+      return;
+    }
+
+    if (
+      viewMode === "dashboard" &&
+      currentUser?.subscriptionStatus === "verified"
+    ) {
+      let active = true;
+      void (async () => {
+        await pushWorkspaceToServer();
+        if (active) {
+          await fetchOrganizerWorkspaceFromServer(currentUser.id);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }
+  }, [viewMode, activeSection, currentUser?.id, currentUser?.subscriptionStatus]);
 
   // Keep browser URL synchronized after explicit login/signup/logout transitions
   useEffect(() => {

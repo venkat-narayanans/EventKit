@@ -38,3 +38,6 @@ next-env.d.ts
 skills-lock.json
 Fortnite.zip
 public/fonts/fortnite/
+
+# Local cross-device server persistence
+.festra-server-store.json

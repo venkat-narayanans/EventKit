@@ -1,0 +1,433 @@
+import fs from "fs";
+import os from "os";
+import path from "path";
+import {
+  Event,
+  JudgeScore,
+  MilestoneSubmission,
+  RegisteredTeam,
+  RubricDimension,
+  TeamMember,
+} from "@/types";
+
+export interface ServerWorkspaceState {
+  events: Event[];
+  deletedEventIds: string[];
+  teams: RegisteredTeam[];
+  submissions: MilestoneSubmission[];
+  rubrics: RubricDimension[];
+  judgeScores: JudgeScore[];
+  finalizedLeaderboards: Record<string, boolean>;
+}
+
+const EMPTY_WORKSPACE: ServerWorkspaceState = {
+  events: [],
+  deletedEventIds: [],
+  teams: [],
+  submissions: [],
+  rubrics: [],
+  judgeScores: [],
+  finalizedLeaderboards: {},
+};
+
+const globalForWorkspace = globalThis as typeof globalThis & {
+  __festraServerWorkspace?: ServerWorkspaceState;
+};
+
+function resolveStoreFilePath(): string {
+  const localPath = path.join(process.cwd(), ".festra-server-store.json");
+  try {
+    fs.accessSync(process.cwd(), fs.constants.W_OK);
+    return localPath;
+  } catch {
+    return path.join(os.tmpdir(), "festra-server-store.json");
+  }
+}
+
+function readFromDisk(): ServerWorkspaceState {
+  const filePath = resolveStoreFilePath();
+  try {
+    if (!fs.existsSync(filePath)) {
+      return {
+        ...EMPTY_WORKSPACE,
+        events: [],
+        deletedEventIds: [],
+        teams: [],
+        submissions: [],
+        rubrics: [],
+        judgeScores: [],
+        finalizedLeaderboards: {},
+      };
+    }
+    const raw = fs.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<ServerWorkspaceState>;
+    return {
+      events: Array.isArray(parsed.events) ? parsed.events : [],
+      deletedEventIds: Array.isArray(parsed.deletedEventIds)
+        ? parsed.deletedEventIds
+        : [],
+      teams: Array.isArray(parsed.teams) ? parsed.teams : [],
+      submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
+      rubrics: Array.isArray(parsed.rubrics) ? parsed.rubrics : [],
+      judgeScores: Array.isArray(parsed.judgeScores) ? parsed.judgeScores : [],
+      finalizedLeaderboards:
+        parsed.finalizedLeaderboards &&
+        typeof parsed.finalizedLeaderboards === "object"
+          ? parsed.finalizedLeaderboards
+          : {},
+    };
+  } catch {
+    return {
+      ...EMPTY_WORKSPACE,
+      events: [],
+      deletedEventIds: [],
+      teams: [],
+      submissions: [],
+      rubrics: [],
+      judgeScores: [],
+      finalizedLeaderboards: {},
+    };
+  }
+}
+
+function writeToDisk(state: ServerWorkspaceState): void {
+  const filePath = resolveStoreFilePath();
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(state, null, 2), "utf8");
+  } catch {
+    // Non-fatal in read-only serverless filesystems; memory cache stays live
+  }
+}
+
+export function getServerWorkspace(): ServerWorkspaceState {
+  if (!globalForWorkspace.__festraServerWorkspace) {
+    globalForWorkspace.__festraServerWorkspace = readFromDisk();
+  }
+  return globalForWorkspace.__festraServerWorkspace;
+}
+
+function saveState(next: ServerWorkspaceState): ServerWorkspaceState {
+  globalForWorkspace.__festraServerWorkspace = next;
+  writeToDisk(next);
+  return next;
+}
+
+function normalizeMembers(team: RegisteredTeam): TeamMember[] {
+  const fallbackPresent = Boolean(team.checkedIn);
+  const raw: TeamMember[] =
+    team.members && team.members.length > 0
+      ? team.members
+      : [
+          {
+            id: `lead-${team.id}`,
+            name: team.leaderName,
+            email: team.leaderEmail,
+            college: team.collegeName,
+            role: "lead",
+            present: fallbackPresent,
+          },
+        ];
+
+  return raw.map((m, idx) => ({
+    ...m,
+    id: m.id || `m-${team.id}-${idx + 1}`,
+    present: m.present ?? fallbackPresent,
+  }));
+}
+
+function recalculateEventTeamCounts(
+  events: Event[],
+  teams: RegisteredTeam[]
+): Event[] {
+  const counts = new Map<string, number>();
+  for (const t of teams) {
+    counts.set(t.eventId, (counts.get(t.eventId) || 0) + 1);
+  }
+  return events.map((ev) => ({
+    ...ev,
+    currentTeamsCount: counts.get(ev.id) ?? ev.currentTeamsCount ?? 0,
+  }));
+}
+
+export function getPortalEventsSnapshot(): Event[] {
+  const state = getServerWorkspace();
+  return recalculateEventTeamCounts(state.events, state.teams);
+}
+
+export function getOrganizerWorkspaceSnapshot(organizerId?: string): {
+  events: Event[];
+  teams: RegisteredTeam[];
+  submissions: MilestoneSubmission[];
+  rubrics: RubricDimension[];
+  judgeScores: JudgeScore[];
+  finalizedLeaderboards: Record<string, boolean>;
+} {
+  const state = getServerWorkspace();
+  const eventsWithCounts = recalculateEventTeamCounts(state.events, state.teams);
+  const scopedEvents = organizerId
+    ? eventsWithCounts.filter((e) => e.ownerId === organizerId)
+    : eventsWithCounts;
+  const scopedEventIds = new Set(scopedEvents.map((e) => e.id));
+
+  const finalizedLeaderboards: Record<string, boolean> = {};
+  for (const [evId, val] of Object.entries(state.finalizedLeaderboards)) {
+    if (scopedEventIds.has(evId)) {
+      finalizedLeaderboards[evId] = val;
+    }
+  }
+
+  return {
+    events: scopedEvents,
+    teams: state.teams.filter((t) => scopedEventIds.has(t.eventId)),
+    submissions: state.submissions.filter((s) => scopedEventIds.has(s.eventId)),
+    rubrics: state.rubrics.filter((r) => scopedEventIds.has(r.eventId)),
+    judgeScores: state.judgeScores.filter((j) => scopedEventIds.has(j.eventId)),
+    finalizedLeaderboards,
+  };
+}
+
+export function upsertServerEvent(event: Event): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.events.some((e) => e.id === event.id);
+  const nextEvents = exists
+    ? current.events.map((e) => (e.id === event.id ? { ...e, ...event } : e))
+    : [event, ...current.events];
+
+  return saveState({
+    ...current,
+    events: recalculateEventTeamCounts(nextEvents, current.teams),
+    deletedEventIds: current.deletedEventIds.filter((id) => id !== event.id),
+  });
+}
+
+export function deleteServerEvent(eventId: string): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const deletedSet = new Set(current.deletedEventIds);
+  deletedSet.add(eventId);
+  return saveState({
+    ...current,
+    events: current.events.filter((e) => e.id !== eventId),
+    deletedEventIds: Array.from(deletedSet),
+  });
+}
+
+export function registerServerTeam(team: RegisteredTeam): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.teams.some(
+    (t) => t.id === team.id || t.ticketId === team.ticketId
+  );
+  const nextTeams = exists
+    ? current.teams.map((t) =>
+        t.id === team.id || t.ticketId === team.ticketId ? { ...t, ...team } : t
+      )
+    : [team, ...current.teams];
+
+  return saveState({
+    ...current,
+    teams: nextTeams,
+    events: recalculateEventTeamCounts(current.events, nextTeams),
+  });
+}
+
+export function checkInServerTeamMembers(
+  teamId: string,
+  presentMemberIds?: string[]
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const now = new Date().toISOString();
+  const nextTeams = current.teams.map((t) => {
+    if (t.id !== teamId) return t;
+    const members = normalizeMembers(t).map((m) => {
+      const isPresent = presentMemberIds ? presentMemberIds.includes(m.id) : true;
+      return {
+        ...m,
+        present: isPresent,
+        checkedInAt: isPresent ? m.checkedInAt || now : undefined,
+      };
+    });
+    const anyPresent = members.some((m) => m.present);
+    return {
+      ...t,
+      checkedIn: anyPresent,
+      checkedInAt: anyPresent ? t.checkedInAt || now : undefined,
+      members,
+    };
+  });
+
+  return saveState({
+    ...current,
+    teams: nextTeams,
+  });
+}
+
+export function toggleServerCheckIn(teamId: string): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const now = new Date().toISOString();
+  const nextTeams = current.teams.map((t) => {
+    if (t.id !== teamId) return t;
+    const nextCheckedIn = !t.checkedIn;
+    const members = normalizeMembers(t).map((m) => ({
+      ...m,
+      present: nextCheckedIn,
+      checkedInAt: nextCheckedIn ? m.checkedInAt || now : undefined,
+    }));
+    return {
+      ...t,
+      checkedIn: nextCheckedIn,
+      checkedInAt: nextCheckedIn ? now : undefined,
+      members,
+    };
+  });
+
+  return saveState({
+    ...current,
+    teams: nextTeams,
+  });
+}
+
+export function toggleServerMemberPresence(
+  teamId: string,
+  memberId: string
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const now = new Date().toISOString();
+  const nextTeams = current.teams.map((t) => {
+    if (t.id !== teamId) return t;
+    const members = normalizeMembers(t).map((m) => {
+      if (m.id !== memberId) return m;
+      const nextPresent = !m.present;
+      return {
+        ...m,
+        present: nextPresent,
+        checkedInAt: nextPresent ? now : undefined,
+      };
+    });
+    const anyPresent = members.some((m) => m.present);
+    return {
+      ...t,
+      checkedIn: anyPresent,
+      checkedInAt: anyPresent ? t.checkedInAt || now : undefined,
+      members,
+    };
+  });
+
+  return saveState({
+    ...current,
+    teams: nextTeams,
+  });
+}
+
+export function submitServerMilestone(
+  sub: MilestoneSubmission
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const nextSubmissions = [
+    sub,
+    ...current.submissions.filter(
+      (s) => s.teamId !== sub.teamId || s.phase !== sub.phase
+    ),
+  ];
+  return saveState({
+    ...current,
+    submissions: nextSubmissions,
+  });
+}
+
+export function mergeClientWorkspace(payload: {
+  events?: Event[];
+  teams?: RegisteredTeam[];
+  submissions?: MilestoneSubmission[];
+  rubrics?: RubricDimension[];
+  judgeScores?: JudgeScore[];
+  finalizedLeaderboards?: Record<string, boolean>;
+}): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const deletedSet = new Set(current.deletedEventIds);
+
+  const eventMap = new Map<string, Event>();
+  for (const ev of current.events) {
+    eventMap.set(ev.id, ev);
+  }
+  for (const ev of payload.events || []) {
+    if (!ev?.id || deletedSet.has(ev.id)) continue;
+    if (!eventMap.has(ev.id)) {
+      eventMap.set(ev.id, ev);
+    }
+  }
+
+  const teamMap = new Map<string, RegisteredTeam>();
+  for (const t of current.teams) {
+    teamMap.set(t.id, t);
+  }
+  for (const t of payload.teams || []) {
+    if (!t?.id) continue;
+    if (!teamMap.has(t.id)) {
+      teamMap.set(t.id, t);
+    }
+  }
+
+  const subMap = new Map<string, MilestoneSubmission>();
+  for (const s of current.submissions) {
+    subMap.set(s.id, s);
+  }
+  for (const s of payload.submissions || []) {
+    if (!s?.id) continue;
+    if (!subMap.has(s.id)) {
+      subMap.set(s.id, s);
+    }
+  }
+
+  const rubricMap = new Map<string, RubricDimension>();
+  for (const r of current.rubrics) {
+    rubricMap.set(r.id, r);
+  }
+  for (const r of payload.rubrics || []) {
+    if (!r?.id) continue;
+    if (!rubricMap.has(r.id)) {
+      rubricMap.set(r.id, r);
+    }
+  }
+
+  const scoreMap = new Map<string, JudgeScore>();
+  for (const j of current.judgeScores) {
+    scoreMap.set(j.id, j);
+  }
+  for (const j of payload.judgeScores || []) {
+    if (!j?.id) continue;
+    if (!scoreMap.has(j.id)) {
+      scoreMap.set(j.id, j);
+    }
+  }
+
+  const nextTeams = Array.from(teamMap.values());
+  const nextEvents = recalculateEventTeamCounts(
+    Array.from(eventMap.values()),
+    nextTeams
+  );
+
+  return saveState({
+    ...current,
+    events: nextEvents,
+    teams: nextTeams,
+    submissions: Array.from(subMap.values()),
+    rubrics: Array.from(rubricMap.values()),
+    judgeScores: Array.from(scoreMap.values()),
+    finalizedLeaderboards: {
+      ...(payload.finalizedLeaderboards || {}),
+      ...current.finalizedLeaderboards,
+    },
+  });
+}
+
+export function resetServerWorkspace(): void {
+  const empty: ServerWorkspaceState = {
+    events: [],
+    deletedEventIds: [],
+    teams: [],
+    submissions: [],
+    rubrics: [],
+    judgeScores: [],
+    finalizedLeaderboards: {},
+  };
+  saveState(empty);
+}

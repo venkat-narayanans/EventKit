@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, fetchPortalEventsFromServer } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { Event, RegisteredTeam, TeamMember } from "@/types";
 import {
@@ -78,6 +78,23 @@ export const StudentPortal: React.FC = () => {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [phoneWidth, setPhoneWidth] = useState<number>(340);
   const [showMobileDeviceMockup, setShowMobileDeviceMockup] = useState(false);
+  const [isSyncingEvents, setIsSyncingEvents] = useState(false);
+
+  const handleRefreshEvents = useCallback(async () => {
+    setIsSyncingEvents(true);
+    try {
+      await fetchPortalEventsFromServer();
+    } finally {
+      setIsSyncingEvents(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
+      return;
+    }
+    void handleRefreshEvents();
+  }, [handleRefreshEvents]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -142,12 +159,12 @@ export const StudentPortal: React.FC = () => {
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, [syncFromUrl]);
 
-  // Also resolve deep-link ?event= once persisted events hydrate on initial mount
+  // Also resolve deep-link ?event= once persisted/server events hydrate
   useEffect(() => {
     if (events.length > 0 && selectedEventId === null) {
       syncFromUrl();
     }
-  }, [events.length, selectedEventId, syncFromUrl]);
+  }, [events, selectedEventId, syncFromUrl]);
 
   const currentEvent = selectedEventId
     ? events.find((e) => e.id === selectedEventId) || null
@@ -684,7 +701,7 @@ export const StudentPortal: React.FC = () => {
             <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-center sm:min-w-[200px] flex-shrink-0">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Available Events</div>
               <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">
-                {events.length} Open
+                {isSyncingEvents && events.length === 0 ? "Loading..." : `${events.length} Open`}
               </div>
               <div className="text-xs font-semibold text-emerald-700 mt-1">
                 Instant QR Admit Cards
@@ -869,17 +886,39 @@ export const StudentPortal: React.FC = () => {
         {filteredEvents.length === 0 && (
           <div className="rounded-3xl border border-blue-100 bg-white p-12 text-center space-y-3">
             <AlertCircle className="h-8 w-8 text-slate-400 mx-auto" />
-            <h3 className="font-fortnite text-2xl text-blue-950 uppercase">No Matching Events Found</h3>
-            <p className="text-sm text-slate-500">Try adjusting your search query or category filter.</p>
-            <button
-              onClick={() => {
-                setSearchQuery("");
-                setSelectedCategory("all");
-              }}
-              className="mt-2 inline-flex items-center gap-1 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
-            >
-              Reset Filters
-            </button>
+            <h3 className="font-fortnite text-2xl text-blue-950 uppercase">
+              {events.length === 0
+                ? isSyncingEvents
+                  ? "Loading Published Events..."
+                  : "No Published Events Yet"
+                : "No Matching Events Found"}
+            </h3>
+            <p className="text-sm text-slate-500">
+              {events.length === 0
+                ? "Waiting for organizer event sync. Tap refresh if an event was just published."
+                : "Try adjusting your search query or category filter."}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {events.length > 0 && (
+                <button
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedCategory("all");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Reset Filters
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleRefreshEvents}
+                disabled={isSyncingEvents}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition disabled:opacity-60"
+              >
+                {isSyncingEvents ? "Refreshing..." : "Refresh Events"}
+              </button>
+            </div>
           </div>
         )}
       </div>
