@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { Event } from "@/types";
@@ -52,7 +52,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     currentUser,
   } = useStore();
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = useMemo(
+    () => getOrganizerEvents(events, currentUser?.id),
+    [events, currentUser?.id]
+  );
 
   // Level 1 (null) = list of organizer's events; Level 2 (eventId) = analytics & teams for clicked event
   const [openedEventId, setOpenedEventId] = useState<string | null>(null);
@@ -79,13 +82,19 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     if (typeof window === "undefined") return;
     const p = new URLSearchParams(window.location.search);
     const eventParam = p.get("event");
-    if (eventParam && myEvents.some((e) => e.id === eventParam)) {
-      setOpenedEventId(eventParam);
-      setSelectedEventId(eventParam);
-    } else if (!eventParam) {
-      setOpenedEventId(null);
+    if (eventParam) {
+      const storeState = useStore.getState();
+      const owned = getOrganizerEvents(storeState.events, storeState.currentUser?.id);
+      if (owned.some((e) => e.id === eventParam)) {
+        setOpenedEventId((prev) => (prev === eventParam ? prev : eventParam));
+        if (storeState.selectedEventId !== eventParam) {
+          setSelectedEventId(eventParam);
+        }
+      }
+    } else {
+      setOpenedEventId((prev) => (prev === null ? prev : null));
     }
-  }, [myEvents, setSelectedEventId]);
+  }, [setSelectedEventId]);
 
   useEffect(() => {
     syncOpenedEventFromUrl();

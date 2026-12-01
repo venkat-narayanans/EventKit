@@ -104,38 +104,50 @@ export const StudentPortal: React.FC = () => {
     const p = new URLSearchParams(window.location.search);
     const eventParam = p.get("event");
     const passParam = p.get("pass");
+    const { events: storeEvents, teams: storeTeams } = useStore.getState();
 
-    if (eventParam && events.some((e) => e.id === eventParam)) {
-      setSelectedEventId(eventParam);
+    if (eventParam && storeEvents.some((e) => e.id === eventParam)) {
+      setSelectedEventId((prev) => (prev === eventParam ? prev : eventParam));
       if (passParam) {
-        const matched = teams.find(
+        const matched = storeTeams.find(
           (t) =>
             t.eventId === eventParam &&
             t.ticketId.toUpperCase() === passParam.toUpperCase()
         );
         if (matched) {
-          setIssuedTicket({
-            id: matched.id,
-            ticketId: matched.ticketId,
-            teamName: matched.teamName,
-            leaderName: matched.leaderName,
-            collegeName: matched.collegeName,
-          });
+          setIssuedTicket((prev) =>
+            prev?.ticketId === matched.ticketId
+              ? prev
+              : {
+                  id: matched.id,
+                  ticketId: matched.ticketId,
+                  teamName: matched.teamName,
+                  leaderName: matched.leaderName,
+                  collegeName: matched.collegeName,
+                }
+          );
         }
       } else {
-        setIssuedTicket(null);
+        setIssuedTicket((prev) => (prev === null ? prev : null));
       }
-    } else {
-      setSelectedEventId(null);
-      setIssuedTicket(null);
+    } else if (!eventParam) {
+      setSelectedEventId((prev) => (prev === null ? prev : null));
+      setIssuedTicket((prev) => (prev === null ? prev : null));
     }
-  }, [events, teams]);
+  }, []);
 
   useEffect(() => {
     syncFromUrl();
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, [syncFromUrl]);
+
+  // Also resolve deep-link ?event= once persisted events hydrate on initial mount
+  useEffect(() => {
+    if (events.length > 0 && selectedEventId === null) {
+      syncFromUrl();
+    }
+  }, [events.length, selectedEventId, syncFromUrl]);
 
   const currentEvent = selectedEventId
     ? events.find((e) => e.id === selectedEventId) || null

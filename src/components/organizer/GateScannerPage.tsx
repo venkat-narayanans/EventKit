@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
@@ -36,9 +36,18 @@ export const GateScannerPage: React.FC = () => {
     setActiveSection,
   } = useStore();
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
-  const myEventIds = new Set(myEvents.map((e) => e.id));
-  const myTeams = teams.filter((t) => myEventIds.has(t.eventId));
+  const myEvents = useMemo(
+    () => getOrganizerEvents(events, currentUser?.id),
+    [events, currentUser?.id]
+  );
+  const myEventIds = useMemo(
+    () => new Set(myEvents.map((e) => e.id)),
+    [myEvents]
+  );
+  const myTeams = useMemo(
+    () => teams.filter((t) => myEventIds.has(t.eventId)),
+    [teams, myEventIds]
+  );
 
   // Filter scope: specific event ID or "all"
   const [scopeEventId, setScopeEventId] = useState<string>(

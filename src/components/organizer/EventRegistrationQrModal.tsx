@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import QRCode from "qrcode";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import {
@@ -35,7 +35,10 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   initialEventId = null,
 }) => {
   const { events: allEvents, currentUser } = useStore();
-  const events = getOrganizerEvents(allEvents, currentUser?.id);
+  const events = useMemo(
+    () => getOrganizerEvents(allEvents, currentUser?.id),
+    [allEvents, currentUser?.id]
+  );
 
   // "all" = General Fest Portal; otherwise specific event ID
   const [selectedTarget, setSelectedTarget] = useState<string>("all");
@@ -64,18 +67,19 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
       });
   }, [isOpen]);
 
-  // Sync initial event id when modal opens
+  // Sync initial event id only when modal opens or initialEventId changes
   useEffect(() => {
-    if (isOpen) {
-      if (initialEventId && events.some((e) => e.id === initialEventId)) {
-        setSelectedTarget(initialEventId);
-      } else {
-        setSelectedTarget("all");
-      }
-      setModalTab("qr");
-      setIsCopied(false);
+    if (!isOpen) return;
+    const storeState = useStore.getState();
+    const owned = getOrganizerEvents(storeState.events, storeState.currentUser?.id);
+    if (initialEventId && owned.some((e) => e.id === initialEventId)) {
+      setSelectedTarget(initialEventId);
+    } else {
+      setSelectedTarget("all");
     }
-  }, [isOpen, initialEventId, events]);
+    setModalTab("qr");
+    setIsCopied(false);
+  }, [isOpen, initialEventId]);
 
   const selectedEvent =
     selectedTarget !== "all"

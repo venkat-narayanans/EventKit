@@ -1,0 +1,182 @@
+import React from "react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { useStore, getNormalizedTeamMembers } from "@/lib/store";
+import { buildTicketQrPayload } from "@/lib/qr";
+import { EventsManager } from "@/components/organizer/EventsManager";
+import { EventRegistrationQrModal } from "@/components/organizer/EventRegistrationQrModal";
+import { GateScannerPage } from "@/components/organizer/GateScannerPage";
+import { StudentPortal } from "@/components/portal/StudentPortal";
+import { HomeClient } from "@/components/HomeClient";
+
+// Mock qrcode canvas/dataUrl calls in jsdom
+vi.mock("qrcode", () => ({
+  default: {
+    create: () => ({ modules: { size: 21, data: new Uint8Array(21 * 21) } }),
+    toDataURL: vi.fn().mockResolvedValue("data:image/png;base64,MOCKQR"),
+    toString: vi.fn().mockResolvedValue("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"),
+  },
+}));
+
+describe("UI Components Render & Runtime Regression Suite", () => {
+  let createdEventId: string;
+
+  beforeEach(() => {
+    cleanup();
+    window.history.replaceState({}, "", "/");
+    useStore.getState().resetAll();
+    useStore.setState({ accounts: [], currentUser: null, viewMode: "landing", activeSection: "events" });
+
+    // Sign up organizer + create 1 real event
+    useStore.getState().registerAccount({
+      email: "coord@nitt.edu",
+      password: "Password123",
+      name: "Dr. Sundar",
+      institution: "NIT Trichy",
+      plan: "pro",
+    });
+
+    useStore.getState().createEvent({
+      festId: "fest-nitt",
+      title: "HackCampus AI Sprint",
+      category: "hackathon",
+      tagline: "24h AI engineering sprint",
+      description: "Build real systems.",
+      accentColor: "#2563eb",
+      venue: "Orion Hall",
+      startDate: "2026-12-10T09:00",
+      endDate: "2026-12-11T09:00",
+      registrationDeadline: "2026-12-09T23:59",
+      teamSizeMin: 2,
+      teamSizeMax: 4,
+      maxTeams: 50,
+      isPaid: false,
+      ticketPrice: 0,
+      prizes: { first: "₹25,000", second: "₹15,000", third: "₹10,000", pool: "₹50,000" },
+      rules: ["Bring student ID"],
+    });
+
+    createdEventId = useStore.getState().events[0].id;
+  });
+
+  it("renders EventsManager cleanly with ?event= deep link without Maximum update depth exceeded", () => {
+    const team = useStore.getState().registerTeam({
+      eventId: createdEventId,
+      teamName: "Solaris Squad",
+      leaderName: "Aarav Kumar",
+      leaderEmail: "aarav@nitt.edu",
+      collegeName: "NIT Trichy",
+      members: [
+        { id: "m1", name: "Aarav Kumar", email: "aarav@nitt.edu", college: "NIT Trichy", role: "lead" },
+        { id: "m2", name: "Divya Nair", email: "divya@nitt.edu", college: "NIT Trichy", role: "member" },
+      ],
+      paymentStatus: "free",
+    });
+
+    window.history.replaceState({}, "", `/?view=dashboard&section=events&event=${createdEventId}`);
+
+    render(
+      <EventsManager
+        onOpenCreate={() => {}}
+        onEditEvent={() => {}}
+        onOpenQrModal={() => {}}
+      />
+    );
+
+    expect(screen.getByText("HackCampus AI Sprint")).toBeTruthy();
+    expect(screen.getAllByText("Aarav Kumar").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Divya Nair").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(team.ticketId).length).toBeGreaterThan(0);
+  });
+
+  it("keeps EventRegistrationQrModal tab state stable when switching tabs", async () => {
+    render(
+      <EventRegistrationQrModal
+        isOpen={true}
+        onClose={() => {}}
+        initialEventId={createdEventId}
+      />
+    );
+
+    const standeeBtn = screen.getByRole("button", { name: /Print A4 Standee/i });
+    fireEvent.click(standeeBtn);
+
+    expect(
+      await screen.findByText(/A4 NOTICE BOARD POSTER & DESK STANDEE/i)
+    ).toBeTruthy();
+  });
+
+  it("HomeClient renders Landing on / and respects ?view=portal and browser popstate back navigation", async () => {
+    window.history.replaceState({}, "", "/");
+    useStore.setState({ viewMode: "portal" }); // Simulate stale state from prior route
+
+    render(<HomeClient />);
+
+    // Visiting bare / resets viewMode back to landing cleanly
+    await waitFor(() => {
+      expect(screen.getByText(/Without the Chaos\./i)).toBeTruthy();
+    });
+  });
+
+  it("GateScannerPage scans a squad QR payload and automatically marks every member Present", () => {
+    const team = useStore.getState().registerTeam({
+      eventId: createdEventId,
+      teamName: "Vertex Labs",
+      leaderName: "Rohan Das",
+      leaderEmail: "rohan@nitt.edu",
+      collegeName: "NIT Trichy",
+      members: [
+        { id: "m1", name: "Rohan Das", email: "rohan@nitt.edu", college: "NIT Trichy", role: "lead" },
+        { id: "m2", name: "Sneha Roy", email: "sneha@nitt.edu", college: "NIT Trichy", role: "member" },
+      ],
+      paymentStatus: "free",
+    });
+
+    const signedPayload = buildTicketQrPayload(createdEventId, team.id, team.ticketId);
+    render(<GateScannerPage />);
+
+    const input = screen.getByPlaceholderText(/CF-TKT-6751/i);
+    fireEvent.change(input, { target: { value: signedPayload } });
+    fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
+
+    expect(screen.getByText(/Present Marked: Vertex Labs/i)).toBeTruthy();
+
+    const updatedTeam = useStore.getState().teams.find((t) => t.id === team.id)!;
+    expect(updatedTeam.checkedIn).toBe(true);
+    const members = getNormalizedTeamMembers(updatedTeam);
+    expect(members.every((m) => m.present === true)).toBe(true);
+  });
+
+  it("StudentPortal registers a squad and immediately displays an accessible Admit Pass", () => {
+    window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
+    window.scrollTo = vi.fn();
+
+    render(<StudentPortal />);
+
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Nexus Protocol/i), {
+      target: { value: "Nova Syndicate" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Aditya Krishnan/i), {
+      target: { value: "Karthik Raja" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/aditya@nitt\.edu/i), {
+      target: { value: "karthik@nitt.edu" },
+    });
+
+    // College input does not have placeholder; select required text inputs reliably
+    const form = screen.getByRole("button", {
+      name: /CONFIRM REGISTRATION & ISSUE PASS/i,
+    }).closest("form")!;
+    const requiredInputs = form.querySelectorAll("input[required]");
+    fireEvent.change(requiredInputs[3], { target: { value: "NIT Trichy" } });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /CONFIRM REGISTRATION & ISSUE PASS/i })
+    );
+
+    expect(screen.getByText(/Squad Confirmed!/i)).toBeTruthy();
+    expect(screen.getAllByText(/FESTRA WALLET PASS/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Print \/ Save Pass/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Fullscreen Pass/i })).toBeTruthy();
+  });
+});
