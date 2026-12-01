@@ -24,7 +24,16 @@ import { HeroProductMockup } from "./HeroProductMockup";
 import { LandingInteractiveShowcase } from "./LandingInteractiveShowcase";
 
 export const LandingPage: React.FC = () => {
-  const { setViewMode, currentUser, registerAccount, loginAccount, logout } = useStore();
+  const {
+    setViewMode,
+    currentUser,
+    registerAccount,
+    loginAccount,
+    logout,
+    currentParticipant,
+    setParticipantSession,
+    logoutParticipant,
+  } = useStore();
 
   // Mobile Menu State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -32,9 +41,11 @@ export const LandingPage: React.FC = () => {
   // FAQ Accordion Open State (index of open item or null)
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  // Auth Section State ("signup" | "login") & Selected Plan
+  // Auth Section State ("signup" | "login") & Role ("organizer" | "participant")
+  const [authRole, setAuthRole] = useState<"organizer" | "participant">("organizer");
   const [authTab, setAuthTab] = useState<"signup" | "login">("signup");
   const [selectedPlan, setSelectedPlan] = useState<"single" | "pro" | "enterprise">("pro");
+  const [isParticipantAuthLoading, setIsParticipantAuthLoading] = useState(false);
 
   // Create Account Form State
   const [signupOrg, setSignupOrg] = useState("");
@@ -66,7 +77,7 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const handleCreateAccount = (e: React.FormEvent) => {
+  const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     if (!signupOrg.trim() || !signupName.trim() || !signupEmail.trim()) {
@@ -77,6 +88,37 @@ export const LandingPage: React.FC = () => {
       setAuthError("Password must be at least 6 characters.");
       return;
     }
+
+    if (authRole === "participant") {
+      setIsParticipantAuthLoading(true);
+      try {
+        const res = await fetch("/api/participants", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "register",
+            name: signupName,
+            college: signupOrg,
+            email: signupEmail,
+            password: signupPassword,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.participant) {
+          setAuthError(data.error || "Could not create participant account.");
+          return;
+        }
+        setParticipantSession(data.participant, data.teams || [], data.submissions || []);
+        setViewMode("portal");
+        pushAppUrl({ view: "portal" });
+      } catch {
+        setAuthError("Network error creating participant account.");
+      } finally {
+        setIsParticipantAuthLoading(false);
+      }
+      return;
+    }
+
     const res = registerAccount({
       email: signupEmail,
       password: signupPassword,
@@ -89,13 +131,42 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
     if (!loginEmail.trim() || loginPassword.length < 6) {
       setAuthError("Please enter a valid email and password (min 6 characters).");
       return;
     }
+
+    if (authRole === "participant") {
+      setIsParticipantAuthLoading(true);
+      try {
+        const res = await fetch("/api/participants", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "login",
+            email: loginEmail,
+            password: loginPassword,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.participant) {
+          setAuthError(data.error || "Invalid participant email or password.");
+          return;
+        }
+        setParticipantSession(data.participant, data.teams || [], data.submissions || []);
+        setViewMode("portal");
+        pushAppUrl({ view: "portal" });
+      } catch {
+        setAuthError("Network error signing into participant account.");
+      } finally {
+        setIsParticipantAuthLoading(false);
+      }
+      return;
+    }
+
     const res = loginAccount(loginEmail, loginPassword);
     if (!res.ok) {
       setAuthError(res.error || "Invalid email or password.");
@@ -579,6 +650,65 @@ export const LandingPage: React.FC = () => {
             </p>
           </div>
 
+          {/* Account Type Role Toggle (Organizer vs Participant) */}
+          <div className="flex rounded-xl border border-blue-100 bg-blue-50/50 p-1 text-xs font-bold text-slate-600">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthRole("organizer");
+                setAuthError(null);
+              }}
+              className={`flex-1 py-2 rounded-lg transition ${
+                authRole === "organizer"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "hover:text-slate-900"
+              }`}
+            >
+              Organizer / College
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthRole("participant");
+                setAuthError(null);
+              }}
+              className={`flex-1 py-2 rounded-lg transition ${
+                authRole === "participant"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "hover:text-slate-900"
+              }`}
+            >
+              Participant / Student (Free)
+            </button>
+          </div>
+
+          {currentParticipant && authRole === "participant" && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <span className="text-emerald-900 font-medium">
+                Signed in as <strong>{currentParticipant.name}</strong>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode("portal");
+                    pushAppUrl({ view: "portal" });
+                  }}
+                  className="font-bold text-blue-700 hover:underline"
+                >
+                  Open Portal →
+                </button>
+                <button
+                  type="button"
+                  onClick={logoutParticipant}
+                  className="font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  Log Out
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Clean Segmented Tab Switcher */}
           <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
             <button
@@ -620,26 +750,28 @@ export const LandingPage: React.FC = () => {
           {/* TAB 1: CREATE ACCOUNT */}
           {authTab === "signup" && (
             <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
-              <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 block">
-                    Selected Plan
-                  </span>
-                  <span className="font-bold text-slate-900">
-                    {selectedPlan === "single"
-                      ? "Single Event Pass — ₹2,999 / event"
-                      : selectedPlan === "enterprise"
-                      ? "University License — Custom"
-                      : "Campus Pro — ₹9,999 / semester"}
-                  </span>
+              {authRole === "organizer" && (
+                <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 flex items-center justify-between">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 block">
+                      Selected Plan
+                    </span>
+                    <span className="font-bold text-slate-900">
+                      {selectedPlan === "single"
+                        ? "Single Event Pass — ₹2,999 / event"
+                        : selectedPlan === "enterprise"
+                        ? "University License — ₹24,999 / year"
+                        : "Campus Pro — ₹9,999 / semester"}
+                    </span>
+                  </div>
+                  <a
+                    href="#pricing"
+                    className="text-[11px] font-bold text-blue-600 hover:underline"
+                  >
+                    Change
+                  </a>
                 </div>
-                <a
-                  href="#pricing"
-                  className="text-[11px] font-bold text-blue-600 hover:underline"
-                >
-                  Change
-                </a>
-              </div>
+              )}
 
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
@@ -659,12 +791,16 @@ export const LandingPage: React.FC = () => {
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <User className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Organizer Full Name</span>
+                  <span>
+                    {authRole === "participant"
+                      ? "Participant Full Name"
+                      : "Organizer Full Name"}
+                  </span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Priya Nair"
+                  placeholder={authRole === "participant" ? "Full Name" : "e.g. Priya Nair"}
                   value={signupName}
                   onChange={(e) => setSignupName(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
@@ -674,7 +810,11 @@ export const LandingPage: React.FC = () => {
               <div className="space-y-1">
                 <label className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Official Email Address</span>
+                  <span>
+                    {authRole === "participant"
+                      ? "Student Email Address"
+                      : "Official Email Address"}
+                  </span>
                 </label>
                 <input
                   type="email"
@@ -704,9 +844,12 @@ export const LandingPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2"
+                disabled={isParticipantAuthLoading}
+                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2 disabled:opacity-60"
               >
-                Create Account &amp; Continue
+                {authRole === "participant"
+                  ? "Create Free Participant Account"
+                  : "Create Account & Continue"}
               </button>
             </form>
           )}
@@ -747,9 +890,12 @@ export const LandingPage: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2"
+                disabled={isParticipantAuthLoading}
+                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2 disabled:opacity-60"
               >
-                Log In
+                {authRole === "participant"
+                  ? "Log In as Participant"
+                  : "Log In"}
               </button>
             </form>
           )}

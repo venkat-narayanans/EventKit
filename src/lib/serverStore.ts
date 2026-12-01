@@ -5,10 +5,17 @@ import {
   Event,
   JudgeScore,
   MilestoneSubmission,
+  ParticipantAccount,
   RegisteredTeam,
   RubricDimension,
   TeamMember,
 } from "@/types";
+import {
+  hashPassword,
+  verifyPassword,
+  isValidEmail,
+  stripControlChars,
+} from "./security";
 
 export interface ServerWorkspaceState {
   events: Event[];
@@ -18,6 +25,7 @@ export interface ServerWorkspaceState {
   rubrics: RubricDimension[];
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
+  participants: ParticipantAccount[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -28,6 +36,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   rubrics: [],
   judgeScores: [],
   finalizedLeaderboards: {},
+  participants: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -78,6 +87,9 @@ function readFromDisk(): ServerWorkspaceState {
         typeof parsed.finalizedLeaderboards === "object"
           ? parsed.finalizedLeaderboards
           : {},
+      participants: Array.isArray(parsed.participants)
+        ? parsed.participants
+        : [],
     };
   } catch {
     return {
@@ -89,6 +101,7 @@ function readFromDisk(): ServerWorkspaceState {
       rubrics: [],
       judgeScores: [],
       finalizedLeaderboards: {},
+      participants: [],
     };
   }
 }
@@ -326,9 +339,13 @@ export function submitServerMilestone(
   const current = getServerWorkspace();
   const nextSubmissions = [
     sub,
-    ...current.submissions.filter(
-      (s) => s.teamId !== sub.teamId || s.phase !== sub.phase
-    ),
+    ...current.submissions.filter((s) => {
+      if (s.teamId !== sub.teamId) return true;
+      if (sub.phaseId && s.phaseId) {
+        return s.phaseId !== sub.phaseId;
+      }
+      return s.phase !== sub.phase;
+    }),
   ];
   return saveState({
     ...current,
@@ -422,6 +439,139 @@ export function mergeClientWorkspace(payload: {
   });
 }
 
+export function getParticipantWorkspaceSnapshot(
+  participantId?: string,
+  email?: string
+): {
+  teams: RegisteredTeam[];
+  submissions: MilestoneSubmission[];
+} {
+  const current = getServerWorkspace();
+  const normalizedEmail = (email || "").trim().toLowerCase();
+
+  const myTeams = current.teams.filter((t) => {
+    if (participantId && t.participantId === participantId) return true;
+    if (normalizedEmail && t.leaderEmail.toLowerCase() === normalizedEmail) {
+      return true;
+    }
+    if (
+      normalizedEmail &&
+      t.members?.some((m) => m.email?.toLowerCase() === normalizedEmail)
+    ) {
+      return true;
+    }
+    return false;
+  });
+
+  const teamIds = new Set(myTeams.map((t) => t.id));
+  const mySubmissions = current.submissions.filter(
+    (s) =>
+      (participantId && s.participantId === participantId) ||
+      teamIds.has(s.teamId)
+  );
+
+  return {
+    teams: myTeams,
+    submissions: mySubmissions,
+  };
+}
+
+export function registerServerParticipant(data: {
+  email: string;
+  password: string;
+  name: string;
+  college: string;
+}):
+  | {
+      ok: true;
+      participant: Omit<ParticipantAccount, "password">;
+      teams: RegisteredTeam[];
+      submissions: MilestoneSubmission[];
+    }
+  | { ok: false; error: string } {
+  const normalizedEmail = data.email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    return { ok: false, error: "Please enter a valid email address." };
+  }
+  if (!data.password || data.password.length < 6 || data.password.length > 128) {
+    return {
+      ok: false,
+      error: "Password must be between 6 and 128 characters.",
+    };
+  }
+  const cleanName = stripControlChars(data.name, 120).trim();
+  const cleanCollege = stripControlChars(data.college, 160).trim();
+  if (!cleanName || !cleanCollege) {
+    return { ok: false, error: "Name and institution are required." };
+  }
+
+  const current = getServerWorkspace();
+  const exists = current.participants.some(
+    (p) => p.email.toLowerCase() === normalizedEmail
+  );
+  if (exists) {
+    return {
+      ok: false,
+      error: "A participant account with this email already exists. Please log in instead.",
+    };
+  }
+
+  const account: ParticipantAccount = {
+    id: `part-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    email: normalizedEmail,
+    password: hashPassword(data.password),
+    name: cleanName,
+    college: cleanCollege,
+    createdAt: new Date().toISOString(),
+  };
+
+  saveState({
+    ...current,
+    participants: [...current.participants, account],
+  });
+
+  const { password: _pw, ...safeParticipant } = account;
+  const ws = getParticipantWorkspaceSnapshot(account.id, account.email);
+  return {
+    ok: true,
+    participant: safeParticipant,
+    teams: ws.teams,
+    submissions: ws.submissions,
+  };
+}
+
+export function loginServerParticipant(
+  email: string,
+  password: string
+):
+  | {
+      ok: true;
+      participant: Omit<ParticipantAccount, "password">;
+      teams: RegisteredTeam[];
+      submissions: MilestoneSubmission[];
+    }
+  | { ok: false; error: string } {
+  const normalizedEmail = email.trim().toLowerCase();
+  const current = getServerWorkspace();
+  const match = current.participants.find(
+    (p) =>
+      p.email.toLowerCase() === normalizedEmail &&
+      verifyPassword(password, p.password)
+  );
+  if (!match) {
+    return { ok: false, error: "Invalid participant email or password." };
+  }
+
+  const { password: _pw, ...safeParticipant } = match;
+  const ws = getParticipantWorkspaceSnapshot(match.id, match.email);
+  return {
+    ok: true,
+    participant: safeParticipant,
+    teams: ws.teams,
+    submissions: ws.submissions,
+  };
+}
+
 export function resetServerWorkspace(): void {
   const empty: ServerWorkspaceState = {
     events: [],
@@ -431,6 +581,7 @@ export function resetServerWorkspace(): void {
     rubrics: [],
     judgeScores: [],
     finalizedLeaderboards: {},
+    participants: [],
   };
   saveState(empty);
 }

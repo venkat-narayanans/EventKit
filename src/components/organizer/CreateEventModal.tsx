@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
-import { Event, EventCategory } from "@/types";
-import { X, Sparkles, Pencil } from "lucide-react";
+import { Event, EventCategory, EventPhase } from "@/types";
+import { X, Sparkles, Pencil, Plus, Trash2 } from "lucide-react";
 
 interface CreateEventModalProps {
   isOpen: boolean;
@@ -44,6 +44,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [prizeSecond, setPrizeSecond] = useState("Silver Trophy");
   const [prizeThird, setPrizeThird] = useState("Bronze Trophy");
   const [rulesText, setRulesText] = useState(DEFAULT_RULES.join("\n"));
+  const [phases, setPhases] = useState<EventPhase[]>([]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -70,6 +71,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setPrizeSecond(editingEvent.prizes.second);
       setPrizeThird(editingEvent.prizes.third);
       setRulesText((editingEvent.rules || DEFAULT_RULES).join("\n"));
+      setPhases(editingEvent.phases || []);
     } else {
       setTitle("");
       setCategory("hackathon");
@@ -90,6 +92,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setPrizeSecond("Silver Trophy");
       setPrizeThird("Bronze Trophy");
       setRulesText(DEFAULT_RULES.join("\n"));
+      setPhases([]);
     }
   }, [editingEvent, isOpen]);
 
@@ -132,6 +135,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         pool: prizePool.trim() || "₹25,000",
       },
       rules: parsedRules.length > 0 ? parsedRules : DEFAULT_RULES,
+      phases: phases
+        .filter((p) => p.title.trim().length > 0)
+        .map((p, idx) => ({
+          ...p,
+          id: p.id || `phase-${Date.now()}-${idx + 1}`,
+          order: idx + 1,
+          title: p.title.trim(),
+          instructions: p.instructions.trim() || "Submit your deliverables for this phase.",
+        })),
     };
 
     if (editingEvent) {
@@ -422,6 +434,95 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               onChange={(e) => setRulesText(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
+          </div>
+
+          {/* Organizer-Configured Submission Phases */}
+          <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                  Submission Phases ({phases.length})
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Create custom phases and specify what participants must submit in each round.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setPhases((prev) => [
+                    ...prev,
+                    {
+                      id: `phase-${Date.now()}-${prev.length + 1}`,
+                      order: prev.length + 1,
+                      title: `Phase ${prev.length + 1}`,
+                      instructions: "",
+                      requireGithub: true,
+                      requireDemo: false,
+                      requireDeck: false,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Phase</span>
+              </button>
+            </div>
+
+            {phases.length > 0 && (
+              <div className="space-y-2.5">
+                {phases.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className="rounded-xl border border-blue-100 bg-white p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-blue-700">
+                        Phase {idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhases((prev) => prev.filter((item) => item.id !== p.id))
+                        }
+                        className="text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Phase Title (e.g. Idea Pitch & Wireframes)"
+                      value={p.title}
+                      onChange={(e) =>
+                        setPhases((prev) =>
+                          prev.map((item) =>
+                            item.id === p.id ? { ...item, title: e.target.value } : item
+                          )
+                        )
+                      }
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder="What needs to be done & submitted in this phase..."
+                      value={p.instructions}
+                      onChange={(e) =>
+                        setPhases((prev) =>
+                          prev.map((item) =>
+                            item.id === p.id
+                              ? { ...item, instructions: e.target.value }
+                              : item
+                          )
+                        )
+                      }
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

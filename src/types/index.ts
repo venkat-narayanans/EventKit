@@ -9,6 +9,27 @@ export type EventCategory =
 
 export type EventStatus = "draft" | "registration_open" | "in_progress" | "judging" | "completed";
 
+export interface EventPhase {
+  id: string;
+  order: number;
+  title: string;
+  instructions: string;
+  deliverablesLabel?: string;
+  deadline?: string;
+  requireGithub?: boolean;
+  requireDemo?: boolean;
+  requireDeck?: boolean;
+}
+
+export interface ParticipantAccount {
+  id: string;
+  email: string;
+  password: string;
+  name: string;
+  college: string;
+  createdAt: string;
+}
+
 export interface Event {
   id: string;
   ownerId?: string;
@@ -37,6 +58,7 @@ export interface Event {
     pool: string;
   };
   rules: string[];
+  phases?: EventPhase[];
 }
 
 export interface TeamMember {
@@ -52,6 +74,8 @@ export interface TeamMember {
 export interface RegisteredTeam {
   id: string;
   eventId: string;
+  participantId?: string;
+  registrationSource?: "portal" | "on_spot";
   teamName: string;
   leaderEmail: string;
   leaderName: string;
@@ -69,9 +93,13 @@ export interface MilestoneSubmission {
   id: string;
   teamId: string;
   teamName: string;
+  participantId?: string;
   eventId: string;
-  phase: 1 | 2 | 3;
+  phase: number;
+  phaseId?: string;
+  phaseTitle?: string;
   problemStatement: string;
+  submissionNotes?: string;
   techStack: string[];
   githubRepoUrl: string;
   liveDemoUrl?: string;

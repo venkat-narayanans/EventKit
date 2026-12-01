@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
-import { useStore, getOrganizerEvents } from "@/lib/store";
+import React, { useState, useEffect } from "react";
+import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
+import { EventPhasesEditor } from "./EventPhasesEditor";
 import {
   GitBranch,
   Github,
@@ -16,6 +17,7 @@ import {
   Terminal,
   ShieldCheck,
   Check,
+  ListChecks,
 } from "lucide-react";
 import { Window, Code, Badge } from "@/kit";
 
@@ -23,14 +25,21 @@ export const SubmissionsManager: React.FC = () => {
   const { submissions, submitMilestone, teams, selectedEventId, events, currentUser } = useStore();
   const myEvents = getOrganizerEvents(events, currentUser?.id);
 
-  const [teamId, setTeamId] = useState(teams[0]?.id || "");
-  const [phase, setPhase] = useState<1 | 2 | 3>(3);
+  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  const eventTeams = currentEvent
+    ? teams.filter((t) => t.eventId === currentEvent.id)
+    : [];
+  const eventPhases = getEventPhases(currentEvent);
+
+  const [teamId, setTeamId] = useState(eventTeams[0]?.id || "");
+  const [selectedPhaseId, setSelectedPhaseId] = useState(eventPhases[0]?.id || "");
   const [problemStatement, setProblemStatement] = useState("");
   const [githubRepoUrl, setGithubRepoUrl] = useState("");
   const [liveDemoUrl, setLiveDemoUrl] = useState("");
   const [deckUrl, setDeckUrl] = useState("");
   const [techStack, setTechStack] = useState("Rust, Next.js, PostgreSQL");
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [showPhaseManager, setShowPhaseManager] = useState(false);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string | null>(null);
   const [isVerifyingGit, setIsVerifyingGit] = useState(false);
   const [liveGitResult, setLiveGitResult] = useState<{
@@ -40,12 +49,23 @@ export const SubmissionsManager: React.FC = () => {
     commits?: Array<{ sha: string; message: string; author: string; date: string }>;
   } | null>(null);
 
-  const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  useEffect(() => {
+    if (eventTeams.length > 0 && !eventTeams.some((t) => t.id === teamId)) {
+      setTeamId(eventTeams[0].id);
+    }
+  }, [eventTeams, teamId]);
+
+  useEffect(() => {
+    if (eventPhases.length > 0 && !eventPhases.some((p) => p.id === selectedPhaseId)) {
+      setSelectedPhaseId(eventPhases[0].id);
+    }
+  }, [eventPhases, selectedPhaseId]);
+
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
         title="No Active Event Selected"
-        description="Create an event in Events & Roster first to review team Git repositories, live demos, and milestone code freezes."
+        description="Create an event in Events & Roster first to define submission phases and review team deliverables."
       />
     );
   }
@@ -80,15 +100,18 @@ export const SubmissionsManager: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const team = teams.find((t) => t.id === teamId);
-    if (!team || !githubRepoUrl.trim()) return;
+    const team = eventTeams.find((t) => t.id === teamId) || teams.find((t) => t.id === teamId);
+    const activePhase = eventPhases.find((p) => p.id === selectedPhaseId) || eventPhases[0];
+    if (!team || (!githubRepoUrl.trim() && !liveDemoUrl.trim() && !deckUrl.trim())) return;
 
     submitMilestone({
       teamId: team.id,
       teamName: team.teamName,
       eventId: currentEvent.id,
-      phase,
-      problemStatement: problemStatement.trim() || "Autonomous Real-Time Systems Optimization",
+      phase: activePhase ? activePhase.order : 1,
+      phaseId: activePhase?.id,
+      phaseTitle: activePhase?.title,
+      problemStatement: problemStatement.trim() || "Project Phase Deliverable",
       techStack: techStack.split(",").map((s) => s.trim()),
       githubRepoUrl: githubRepoUrl.trim(),
       liveDemoUrl: liveDemoUrl.trim() || undefined,
@@ -100,6 +123,7 @@ export const SubmissionsManager: React.FC = () => {
     setProblemStatement("");
     setGithubRepoUrl("");
     setLiveDemoUrl("");
+    setDeckUrl("");
   };
 
   return (
@@ -109,21 +133,41 @@ export const SubmissionsManager: React.FC = () => {
         <div>
           <h2 className="font-fortnite text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
             <GitBranch className="h-5 w-5 text-blue-600" />
-            Milestone Submissions & Code Verifier
+            Phase Submissions & Code Verifier
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Automated Git commit heatmaps, deployed webhooks, and pitch decks for {currentEvent?.title}.
+            Create event phases, define required tasks, and inspect participant link submissions for {currentEvent?.title}.
           </p>
         </div>
 
-        <button
-          onClick={() => setIsFormOpen(!isFormOpen)}
-          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{isFormOpen ? "Close Form" : "Record Submission"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPhaseManager((prev) => !prev)}
+            className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition min-h-[36px] ${
+              showPhaseManager
+                ? "border-blue-600 bg-blue-50 text-blue-800"
+                : "border-blue-200 bg-white text-blue-800 hover:bg-blue-50"
+            }`}
+          >
+            <ListChecks className="h-4 w-4" />
+            <span>Manage Phases ({eventPhases.length})</span>
+          </button>
+
+          <button
+            onClick={() => setIsFormOpen(!isFormOpen)}
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{isFormOpen ? "Close Form" : "Record Submission"}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Dynamic Event Phases Manager Panel */}
+      {(showPhaseManager || eventPhases.length === 0) && (
+        <EventPhasesEditor event={currentEvent} />
+      )}
 
       {/* Manual Submission Form (Collapsible) */}
       {isFormOpen && (
@@ -133,7 +177,9 @@ export const SubmissionsManager: React.FC = () => {
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="font-fortnite text-lg tracking-wide text-blue-950 uppercase">Record Milestone Submission</h3>
-            <span className="text-[11px] text-slate-500">Phase 1/2/3 Checkpoint</span>
+            <span className="text-[11px] text-slate-500">
+              {eventPhases.length > 0 ? `${eventPhases.length} Configured Phases` : "General Deliverable"}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -142,26 +188,38 @@ export const SubmissionsManager: React.FC = () => {
               <select
                 value={teamId}
                 onChange={(e) => setTeamId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                disabled={eventTeams.length === 0}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
               >
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.teamName} ({t.leaderName})
-                  </option>
-                ))}
+                {eventTeams.length === 0 ? (
+                  <option value="">No registered squads for this event</option>
+                ) : (
+                  eventTeams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.teamName} ({t.leaderName})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
             <div>
-              <label className="text-slate-700 font-medium">Submission Stage</label>
+              <label className="text-slate-700 font-medium">Submission Phase</label>
               <select
-                value={phase}
-                onChange={(e) => setPhase(Number(e.target.value) as 1 | 2 | 3)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white"
+                value={selectedPhaseId}
+                onChange={(e) => setSelectedPhaseId(e.target.value)}
+                disabled={eventPhases.length === 0}
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
               >
-                <option value={1}>Phase 1 — Abstract & Architecture Lock</option>
-                <option value={2}>Phase 2 — Midway Prototype Checkpoint</option>
-                <option value={3}>Phase 3 — Final Code Freeze & Deployment</option>
+                {eventPhases.length === 0 ? (
+                  <option value="">Create phases above first (defaults to Phase 1)</option>
+                ) : (
+                  eventPhases.map((p, idx) => (
+                    <option key={p.id} value={p.id}>
+                      Phase {idx + 1}: {p.title}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -183,7 +241,6 @@ export const SubmissionsManager: React.FC = () => {
               <label className="text-slate-700 font-medium">GitHub Repository URL</label>
               <input
                 type="url"
-                required
                 placeholder="https://github.com/org/repo"
                 value={githubRepoUrl}
                 onChange={(e) => setGithubRepoUrl(e.target.value)}
@@ -381,7 +438,9 @@ export const SubmissionsManager: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-700 uppercase">
-                          Phase {sub.phase} Verified
+                          {sub.phaseTitle
+                            ? `Phase ${sub.phase}: ${sub.phaseTitle}`
+                            : `Phase ${sub.phase}`}
                         </span>
                         {isSelected && (
                           <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5">
@@ -394,6 +453,11 @@ export const SubmissionsManager: React.FC = () => {
                       <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                         {sub.problemStatement}
                       </p>
+                      {sub.submissionNotes && (
+                        <p className="text-[11px] text-slate-500 line-clamp-2">
+                          Notes: {sub.submissionNotes}
+                        </p>
+                      )}
                     </div>
 
                     <div className="text-right flex-shrink-0">

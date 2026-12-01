@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useStore, fetchPortalEventsFromServer } from "@/lib/store";
+import {
+  useStore,
+  fetchPortalEventsFromServer,
+  getEventPhases,
+} from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { Event, RegisteredTeam, TeamMember } from "@/types";
 import {
@@ -36,13 +40,29 @@ import {
   Printer,
   X,
   Ticket,
+  UserCheck,
+  LogOut,
+  Lock,
+  ListChecks,
+  ExternalLink,
+  Clock as ClockIcon,
 } from "lucide-react";
 import { Phone, Notification, Badge } from "@/kit";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
+import { ParticipantAuthModal } from "./ParticipantAuthModal";
 
 export const StudentPortal: React.FC = () => {
-  const { events, teams, registerTeam, submitMilestone } = useStore();
+  const {
+    events,
+    teams,
+    submissions,
+    registerTeam,
+    submitMilestone,
+    currentParticipant,
+    setParticipantSession,
+    logoutParticipant,
+  } = useStore();
 
   // State: selectedEventId is null when student is browsing the Events Catalog
   // When an event is clicked, selectedEventId is set to that event's id
@@ -107,13 +127,56 @@ export const StudentPortal: React.FC = () => {
   }, []);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
-  // Milestone submission state
+  // Participant Auth & Dynamic Phase Submission State
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState<"signup" | "login">("signup");
+  const [activePhaseId, setActivePhaseId] = useState<string>("");
+  const [selectedSubmitTeamId, setSelectedSubmitTeamId] = useState<string>("");
   const [subTeamName, setSubTeamName] = useState("");
   const [subGithub, setSubGithub] = useState("");
   const [subDemo, setSubDemo] = useState("");
   const [subDeck, setSubDeck] = useState("");
   const [subProblem, setSubProblem] = useState("");
+  const [subNotes, setSubNotes] = useState("");
   const [isSubSubmitted, setIsSubSubmitted] = useState(false);
+
+  // Auto-fill leader info & hydrate enrolled squads/submissions when Participant is logged in
+  useEffect(() => {
+    if (!currentParticipant) return;
+    setLeaderName((prev) => prev || currentParticipant.name);
+    setLeaderEmail((prev) => prev || currentParticipant.email);
+    setCollegeName((prev) => prev || currentParticipant.college);
+
+    if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/participants?participantId=${encodeURIComponent(
+            currentParticipant.id
+          )}&email=${encodeURIComponent(currentParticipant.email)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (data?.ok && !cancelled) {
+          setParticipantSession(
+            currentParticipant,
+            data.teams || [],
+            data.submissions || []
+          );
+        }
+      } catch {
+        // Non-fatal
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentParticipant, setParticipantSession]);
 
   // URL Query Sync + Browser Back/Forward Support (?view=portal&event=...&pass=...)
   const syncFromUrl = useCallback(() => {
@@ -277,6 +340,8 @@ export const StudentPortal: React.FC = () => {
 
     const created = registerTeam({
       eventId: currentEvent.id,
+      participantId: currentParticipant?.id,
+      registrationSource: "portal",
       teamName: teamName.trim(),
       leaderName: leaderName.trim() || "Team Lead",
       leaderEmail: leaderEmail.trim(),
@@ -300,30 +365,55 @@ export const StudentPortal: React.FC = () => {
     });
   };
 
+  const eventPhases = getEventPhases(currentEvent);
+  const selectedPhaseObj =
+    eventPhases.find((p) => p.id === activePhaseId) || eventPhases[0] || null;
+
+  const myEnrolledEventTeams = currentEvent
+    ? teams.filter((t) => {
+        if (t.eventId !== currentEvent.id) return false;
+        if (!currentParticipant) return true;
+        const emailLower = currentParticipant.email.toLowerCase();
+        return (
+          t.participantId === currentParticipant.id ||
+          t.leaderEmail.toLowerCase() === emailLower ||
+          t.members?.some((m) => m.email?.toLowerCase() === emailLower)
+        );
+      })
+    : [];
+
   const handleSubmitMilestone = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentEvent || !subTeamName.trim() || !subGithub.trim()) return;
+    if (!currentEvent) return;
+
+    const matchedTeam = myEnrolledEventTeams.find(
+      (t) => t.id === selectedSubmitTeamId
+    );
+    const resolvedTeamName = matchedTeam?.teamName || subTeamName.trim();
+    if (!resolvedTeamName) return;
+
+    if (!subGithub.trim() && !subDemo.trim() && !subDeck.trim()) return;
 
     submitMilestone({
-      teamId: `tm-${Date.now()}`,
-      teamName: subTeamName.trim(),
+      teamId: matchedTeam?.id || `tm-${resolvedTeamName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      teamName: resolvedTeamName,
+      participantId: currentParticipant?.id,
       eventId: currentEvent.id,
-      phase: 3,
-      problemStatement: subProblem.trim() || "Autonomous Real-Time Optimization",
-      techStack: ["Next.js", "TypeScript", "PostgreSQL"],
-      githubRepoUrl: subGithub.trim(),
+      phase: selectedPhaseObj ? selectedPhaseObj.order : 1,
+      phaseId: selectedPhaseObj?.id,
+      phaseTitle: selectedPhaseObj?.title,
+      problemStatement:
+        subProblem.trim() || selectedPhaseObj?.title || "Phase Deliverable",
+      submissionNotes: subNotes.trim() || undefined,
+      techStack: ["Web", "Submission"],
+      githubRepoUrl: subGithub.trim() || subDemo.trim() || subDeck.trim(),
       liveDemoUrl: subDemo.trim() || undefined,
       presentationDeckUrl: subDeck.trim() || undefined,
-      commitsCount: Math.floor(20 + Math.random() * 30),
+      commitsCount: 1,
     });
 
     setIsSubSubmitted(true);
-    setTimeout(() => {
-      setIsSubSubmitted(false);
-      setSubTeamName("");
-      setSubGithub("");
-      setSubDemo("");
-    }, 3500);
+    setTimeout(() => setIsSubSubmitted(false), 5000);
   };
 
   /* Apple Wallet Pass Content */
@@ -592,8 +682,8 @@ export const StudentPortal: React.FC = () => {
           <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-xs text-white">
             <GitBranch className="h-3.5 w-3.5" />
           </div>
-          <span className="text-xs font-bold tracking-wide uppercase text-zinc-200">
-            Phase 3 Terminal
+          <span className="text-xs font-bold tracking-wide uppercase text-zinc-200 truncate max-w-[130px]">
+            {selectedPhaseObj ? `Phase ${selectedPhaseObj.order}` : "Phase Portal"}
           </span>
         </div>
         <span
@@ -603,7 +693,7 @@ export const StudentPortal: React.FC = () => {
               : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
           }`}
         >
-          {isSubSubmitted ? "Code Frozen" : "Pending Submission"}
+          {isSubSubmitted ? "Submitted" : "In Progress"}
         </span>
       </div>
 
@@ -612,41 +702,35 @@ export const StudentPortal: React.FC = () => {
 
         <div className="space-y-1 pt-1">
           <div className="text-xs font-bold uppercase tracking-wider text-blue-400">
-            Milestone Checkpoint
+            {selectedPhaseObj?.title || "Submission Deliverable"}
           </div>
           <div className="text-lg font-fortnite uppercase tracking-wide text-white leading-tight">
             {subTeamName.trim() || teamName.trim() || "Your Squad Name"}
           </div>
           <div className="text-xs text-zinc-300">
-            {subProblem.trim() || "Project Problem Statement"}
+            {subProblem.trim() || "Project Deliverable Summary"}
           </div>
         </div>
 
         <div className="border-t border-white/[0.08] pt-3 space-y-2 text-xs font-mono">
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Repository:</span>
-            <span className="text-blue-400 truncate max-w-[180px]">
-              {subGithub.trim() || "github.com/your-org/repo"}
+            <span className="text-blue-400 truncate max-w-[170px]">
+              {subGithub.trim() || "Not added yet"}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Milestone Status:</span>
-            <span className="text-emerald-400 font-semibold text-xs">
-              {isSubSubmitted ? "Repository Recorded" : "Awaiting Submission"}
+            <span className="text-zinc-400">Live Demo:</span>
+            <span className="text-emerald-400 truncate max-w-[170px]">
+              {subDemo.trim() || "Optional / Pending"}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Submission Checksum:</span>
-            <span className="text-zinc-200">{isSubSubmitted ? "Recorded" : "Pending"}</span>
+            <span className="text-zinc-400">Deck / Docs:</span>
+            <span className="text-amber-300 truncate max-w-[170px]">
+              {subDeck.trim() || "Optional / Pending"}
+            </span>
           </div>
-        </div>
-
-        <div className="rounded-xl bg-slate-950 border border-white/[0.06] p-3 text-xs text-zinc-300 space-y-1">
-          <div className="flex items-center gap-1.5 text-zinc-200 font-semibold">
-            <Code2 className="h-3.5 w-3.5 text-blue-400" />
-            <span>Repository Milestone Verification</span>
-          </div>
-          <div>Repository link and commit timestamp recorded on submission.</div>
         </div>
       </div>
     </div>
@@ -670,6 +754,68 @@ export const StudentPortal: React.FC = () => {
   // Calculate fest-wide summary numbers
   const totalPrizePools = events.map((e) => e.prizes.pool);
 
+  const renderParticipantAccountBar = () => (
+    <div className="rounded-2xl border border-blue-200 bg-white px-4 py-3 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      {currentParticipant ? (
+        <>
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm min-w-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 shrink-0">
+              <UserCheck className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900 truncate">
+                {currentParticipant.name}{" "}
+                <span className="font-normal text-slate-500">
+                  ({currentParticipant.email})
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 truncate">
+                {currentParticipant.college} • Participant Account Active
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={logoutParticipant}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log Out</span>
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="text-xs sm:text-sm text-slate-600">
+            <strong className="text-blue-950">Participant Account:</strong>{" "}
+            Sign up or log in to manage your passes and submit links across every event phase.
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthModalTab("login");
+                setIsAuthModalOpen(true);
+              }}
+              className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
+            >
+              Log In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthModalTab("signup");
+                setIsAuthModalOpen(true);
+              }}
+              className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shadow-xs"
+            >
+              Create Participant Account
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   // =========================================================================
   // STEP 1: CHOOSE WHICH EVENT TO PARTICIPATE (EVENTS CATALOG / SELECTION PAGE)
   // =========================================================================
@@ -677,6 +823,12 @@ export const StudentPortal: React.FC = () => {
     return (
       <div className="max-w-6xl mx-auto py-6 sm:py-8 space-y-6 sm:space-y-8">
         {renderPassModal()}
+        <ParticipantAuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => setIsAuthModalOpen(false)}
+          defaultTab={authModalTab}
+        />
+        {renderParticipantAccountBar()}
 
         {/* Selection Hero Banner */}
         <div className="rounded-3xl border border-blue-100 bg-white p-6 sm:p-10 space-y-4 shadow-sm relative overflow-hidden">
@@ -934,6 +1086,12 @@ export const StudentPortal: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto py-6 sm:py-8 space-y-6 sm:space-y-8">
       {renderPassModal()}
+      <ParticipantAuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        defaultTab={authModalTab}
+      />
+      {renderParticipantAccountBar()}
 
       {/* Top Navigation: Back to Selection Catalog */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
@@ -1243,7 +1401,7 @@ export const StudentPortal: React.FC = () => {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              2. Code Freeze &amp; Pitch
+              2. Phase Submissions ({eventPhases.length})
             </button>
           </div>
         </div>
@@ -1428,100 +1586,302 @@ export const StudentPortal: React.FC = () => {
 
             {activeTab === "submit" && (
               <div className="space-y-4">
-                {isSubSubmitted && (
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-emerald-600" />
-                    <span>Project artifacts submitted! Code freeze checkpoint verified.</span>
+                {!currentParticipant && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-amber-900 font-medium">
+                      <Lock className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span>
+                        Sign in or create a free Participant Account to keep your phase submissions linked to your profile across devices.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthModalTab("signup");
+                        setIsAuthModalOpen(true);
+                      }}
+                      className="rounded-xl bg-amber-600 px-3.5 py-2 font-bold text-white hover:bg-amber-700 transition shrink-0"
+                    >
+                      Sign Up / Log In
+                    </button>
                   </div>
                 )}
 
-                <form
-                  onSubmit={handleSubmitMilestone}
-                  className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-sm shadow-sm"
-                >
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
-                      Phase 3 Submission &amp; Code Freeze
+                {isSubSubmitted && (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-emerald-600" />
+                    <span>
+                      Submission links saved for{" "}
+                      <strong>{selectedPhaseObj?.title || "Phase Deliverable"}</strong>!
+                    </span>
+                  </div>
+                )}
+
+                {eventPhases.length === 0 ? (
+                  <div className="rounded-3xl border border-blue-100 bg-white p-8 text-center space-y-2 shadow-sm">
+                    <ListChecks className="h-8 w-8 text-blue-500 mx-auto" />
+                    <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+                      No Submission Phases Published Yet
                     </h3>
-                    <span className="text-xs font-medium text-slate-500">Jury evaluation ready</span>
+                    <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+                      The organizer has not created submission phases for {currentEvent.title} yet. Once phases and instructions are configured, each phase will appear here for link submission.
+                    </p>
                   </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* Organizer-Defined Phases Selector & Instructions */}
+                    <div className="space-y-3">
+                      {eventPhases.map((phase, idx) => {
+                        const isSelected = selectedPhaseObj?.id === phase.id;
+                        const existingForPhase = submissions.find(
+                          (s) =>
+                            s.eventId === currentEvent.id &&
+                            (s.phaseId ? s.phaseId === phase.id : s.phase === phase.order) &&
+                            (!currentParticipant ||
+                              s.participantId === currentParticipant.id ||
+                              myEnrolledEventTeams.some((t) => t.id === s.teamId))
+                        );
 
-                  <div>
-                    <label className="text-slate-700 font-medium">Your Squad Name</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Alpha Squad"
-                      value={subTeamName}
-                      onChange={(e) => setSubTeamName(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-                    />
-                  </div>
+                        return (
+                          <div
+                            key={phase.id}
+                            onClick={() => setActivePhaseId(phase.id)}
+                            className={`rounded-2xl border p-4 sm:p-5 space-y-2.5 cursor-pointer transition shadow-xs ${
+                              isSelected
+                                ? "border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/15"
+                                : "border-slate-200 bg-white hover:border-blue-300"
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded-full bg-blue-600 text-white px-2.5 py-0.5 text-[11px] font-bold">
+                                  Phase {idx + 1}
+                                </span>
+                                <h4 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide">
+                                  {phase.title}
+                                </h4>
+                              </div>
 
-                  <div>
-                    <label className="text-slate-700 font-medium">Problem Statement Solved</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Distributed Sensor Telemetry"
-                      value={subProblem}
-                      onChange={(e) => setSubProblem(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-                    />
-                  </div>
+                              <div className="flex items-center gap-2">
+                                {phase.deadline && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                    <ClockIcon className="h-3 w-3 text-blue-500" />
+                                    <span>Due {new Date(phase.deadline).toLocaleDateString()}</span>
+                                  </span>
+                                )}
+                                {existingForPhase ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    Submitted
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                                    Open
+                                  </span>
+                                )}
+                              </div>
+                            </div>
 
-                  <div>
-                    <label className="text-slate-700 font-medium flex items-center gap-1.5">
-                      <Github className="h-3.5 w-3.5 text-slate-500" />
-                      Public GitHub Repository Link
-                    </label>
-                    <input
-                      type="url"
-                      required
-                      placeholder="https://github.com/my-org/my-project"
-                      value={subGithub}
-                      onChange={(e) => setSubGithub(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
-                    />
-                  </div>
+                            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                              {phase.instructions}
+                            </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-slate-700 font-medium flex items-center gap-1.5">
-                        <Globe className="h-3.5 w-3.5 text-slate-500" />
-                        Live Deployed URL
-                      </label>
-                      <input
-                        type="url"
-                        placeholder="https://my-demo.vercel.app"
-                        value={subDemo}
-                        onChange={(e) => setSubDemo(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
-                      />
+                            {existingForPhase && (
+                              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
+                                <span className="font-semibold text-slate-500">
+                                  Last Submitted ({existingForPhase.teamName}):
+                                </span>
+                                {existingForPhase.githubRepoUrl && (
+                                  <a
+                                    href={existingForPhase.githubRepoUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline"
+                                  >
+                                    <Github className="h-3 w-3" />
+                                    <span>Repo Link</span>
+                                    <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                )}
+                                {existingForPhase.liveDemoUrl && (
+                                  <a
+                                    href={existingForPhase.liveDemoUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-emerald-600 font-semibold hover:underline"
+                                  >
+                                    <Globe className="h-3 w-3" />
+                                    <span>Live Demo</span>
+                                    <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                )}
+                                {existingForPhase.presentationDeckUrl && (
+                                  <a
+                                    href={existingForPhase.presentationDeckUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-amber-700 font-semibold hover:underline"
+                                  >
+                                    <FileText className="h-3 w-3" />
+                                    <span>Deck / Docs</span>
+                                    <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
 
-                    <div>
-                      <label className="text-slate-700 font-medium flex items-center gap-1.5">
-                        <FileText className="h-3.5 w-3.5 text-slate-500" />
-                        Pitch Deck URL (PDF)
-                      </label>
-                      <input
-                        type="url"
-                        placeholder="https://slides.com/my-deck"
-                        value={subDeck}
-                        onChange={(e) => setSubDeck(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                  </div>
+                    {/* Submission Link Form for Selected Phase */}
+                    {selectedPhaseObj && (
+                      <form
+                        onSubmit={handleSubmitMilestone}
+                        className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-sm shadow-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                          <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
+                            Submit Links: {selectedPhaseObj.title}
+                          </h3>
+                          <span className="text-xs font-semibold text-blue-600">
+                            Phase {selectedPhaseObj.order} of {eventPhases.length}
+                          </span>
+                        </div>
 
-                  <button
-                    type="submit"
-                    className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
-                  >
-                    Freeze &amp; Submit Code for Jury Review
-                  </button>
-                </form>
+                        {myEnrolledEventTeams.length > 0 ? (
+                          <div>
+                            <label className="text-slate-700 font-medium">
+                              Select Your Registered Squad
+                            </label>
+                            <select
+                              value={selectedSubmitTeamId || myEnrolledEventTeams[0].id}
+                              onChange={(e) => {
+                                setSelectedSubmitTeamId(e.target.value);
+                                const found = myEnrolledEventTeams.find(
+                                  (t) => t.id === e.target.value
+                                );
+                                if (found) setSubTeamName(found.teamName);
+                              }}
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                            >
+                              {myEnrolledEventTeams.map((tm) => (
+                                <option key={tm.id} value={tm.id}>
+                                  {tm.teamName} ({tm.ticketId})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : (
+                          <div>
+                            <label className="text-slate-700 font-medium">Your Squad Name</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Alpha Squad"
+                              value={subTeamName}
+                              onChange={(e) => setSubTeamName(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                            />
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="text-slate-700 font-medium">
+                            Deliverable Title / Problem Summary
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Distributed Sensor Telemetry"
+                            value={subProblem}
+                            onChange={(e) => setSubProblem(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-slate-700 font-medium flex items-center gap-1.5">
+                            <Github className="h-3.5 w-3.5 text-slate-500" />
+                            <span>
+                              GitHub / Code Repository Link{" "}
+                              {selectedPhaseObj.requireGithub ? "(Required)" : "(Optional)"}
+                            </span>
+                          </label>
+                          <input
+                            type="url"
+                            required={Boolean(selectedPhaseObj.requireGithub)}
+                            placeholder="https://github.com/my-org/my-project"
+                            value={subGithub}
+                            onChange={(e) => setSubGithub(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="text-slate-700 font-medium flex items-center gap-1.5">
+                              <Globe className="h-3.5 w-3.5 text-slate-500" />
+                              <span>
+                                Live Demo URL{" "}
+                                {selectedPhaseObj.requireDemo ? "(Required)" : "(Optional)"}
+                              </span>
+                            </label>
+                            <input
+                              type="url"
+                              required={Boolean(selectedPhaseObj.requireDemo)}
+                              placeholder="https://my-demo.vercel.app"
+                              value={subDemo}
+                              onChange={(e) => setSubDemo(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="text-slate-700 font-medium flex items-center gap-1.5">
+                              <FileText className="h-3.5 w-3.5 text-slate-500" />
+                              <span>
+                                Pitch Deck / Document Link{" "}
+                                {selectedPhaseObj.requireDeck ? "(Required)" : "(Optional)"}
+                              </span>
+                            </label>
+                            <input
+                              type="url"
+                              required={Boolean(selectedPhaseObj.requireDeck)}
+                              placeholder="https://slides.com/my-deck"
+                              value={subDeck}
+                              onChange={(e) => setSubDeck(e.target.value)}
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-slate-700 font-medium">
+                            Phase Submission Notes (Optional)
+                          </label>
+                          <textarea
+                            rows={2}
+                            placeholder="Summarize what your squad completed for this phase..."
+                            value={subNotes}
+                            onChange={(e) => setSubNotes(e.target.value)}
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
+                        >
+                          Submit Links for Phase {selectedPhaseObj.order}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1530,7 +1890,7 @@ export const StudentPortal: React.FC = () => {
           <div className="lg:col-span-5 flex flex-col items-center justify-center max-w-full overflow-hidden">
             <div className="text-center mb-3">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {activeTab === "register" ? "Apple Wallet Live Pass Preview" : "Hacker Milestone Device Terminal"}
+                {activeTab === "register" ? "Apple Wallet Live Pass Preview" : "Phase Submission Preview"}
               </span>
             </div>
 

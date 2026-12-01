@@ -5,6 +5,8 @@ import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/st
 import { pushAppUrl } from "@/lib/navigation";
 import { Event } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
+import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
+import { EventPhasesEditor } from "./EventPhasesEditor";
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,6 +29,7 @@ import {
   Trophy,
   User,
   UserCheck,
+  UserPlus,
   Users,
 } from "lucide-react";
 
@@ -65,6 +68,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   const [attendanceFilter, setAttendanceFilter] = useState<"all" | "present" | "absent">("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [isGateScannerOpen, setIsGateScannerOpen] = useState(false);
+  const [isOnSpotModalOpen, setIsOnSpotModalOpen] = useState(false);
 
   const gateScannerModal = (
     <GateScannerModal
@@ -395,6 +399,15 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <button
+            type="button"
+            onClick={() => setIsOnSpotModalOpen(true)}
+            className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 transition min-h-[38px]"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>On-Spot Register</span>
+          </button>
+
+          <button
             onClick={() => {
               setSelectedEventId(openedEvent.id);
               setActiveSection("scanner");
@@ -484,6 +497,9 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* ORGANIZER-MANAGED EVENT SUBMISSION PHASES */}
+      <EventPhasesEditor event={openedEvent} />
 
       {/* REGISTERED TEAMS & NAME LIST (WITH LIVE GATE ATTENDANCE STATUS) */}
       <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
@@ -594,13 +610,25 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   ? `No participants have registered for "${openedEvent.title}" yet.`
                   : "No participants match the selected attendance filter or search query."}
               </p>
-              {totalParticipants === 0 && onOpenQrModal && (
-                <button
-                  onClick={() => onOpenQrModal(openedEvent.id)}
-                  className="text-blue-600 font-semibold hover:underline"
-                >
-                  Share Event Registration QR &amp; Link to enroll squads
-                </button>
+              {totalParticipants === 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsOnSpotModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>Add On-Spot Participant</span>
+                  </button>
+                  {onOpenQrModal && (
+                    <button
+                      onClick={() => onOpenQrModal(openedEvent.id)}
+                      className="text-blue-600 font-semibold hover:underline"
+                    >
+                      Or Share Registration QR
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           ) : (
@@ -967,6 +995,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         )}
       </div>
       {gateScannerModal}
+      <OnSpotRegistrationModal
+        isOpen={isOnSpotModalOpen}
+        onClose={() => setIsOnSpotModalOpen(false)}
+        event={openedEvent}
+      />
     </div>
   );
 };

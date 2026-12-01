@@ -8,9 +8,11 @@ import {
 } from "./storage";
 import {
   Event,
+  EventPhase,
   RegisteredTeam,
   TeamMember,
   MilestoneSubmission,
+  ParticipantAccount,
   RubricDimension,
   JudgeScore,
   CertificateConfig,
@@ -129,6 +131,11 @@ export async function fetchOrganizerWorkspaceFromServer(
   }
 }
 
+export function getEventPhases(event?: Event | null): EventPhase[] {
+  if (!event?.phases || event.phases.length === 0) return [];
+  return [...event.phases].sort((a, b) => a.order - b.order);
+}
+
 export function getOrganizerEvents(
   events: Event[],
   currentUserId?: string
@@ -184,7 +191,7 @@ export interface OrganizerAccount {
 }
 
 interface FestraStore {
-  // Authentication State
+  // Authentication State (Organizer)
   accounts: OrganizerAccount[];
   currentUser: Omit<OrganizerAccount, "password"> | null;
   registerAccount: (data: {
@@ -203,6 +210,15 @@ interface FestraStore {
     paidAt?: string;
   }) => void;
   logout: () => void;
+
+  // Authentication State (Participant)
+  currentParticipant: Omit<ParticipantAccount, "password"> | null;
+  setParticipantSession: (
+    participant: Omit<ParticipantAccount, "password"> | null,
+    teams?: RegisteredTeam[],
+    submissions?: MilestoneSubmission[]
+  ) => void;
+  logoutParticipant: () => void;
 
   // Navigation & Workspace State
   viewMode: "landing" | "dashboard" | "portal"; // landing = fortnite theme landing page; dashboard = organizer tool; portal = student participant view
@@ -225,6 +241,7 @@ interface FestraStore {
   events: Event[];
   createEvent: (event: Omit<Event, "id" | "currentTeamsCount">) => void;
   updateEvent: (id: string, updates: Partial<Event>) => void;
+  setEventPhases: (eventId: string, phases: EventPhase[]) => void;
   deleteEvent: (id: string) => void;
 
   // Registered Teams & Attendance
@@ -425,6 +442,31 @@ export const useStore = create<FestraStore>()(
         set({ currentUser: null, viewMode: "landing", selectedEventId: "" });
       },
 
+      currentParticipant: null,
+      setParticipantSession: (participant, serverTeams, serverSubmissions) => {
+        set((state) => {
+          const mergeById = <T extends { id: string }>(
+            incoming: T[] | undefined,
+            existing: T[]
+          ): T[] => {
+            if (!incoming || incoming.length === 0) return existing;
+            const map = new Map<string, T>();
+            for (const item of existing) map.set(item.id, item);
+            for (const item of incoming) map.set(item.id, item);
+            return Array.from(map.values());
+          };
+
+          return {
+            currentParticipant: participant,
+            teams: mergeById(serverTeams, state.teams),
+            submissions: mergeById(serverSubmissions, state.submissions),
+          };
+        });
+      },
+      logoutParticipant: () => {
+        set({ currentParticipant: null });
+      },
+
       viewMode: "landing",
       setViewMode: (mode) => set({ viewMode: mode }),
 
@@ -456,6 +498,24 @@ export const useStore = create<FestraStore>()(
           events: state.events.map((e) => {
             if (e.id !== id) return e;
             updatedEvent = { ...e, ...updates };
+            return updatedEvent;
+          }),
+        }));
+        if (updatedEvent) {
+          syncToServer({ action: "upsertEvent", event: updatedEvent });
+        }
+      },
+      setEventPhases: (eventId, phases) => {
+        const normalizedPhases: EventPhase[] = phases.map((p, idx) => ({
+          ...p,
+          id: p.id || `phase-${Date.now()}-${idx + 1}`,
+          order: idx + 1,
+        }));
+        let updatedEvent: Event | undefined;
+        set((state) => ({
+          events: state.events.map((e) => {
+            if (e.id !== eventId) return e;
+            updatedEvent = { ...e, phases: normalizedPhases };
             return updatedEvent;
           }),
         }));
@@ -596,7 +656,16 @@ export const useStore = create<FestraStore>()(
           submittedAt: new Date().toISOString(),
         };
         set((state) => ({
-          submissions: [newSub, ...state.submissions.filter((s) => s.teamId !== subData.teamId || s.phase !== subData.phase)],
+          submissions: [
+            newSub,
+            ...state.submissions.filter((s) => {
+              if (s.teamId !== subData.teamId) return true;
+              if (subData.phaseId && s.phaseId) {
+                return s.phaseId !== subData.phaseId;
+              }
+              return s.phase !== subData.phase;
+            }),
+          ],
         }));
         syncToServer({ action: "submitMilestone", submission: newSub });
       },
@@ -908,6 +977,7 @@ export const useStore = create<FestraStore>()(
         return {
           accounts: state.accounts,
           currentUser: state.currentUser,
+          currentParticipant: state.currentParticipant,
           selectedEventId: state.selectedEventId,
           events: state.events,
           teams: state.teams,
