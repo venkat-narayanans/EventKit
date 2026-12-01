@@ -26,6 +26,12 @@ import {
   buildWinnerTemplateFromBase,
   generateBulkCertificates,
 } from "./certificate";
+import {
+  hashPassword,
+  verifyPassword,
+  isHashedPassword,
+  isValidEmail,
+} from "./security";
 
 const INITIAL_EVENTS: Event[] = [];
 
@@ -81,17 +87,20 @@ export interface OrganizerAccount {
   createdAt: string;
 }
 
-const INITIAL_TEST_ACCOUNTS: OrganizerAccount[] = [
-  {
-    id: "acc-test-1",
-    email: "test@festra.app",
-    password: "Test@123",
-    name: "Test Organizer",
-    institution: "FESTRA Test University",
-    plan: "pro",
-    createdAt: "2026-11-01T00:00:00Z",
-  },
-];
+const INITIAL_TEST_ACCOUNTS: OrganizerAccount[] =
+  process.env.NODE_ENV === "production"
+    ? []
+    : [
+        {
+          id: "acc-test-1",
+          email: "test@festra.app",
+          password: hashPassword("Test@123", "festra-dev-salt"),
+          name: "Test Organizer",
+          institution: "FESTRA Test University",
+          plan: "pro",
+          createdAt: "2026-11-01T00:00:00Z",
+        },
+      ];
 
 interface FestraStore {
   // Authentication State
@@ -196,6 +205,18 @@ export const useStore = create<FestraStore>()(
       currentUser: null,
       registerAccount: ({ email, password, name, institution, plan }) => {
         const normalizedEmail = email.trim().toLowerCase();
+        if (!isValidEmail(normalizedEmail)) {
+          return {
+            ok: false,
+            error: "Please enter a valid email address.",
+          };
+        }
+        if (!password || password.length < 6 || password.length > 128) {
+          return {
+            ok: false,
+            error: "Password must be between 6 and 128 characters.",
+          };
+        }
         const existing = get().accounts.find(
           (a) => a.email.toLowerCase() === normalizedEmail
         );
@@ -208,9 +229,9 @@ export const useStore = create<FestraStore>()(
         const newAccount: OrganizerAccount = {
           id: `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           email: normalizedEmail,
-          password,
-          name: name.trim(),
-          institution: institution.trim(),
+          password: hashPassword(password),
+          name: name.trim().slice(0, 120),
+          institution: institution.trim().slice(0, 160),
           plan,
           createdAt: new Date().toISOString(),
         };
@@ -228,7 +249,8 @@ export const useStore = create<FestraStore>()(
         const normalizedEmail = email.trim().toLowerCase();
         const match = get().accounts.find(
           (a) =>
-            a.email.toLowerCase() === normalizedEmail && a.password === password
+            a.email.toLowerCase() === normalizedEmail &&
+            verifyPassword(password, a.password)
         );
         if (!match) {
           return {
@@ -236,9 +258,17 @@ export const useStore = create<FestraStore>()(
             error: "Invalid email or password.",
           };
         }
+        // Transparently upgrade any legacy unhashed local account password on login
+        const upgradedAccounts = !isHashedPassword(match.password)
+          ? get().accounts.map((a) =>
+              a.id === match.id ? { ...a, password: hashPassword(password) } : a
+            )
+          : get().accounts;
+
         const { password: _pw, ...safeUser } = match;
         const ownedEvents = getOrganizerEvents(get().events, match.id);
         set({
+          accounts: upgradedAccounts,
           currentUser: safeUser,
           viewMode: "dashboard",
           activeSection: get().activeSection === "scanner" ? "scanner" : "events",

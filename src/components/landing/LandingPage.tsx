@@ -762,22 +762,24 @@ export const LandingPage: React.FC = () => {
                 Log In
               </button>
 
-              {/* Quick Test Account Helper */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
-                <div className="text-[11px] text-slate-600">
-                  <div className="font-bold text-slate-800">Test Account</div>
-                  <div className="font-mono text-[11px] text-slate-600">
-                    test@festra.app • Test@123
+              {/* Quick Test Account Helper (Development Only) */}
+              {process.env.NODE_ENV !== "production" && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-slate-600">
+                    <div className="font-bold text-slate-800">Local Test Account</div>
+                    <div className="font-mono text-[11px] text-slate-600">
+                      test@festra.app • Test@123
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={handleQuickTestLogin}
+                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 transition"
+                  >
+                    Quick Test Login
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleQuickTestLogin}
-                  className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 transition"
-                >
-                  Quick Test Login
-                </button>
-              </div>
+              )}
             </form>
           )}
         </div>
@@ -843,11 +845,10 @@ export const LandingPage: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-slate-600 max-w-sm leading-relaxed">
-                Streamlined campus hackathon &amp; tech fest operations—from QR gate check-in to NAAC accreditation. Built for student councils and faculty coordinators.
+                Campus hackathon &amp; technical fest operations—from QR gate check-in to NAAC accreditation. Built for student councils and faculty coordinators.
               </p>
-              <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-700">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span>All systems operational • Festra Engine v2.4</span>
+              <div className="text-[11px] font-medium text-slate-500">
+                Trusted by college technical councils &amp; IQAC cells
               </div>
             </div>
 
@@ -941,7 +942,7 @@ export const LandingPage: React.FC = () => {
 
           <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
             <div>
-              © 2026 FESTRA Campus Event Engine. All rights reserved.
+              © 2026 FESTRA. All rights reserved.
             </div>
             <div className="flex items-center gap-4">
               <Link href="/privacy" className="hover:text-blue-600 transition">

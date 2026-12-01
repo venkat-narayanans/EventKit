@@ -1,16 +1,52 @@
 import { NextResponse } from "next/server";
 import { PLAN_CATALOG, PlanTier } from "@/lib/payments";
+import {
+  checkRateLimit,
+  getClientIp,
+  isValidEmail,
+  stripControlChars,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid request origin." },
+      { status: 403 }
+    );
+  }
+
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(`checkout:${ip}`, 15, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Too many checkout attempts. Please wait a minute." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const body = (await request.json()) as {
-      plan?: PlanTier;
+      plan?: string;
       email?: string;
       institution?: string;
     };
 
-    const planKey: PlanTier =
-      body.plan && body.plan in PLAN_CATALOG ? body.plan : "pro";
+    if (!body.plan || !(body.plan in PLAN_CATALOG)) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid subscription plan tier." },
+        { status: 400 }
+      );
+    }
+
+    if (body.email && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid billing email address." },
+        { status: 400 }
+      );
+    }
+
+    const planKey = body.plan as PlanTier;
     const planSpec = PLAN_CATALOG[planKey];
 
     const keyId = process.env.RAZORPAY_KEY_ID;
@@ -30,16 +66,15 @@ export async function POST(request: Request) {
           receipt: `festra_${planSpec.id}_${Date.now()}`,
           notes: {
             plan: planSpec.id,
-            email: body.email || "",
-            institution: body.institution || "",
+            email: stripControlChars(body.email, 160),
+            institution: stripControlChars(body.institution, 160),
           },
         }),
       });
 
       if (!rzpRes.ok) {
-        const errText = await rzpRes.text();
         return NextResponse.json(
-          { ok: false, error: "Gateway order creation failed", details: errText },
+          { ok: false, error: "Payment gateway order creation failed." },
           { status: 502 }
         );
       }

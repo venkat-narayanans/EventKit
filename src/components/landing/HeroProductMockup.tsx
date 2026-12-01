@@ -38,21 +38,20 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
             <div className="h-3 w-3 rounded-full bg-emerald-400/80 border border-emerald-500/30" />
             <div className="hidden sm:flex items-center gap-2 ml-3 pl-3 border-l border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               <span className="h-2 w-2 rounded-full bg-blue-600" />
-              <span>FESTRA ARENA CONSOLE • v2.4</span>
+              <span>FESTRA WORKSPACE</span>
             </div>
           </div>
 
           {/* Center Simulated URL / Secure Badge */}
           <div className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1 text-xs text-slate-500 shadow-xs">
-            <span className="text-emerald-500 font-bold">https://</span>
-            <span className="font-medium text-slate-700">festra.campus.edu/live/hackcampus-2026</span>
+            <span className="text-emerald-600 font-semibold">https://</span>
+            <span className="font-medium text-slate-700">festra.campus.edu/hackcampus-2026</span>
           </div>
 
-          {/* Live Arena Status Pill */}
+          {/* Roster Count Pill */}
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>50 SQUADS ACTIVE</span>
+              <span>50 Teams Registered</span>
             </span>
           </div>
         </div>
@@ -137,7 +136,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                 </div>
                 <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" />
-                  GATE SCANNED
+                  Checked In
                 </span>
               </div>
 
@@ -180,7 +179,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                     </div>
                   </div>
                   <div className="flex justify-between items-center px-1">
-                    <div className="h-1.5 w-1.5 bg-blue-600 rounded-full animate-ping" />
+                    <div className="h-1.5 w-1.5 bg-blue-600 rounded-full" />
                     <div className="h-2 w-4 bg-slate-800" />
                     <div className="h-1.5 w-1.5 bg-slate-800" />
                   </div>
@@ -243,15 +242,15 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                   </div>
                   <div>
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      LIVE CODE AUDIT
+                      CODE MILESTONES
                     </div>
                     <div className="text-xs font-bold text-slate-900">
-                      Milestone Velocity & Git Verification
+                      Milestone Velocity &amp; Git Verification
                     </div>
                   </div>
                 </div>
                 <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  28 Commits Audited • 0% Pre-built
+                  28 Commits • Original Repo
                 </span>
               </div>
 
@@ -265,9 +264,9 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                 </div>
                 <div className="rounded-xl border border-blue-300 bg-blue-100/50 p-2">
                   <div className="text-[11px] font-semibold text-blue-700 uppercase">
-                    M2: Working MVP
+                    M2: Prototype
                   </div>
-                  <div className="text-xs font-bold text-blue-900">Live Pushes</div>
+                  <div className="text-xs font-bold text-blue-900">Verified Pushes</div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
                   <div className="text-[11px] font-semibold text-slate-500 uppercase">
@@ -281,9 +280,8 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               <div className="rounded-xl bg-slate-950 p-3 text-slate-300 font-mono text-[11px] space-y-1.5">
                 <div className="flex items-center justify-between text-slate-400 text-[11px] border-b border-slate-800 pb-1">
                   <span>RECENT REPO PUSHES (NEXUS-PROTOCOL/AI-AGENT)</span>
-                  <span className="text-emerald-400 flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-                    SYNCED
+                  <span className="text-emerald-400 font-semibold">
+                    VERIFIED
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-200">
@@ -377,7 +375,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100">
                 <span className="flex items-center gap-1.5 text-blue-700 font-medium">
                   <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                  Winner Certificates & NAAC Dossier automatically synced
+                  Winner certificates &amp; NAAC reports linked to leaderboard
                 </span>
                 <button
                   onClick={onActionClick}

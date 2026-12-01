@@ -1,21 +1,40 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, getClientIp } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
+const SAFE_SEGMENT = /^[a-zA-Z0-9._-]{1,100}$/;
+
 function parseGitHubRepo(input: string): { owner: string; repo: string } | null {
-  const cleaned = input.trim().replace(/\.git$/, "").replace(/\/+$/, "");
-  const urlMatch = cleaned.match(/github\.com\/([^/]+)\/([^/]+)/i);
+  const cleaned = input.trim().slice(0, 260).replace(/\.git$/, "").replace(/\/+$/, "");
+  const urlMatch = cleaned.match(/^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/?#]+)/i);
   if (urlMatch) {
-    return { owner: urlMatch[1], repo: urlMatch[2] };
+    const [, owner, repo] = urlMatch;
+    if (SAFE_SEGMENT.test(owner) && SAFE_SEGMENT.test(repo) && owner !== "." && owner !== "..") {
+      return { owner, repo };
+    }
+    return null;
   }
   const shortMatch = cleaned.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
   if (shortMatch) {
-    return { owner: shortMatch[1], repo: shortMatch[2] };
+    const [, owner, repo] = shortMatch;
+    if (SAFE_SEGMENT.test(owner) && SAFE_SEGMENT.test(repo) && owner !== "." && owner !== "..") {
+      return { owner, repo };
+    }
   }
   return null;
 }
 
 export async function GET(request: Request) {
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(`github:${ip}`, 30, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Too many GitHub verification requests. Please retry shortly." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const repoParam = searchParams.get("repo") || "";
   const parsed = parseGitHubRepo(repoParam);
@@ -29,7 +48,7 @@ export async function GET(request: Request) {
 
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "FESTRA-EventEngine/1.0",
+    "User-Agent": "FESTRA-Verification/1.0",
   };
   if (process.env.GITHUB_TOKEN) {
     headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -38,7 +57,7 @@ export async function GET(request: Request) {
   try {
     const res = await fetch(
       `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}/commits?per_page=10`,
-      { headers, next: { revalidate: 60 } }
+      { headers, next: { revalidate: 60 }, signal: AbortSignal.timeout(8000) }
     );
 
     if (!res.ok) {

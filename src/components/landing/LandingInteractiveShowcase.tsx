@@ -208,7 +208,7 @@ export const LandingInteractiveShowcase: React.FC<{
                     <div className="space-y-0.5">
                       <div className="text-[11px] uppercase font-semibold text-slate-500">Admit Token</div>
                       <div className="font-mono font-bold text-base text-blue-600">CF-TKT-6751</div>
-                      <div className="text-[11px] text-slate-500">Fast Track Gate Kiosk Active</div>
+                      <div className="text-[11px] text-slate-500">Ready for Gate Check-In</div>
                     </div>
                   </div>
                 </div>
@@ -277,9 +277,9 @@ export const LandingInteractiveShowcase: React.FC<{
                     <div className="h-3 w-3 rounded-full bg-rose-500" />
                     <div className="h-3 w-3 rounded-full bg-amber-500" />
                     <div className="h-3 w-3 rounded-full bg-emerald-500" />
-                    <span className="text-slate-400 text-[11px] ml-2">festra-git-radar — v2.4</span>
+                    <span className="text-slate-400 text-[11px] ml-2">github-repo-check</span>
                   </div>
-                  <span className="text-emerald-400 text-[11px] font-bold">● AUDIT PASSED</span>
+                  <span className="text-emerald-400 text-[11px] font-bold">VERIFIED</span>
                 </div>
 
                 <div className="space-y-1.5 text-xs">

@@ -1,7 +1,8 @@
 import QRCode from "qrcode";
 import type { RegisteredTeam } from "@/types";
 
-const TICKET_SIGNING_SALT = "festra-offline-gate-v1-2026";
+const TICKET_SIGNING_SALT =
+  process.env.NEXT_PUBLIC_QR_SIGNING_SECRET || "festra-offline-gate-v1-2026";
 
 /**
  * Computes a compact 8-character deterministic offline signature for QR payloads.

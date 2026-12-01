@@ -380,7 +380,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     Target Destination
                   </span>
                   <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Active & Live
+                    Open
                   </span>
                 </div>
 
@@ -613,8 +613,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
                 {/* Poster Footer */}
                 <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400">
-                  <span>Powered by Festra Engine</span>
-                  <span>Instant Verification</span>
+                  <span>FESTRA Campus Events</span>
+                  <span>Verified Pass</span>
                 </div>
               </div>
             </div>

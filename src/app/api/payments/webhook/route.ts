@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import { verifyRazorpaySignature } from "@/lib/payments";
 
+const MAX_WEBHOOK_BYTES = 262_144;
+
 export async function POST(request: Request) {
   const rawBody = await request.text();
+  if (rawBody.length > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { ok: false, error: "Webhook payload exceeds maximum allowed size" },
+      { status: 413 }
+    );
+  }
+
   const signature = request.headers.get("x-razorpay-signature") || "";
   const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || "";
 

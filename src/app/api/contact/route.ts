@@ -1,7 +1,30 @@
 import { NextResponse } from "next/server";
 import { ContactPayload, validateContactPayload } from "@/lib/contact";
+import {
+  checkRateLimit,
+  escapeHtml,
+  getClientIp,
+  stripControlChars,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function POST(request: Request) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid request origin." },
+      { status: 403 }
+    );
+  }
+
+  const ip = getClientIp(request);
+  const rate = checkRateLimit(`contact:${ip}`, 10, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Too many submissions. Please wait a minute and try again." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const body = (await request.json()) as Partial<ContactPayload>;
     const check = validateContactPayload(body);
@@ -18,6 +41,19 @@ export async function POST(request: Request) {
     const fromAddr =
       process.env.EMAIL_FROM_ADDRESS || "FESTRA Contact <noreply@festra.app>";
 
+    const safeName = escapeHtml(body.name?.trim());
+    const safeEmail = escapeHtml(body.email?.trim());
+    const safeInstitution = escapeHtml(body.institution?.trim() || "Not specified");
+    const safeSubject = escapeHtml(body.subject?.trim() || "General Inquiry");
+    const safeMessage = escapeHtml(body.message?.trim());
+    const headerSubject = stripControlChars(
+      `[${ticketRef}] ${body.subject?.trim() || "Campus Inquiry"} — ${
+        body.institution?.trim() || body.name!.trim()
+      }`,
+      180
+    );
+    const replyTo = stripControlChars(body.email, 160);
+
     if (resendKey) {
       const emailRes = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -28,17 +64,17 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           from: fromAddr,
           to: [inboxEmail],
-          reply_to: body.email!.trim(),
-          subject: `[${ticketRef}] ${body.subject?.trim() || "Campus Inquiry"} — ${body.institution?.trim() || body.name!.trim()}`,
+          reply_to: replyTo,
+          subject: headerSubject,
           html: `
             <div style="font-family:Inter,Arial,sans-serif;padding:20px;max-width:560px">
-              <h3>New FESTRA Contact Submission (${ticketRef})</h3>
-              <p><strong>Name:</strong> ${body.name}</p>
-              <p><strong>Email:</strong> ${body.email}</p>
-              <p><strong>Institution:</strong> ${body.institution || "Not specified"}</p>
-              <p><strong>Subject:</strong> ${body.subject || "General Inquiry"}</p>
+              <h3>New FESTRA Contact Submission (${escapeHtml(ticketRef)})</h3>
+              <p><strong>Name:</strong> ${safeName}</p>
+              <p><strong>Email:</strong> ${safeEmail}</p>
+              <p><strong>Institution:</strong> ${safeInstitution}</p>
+              <p><strong>Subject:</strong> ${safeSubject}</p>
               <hr/>
-              <p style="white-space:pre-wrap">${body.message}</p>
+              <p style="white-space:pre-wrap">${safeMessage}</p>
             </div>
           `,
         }),

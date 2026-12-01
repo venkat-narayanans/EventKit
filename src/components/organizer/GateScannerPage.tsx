@@ -256,7 +256,7 @@ export const GateScannerPage: React.FC = () => {
                 }`}
               >
                 {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-                {isOnline ? "Synced Live" : "Offline Gate Mode"}
+                {isOnline ? "Online" : "Offline Mode"}
               </span>
             </div>
             <h1 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
@@ -341,9 +341,8 @@ export const GateScannerPage: React.FC = () => {
                 Scan Student Pass QR
               </h2>
               {cameraActive && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                  Scanning...
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                  Camera On
                 </span>
               )}
             </div>

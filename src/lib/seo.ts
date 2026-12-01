@@ -18,7 +18,7 @@ export function buildOrganizationSchema() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: SITE_NAME,
-    legalName: "FESTRA Campus Event Engine",
+    legalName: "FESTRA",
     url: SITE_URL,
     logo: `${SITE_URL}/opengraph-image`,
     description: SITE_DESCRIPTION,

@@ -361,7 +361,7 @@ export const StudentPortal: React.FC = () => {
             </span>
           </div>
           <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-fortnite tracking-wider text-emerald-700 uppercase">
-            {isVerified ? "VERIFIED ADMIT" : "LIVE PREVIEW"}
+            {isVerified ? "VERIFIED ADMIT" : "SAMPLE PASS"}
           </span>
         </div>
 
@@ -526,7 +526,7 @@ export const StudentPortal: React.FC = () => {
 
         <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 pt-1">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Cryptographically signed by Festra Engine</span>
+          <span>Official FESTRA Event Pass</span>
         </div>
       </div>
     );
@@ -586,7 +586,7 @@ export const StudentPortal: React.FC = () => {
               : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
           }`}
         >
-          {isSubSubmitted ? "CODE FROZEN" : "AUDIT ACTIVE"}
+          {isSubSubmitted ? "CODE FROZEN" : "PENDING SUBMISSION"}
         </span>
       </div>
 
@@ -681,9 +681,9 @@ export const StudentPortal: React.FC = () => {
 
             {/* Fest Quick Stats Card */}
             <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-center sm:min-w-[200px] flex-shrink-0">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Available Tracks</div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Available Events</div>
               <div className="font-fortnite text-3xl sm:text-4xl text-blue-600 mt-0.5">
-                {events.length} ACTIVE
+                {events.length} OPEN
               </div>
               <div className="text-xs font-semibold text-emerald-700 mt-1">
                 Instant QR Admit Cards
@@ -973,7 +973,7 @@ export const StudentPortal: React.FC = () => {
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-blue-500" />
-              <span className="text-emerald-700 font-semibold">Registration Live</span>
+              <span className="text-emerald-700 font-semibold">Registration Open</span>
             </div>
           </div>
         </div>
@@ -1506,7 +1506,7 @@ export const StudentPortal: React.FC = () => {
                   banner
                   icon={<CheckCircle2 className="h-5 w-5 text-white" />}
                   title="Festra Wallet"
-                  body={`Admit Pass active for ${issuedTicket.teamName}`}
+                  body={`Admit Pass issued for ${issuedTicket.teamName}`}
                   time="now"
                 />
               )}

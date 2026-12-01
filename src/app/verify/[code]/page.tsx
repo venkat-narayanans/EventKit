@@ -5,10 +5,18 @@ interface VerifyPageProps {
   params: { code: string };
 }
 
+function safeDecodeCode(raw: string): string {
+  try {
+    return decodeURIComponent(raw || "LOOKUP").trim().slice(0, 120) || "LOOKUP";
+  } catch {
+    return (raw || "LOOKUP").trim().slice(0, 120) || "LOOKUP";
+  }
+}
+
 export async function generateMetadata({
   params,
 }: VerifyPageProps): Promise<Metadata> {
-  const decoded = decodeURIComponent(params.code || "LOOKUP").trim();
+  const decoded = safeDecodeCode(params.code);
   const isLookup = decoded === "LOOKUP";
 
   return {

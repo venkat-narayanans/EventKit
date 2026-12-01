@@ -178,7 +178,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
               }`}
             >
               {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              {isOnline ? "Online + Local Cache" : "Offline Gate Mode"}
+              {isOnline ? "Online" : "Offline Mode"}
             </span>
             <button
               onClick={onClose}

@@ -12,18 +12,23 @@ export function validateContactPayload(body: Partial<ContactPayload>): {
 } {
   const name = (body.name || "").trim();
   const email = (body.email || "").trim();
+  const institution = (body.institution || "").trim();
+  const subject = (body.subject || "").trim();
   const message = (body.message || "").trim();
 
-  if (name.length < 2) {
-    return { valid: false, error: "Please enter your full name." };
+  if (name.length < 2 || name.length > 120) {
+    return { valid: false, error: "Please enter your full name (2-120 characters)." };
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return { valid: false, error: "Please provide a valid email address." };
   }
-  if (message.length < 10) {
+  if (institution.length > 160 || subject.length > 160) {
+    return { valid: false, error: "Institution or subject exceeds maximum length." };
+  }
+  if (message.length < 10 || message.length > 4000) {
     return {
       valid: false,
-      error: "Please include a brief message (at least 10 characters).",
+      error: "Please include a brief message (10-4000 characters).",
     };
   }
   return { valid: true };
