@@ -4,7 +4,6 @@ import {
   calculateAutoFontSize,
   generateLinkedInCertificateUrl,
   CERTIFICATE_TEMPLATES,
-  buildSample50Recipients,
   buildWinnerRecipientsFromLeaderboard,
   buildWinnerTemplateFromBase,
   buildMailtoLink,
@@ -57,8 +56,25 @@ describe("Verifiable Certificate & Typography Engine", () => {
   });
 
   it("generates 50 unique personalized certificates from 1 sample template preserving custom college logo", () => {
-    const sample50 = buildSample50Recipients("hack-ai-2026");
-    expect(sample50.length).toBe(50);
+    const testBatch50 = Array.from({ length: 50 }, (_, idx) => {
+      const code = `FST-TEST-${String(idx + 1).padStart(4, "0")}`;
+      const name = idx === 0 ? "Karthik Raja" : idx === 49 ? "Ishita Roy" : `Participant ${idx + 1}`;
+      const uniformRole = "Certificate of Active Participation";
+      return {
+        id: `rec-test-${idx + 1}`,
+        name,
+        email: `participant${idx + 1}@college.edu`,
+        teamName: `Team ${Math.floor(idx / 2) + 1}`,
+        collegeName: "Engineering Institute",
+        awardRole: uniformRole,
+        certificateType: "participation" as const,
+        certificateCode: code,
+        verificationHash: generateVerificationHash(code, name, "event-bulk-test", uniformRole),
+        issueDate: "November 14, 2026",
+        source: "imported" as const,
+      };
+    });
+    expect(testBatch50.length).toBe(50);
 
     const logoElement: CanvasElement = {
       id: "el-custom-logo",
@@ -79,12 +95,12 @@ describe("Verifiable Certificate & Typography Engine", () => {
     };
 
     const sampleTemplate = {
-      eventId: "hack-ai-2026",
+      eventId: "event-bulk-test",
       ...CERTIFICATE_TEMPLATES[0].config,
       elements: [...CERTIFICATE_TEMPLATES[0].config.elements, logoElement],
     };
 
-    const generated = generateBulkCertificates(sampleTemplate, sample50, "HackCampus 2026");
+    const generated = generateBulkCertificates(sampleTemplate, testBatch50, "HackCampus 2026");
 
     expect(generated.length).toBe(50);
     // Unique certificate codes
@@ -251,7 +267,24 @@ describe("Verifiable Certificate & Typography Engine", () => {
   });
 
   it("substitutes both explicit {{tokens}} and smart name fields automatically", () => {
-    const recipient = buildSample50Recipients("hack-ai-2026")[0];
+    const recipient = {
+      id: "rec-unit-1",
+      name: "Karthik Raja",
+      email: "karthik@nitt.edu",
+      teamName: "Nexus Protocol",
+      collegeName: "NIT Trichy",
+      awardRole: "Certificate of Active Participation",
+      certificateType: "participation" as const,
+      certificateCode: "FST-2026-0001",
+      verificationHash: generateVerificationHash(
+        "FST-2026-0001",
+        "Karthik Raja",
+        "event-token-test",
+        "Certificate of Active Participation"
+      ),
+      issueDate: "November 14, 2026",
+      source: "imported" as const,
+    };
     const nameEl: CanvasElement = {
       id: "el-n",
       kind: "text",

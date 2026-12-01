@@ -31,10 +31,10 @@ export const EmptyWorkspaceState: React.FC<EmptyWorkspaceStateProps> = ({
       <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
         <button
           onClick={() => (onCreateEvent ? onCreateEvent() : setActiveSection("events"))}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
         >
           <Plus className="h-4 w-4" />
-          <span>{onCreateEvent ? "CREATE FIRST EVENT" : "GO TO EVENTS & ROSTER"}</span>
+          <span>{onCreateEvent ? "Create First Event" : "Go to Events & Roster"}</span>
         </button>
       </div>
     </div>

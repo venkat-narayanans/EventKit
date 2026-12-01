@@ -154,28 +154,28 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 setActiveSection("scanner");
                 pushAppUrl({ view: "dashboard", section: "scanner" });
               }}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
             >
               <ScanLine className="h-4 w-4" />
-              <span>GATE SCANNER</span>
+              <span>Gate Scanner</span>
             </button>
 
             {onOpenQrModal && (
               <button
                 onClick={() => onOpenQrModal()}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition min-h-[38px]"
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition min-h-[38px]"
               >
                 <QrCode className="h-4 w-4" />
-                <span>REGISTRATION QR</span>
+                <span>Registration QR</span>
               </button>
             )}
 
             <button
               onClick={onOpenCreate}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition min-h-[38px] shadow-sm shadow-blue-500/20"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition min-h-[38px] shadow-sm shadow-blue-500/20"
             >
               <Plus className="h-4 w-4" />
-              <span>CREATE EVENT</span>
+              <span>Create Event</span>
             </button>
           </div>
         </div>
@@ -191,10 +191,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             </p>
             <button
               onClick={onOpenCreate}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
             >
               <Plus className="h-4 w-4" />
-              <span>CREATE FIRST EVENT</span>
+              <span>Create First Event</span>
             </button>
           </div>
         ) : (
@@ -248,8 +248,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 font-fortnite text-sm uppercase tracking-wide text-blue-600 group-hover:translate-x-0.5 transition">
-                    <span>VIEW ANALYTICS & TEAMS</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 group-hover:translate-x-0.5 transition">
+                    <span>View Analytics &amp; Teams</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
 
@@ -404,28 +404,28 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 eventId: openedEvent.id,
               });
             }}
-            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
+            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
           >
             <ScanLine className="h-4 w-4" />
-            <span>GATE SCANNER</span>
+            <span>Gate Scanner</span>
           </button>
 
           {onOpenQrModal && (
             <button
               onClick={() => onOpenQrModal(openedEvent.id)}
-              className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition min-h-[38px]"
+              className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition min-h-[38px]"
             >
               <QrCode className="h-4 w-4" />
-              <span>EVENT QR PASS</span>
+              <span>Event QR Pass</span>
             </button>
           )}
 
           <button
             onClick={() => onEditEvent(openedEvent)}
-            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition min-h-[38px] shadow-sm shadow-blue-500/20"
+            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition min-h-[38px] shadow-sm shadow-blue-500/20"
           >
             <Pencil className="h-3.5 w-3.5" />
-            <span>EDIT EVENT</span>
+            <span>Edit Event</span>
           </button>
         </div>
       </div>
@@ -437,7 +437,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             Teams Registered
           </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-fortnite text-blue-950">
+          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-950">
             {eventTeams.length}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
@@ -450,7 +450,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             Members Present
           </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-fortnite text-blue-950">
+          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-950">
             {presentParticipantsCount} / {totalParticipants}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
@@ -463,7 +463,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             Checked-In Teams
           </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-fortnite text-emerald-600">
+          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-600">
             {checkedInCount} / {eventTeams.length}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
@@ -476,7 +476,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             Prize Pool
           </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-fortnite text-blue-600">
+          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-600">
             {openedEvent.prizes.pool}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
@@ -774,7 +774,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   >
                     <div className="flex items-start sm:items-center gap-3 min-w-0">
                       <div
-                        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl font-fortnite text-lg ${
+                        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl font-bold text-base ${
                           isExpanded
                             ? "bg-blue-600 text-white"
                             : "bg-blue-50 text-blue-700 border border-blue-200"

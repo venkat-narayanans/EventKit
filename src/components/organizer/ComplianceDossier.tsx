@@ -53,10 +53,10 @@ export const ComplianceDossier: React.FC = () => {
 
         <button
           onClick={handlePrint}
-          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
+          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
         >
           <Printer className="h-4 w-4" />
-          <span>PRINT / EXPORT PDF</span>
+          <span>Print / Export PDF</span>
         </button>
       </div>
 
@@ -79,13 +79,13 @@ export const ComplianceDossier: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
-              <span className="font-fortnite text-sm uppercase text-blue-600 tracking-wide">NAAC Criterion 3.3.2:</span>
+              <span className="text-xs font-bold uppercase text-blue-600 tracking-wide">NAAC Criterion 3.3.2:</span>
               <div className="text-slate-600 text-[11px] leading-relaxed">
                 Seminars, Workshops & Hackathons on Emerging Technologies & Research Methodologies
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
-              <span className="font-fortnite text-sm uppercase text-emerald-600 tracking-wide">NAAC Criterion 5.3.3:</span>
+              <span className="text-xs font-bold uppercase text-emerald-600 tracking-wide">NAAC Criterion 5.3.3:</span>
               <div className="text-slate-600 text-[11px] leading-relaxed">
                 Competitive Technical Events, Inter-Institutional Participation & Student Progression
               </div>
@@ -101,13 +101,13 @@ export const ComplianceDossier: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
               <div className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Total Registrations</div>
-              <div className="font-fortnite text-3xl text-blue-950 mt-1">{eventTeams.length} SQUADS</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-blue-950 mt-1">{eventTeams.length} Squads</div>
               <div className="text-slate-500 text-[11px] mt-0.5">{totalStudents} Verified Students</div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
               <div className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Audited Attendance</div>
-              <div className="font-fortnite text-3xl text-emerald-600 mt-1">{checkedInCount} SQUADS</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">{checkedInCount} Squads</div>
               <div className="text-slate-500 text-[11px] mt-0.5">
                 {eventTeams.length ? Math.round((checkedInCount / eventTeams.length) * 100) : 0}% Verified Turnout
               </div>
@@ -115,7 +115,7 @@ export const ComplianceDossier: React.FC = () => {
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
               <div className="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Institutions Represented</div>
-              <div className="font-fortnite text-3xl text-blue-600 mt-1">{uniqueColleges.length}</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-1">{uniqueColleges.length}</div>
               <div className="text-slate-500 text-[11px] mt-0.5">Inter-institutional Reach</div>
             </div>
           </div>
@@ -137,7 +137,7 @@ export const ComplianceDossier: React.FC = () => {
 
         {/* Outcomes & Digital Verification Audit */}
         <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-4 space-y-2">
-          <div className="font-fortnite text-base text-blue-950 uppercase tracking-wide flex items-center gap-1.5">
+          <div className="text-sm font-bold text-blue-950 uppercase tracking-wide flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
             <span>Digital Validation & Verification (DVV) Audit Statement</span>
           </div>
@@ -150,12 +150,12 @@ export const ComplianceDossier: React.FC = () => {
         <div className="grid grid-cols-2 pt-8 text-center border-t border-slate-100">
           <div className="space-y-1">
             <div className="h-8" />
-            <div className="font-fortnite text-base text-blue-950 uppercase tracking-wide">Faculty Coordinator</div>
+            <div className="text-sm font-bold text-blue-950 uppercase tracking-wide">Faculty Coordinator</div>
             <div className="text-[11px] text-slate-500">Student Affairs / Technical Association</div>
           </div>
           <div className="space-y-1">
             <div className="h-8" />
-            <div className="font-fortnite text-base text-blue-950 uppercase tracking-wide">Head of Department / Dean</div>
+            <div className="text-sm font-bold text-blue-950 uppercase tracking-wide">Head of Department / Dean</div>
             <div className="text-[11px] text-slate-500">National Institute of Technology</div>
           </div>
         </div>

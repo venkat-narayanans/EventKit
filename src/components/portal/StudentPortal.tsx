@@ -322,12 +322,12 @@ export const StudentPortal: React.FC = () => {
     }
   ) => {
     const passEvent = overrideData?.event || currentEvent;
-    const passTeamId = overrideData?.id || issuedTicket?.id || "tm-preview";
-    const passTicketId = overrideData?.ticketId || issuedTicket?.ticketId || "TK-PREVIEW-8842";
+    const passTeamId = overrideData?.id || issuedTicket?.id || "pending-registration";
+    const passTicketId = overrideData?.ticketId || issuedTicket?.ticketId || "PENDING-REGISTRATION";
     const passTeamName =
-      overrideData?.teamName || issuedTicket?.teamName || teamName.trim() || "Nexus Protocol";
+      overrideData?.teamName || issuedTicket?.teamName || teamName.trim() || "Your Squad Name";
     const passLeaderName =
-      overrideData?.leaderName || issuedTicket?.leaderName || leaderName.trim() || "Aditya Krishnan";
+      overrideData?.leaderName || issuedTicket?.leaderName || leaderName.trim() || "Team Leader Name";
     const passCollegeName =
       overrideData?.collegeName ||
       issuedTicket?.collegeName ||
@@ -360,8 +360,8 @@ export const StudentPortal: React.FC = () => {
               FESTRA WALLET PASS
             </span>
           </div>
-          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-fortnite tracking-wider text-emerald-700 uppercase">
-            {isVerified ? "VERIFIED ADMIT" : "SAMPLE PASS"}
+          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold tracking-normal text-emerald-700">
+            {isVerified ? "Verified Admit" : "Preview"}
           </span>
         </div>
 
@@ -375,7 +375,7 @@ export const StudentPortal: React.FC = () => {
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-600" />
 
           <div className="space-y-1.5 pt-1">
-            <div className="text-xs font-fortnite uppercase tracking-wider text-blue-600">
+            <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
               {passEvent?.category.replace("_", " ")}
             </div>
             <div
@@ -402,7 +402,7 @@ export const StudentPortal: React.FC = () => {
             <div>
               <div className="text-xs uppercase font-bold text-slate-400">Squad Name</div>
               <div
-                className={`font-fortnite uppercase tracking-wide truncate text-base sm:text-lg ${
+                className={`font-bold truncate text-sm sm:text-base ${
                   isMockupInside ? "text-white" : "text-blue-950"
                 }`}
               >
@@ -437,9 +437,9 @@ export const StudentPortal: React.FC = () => {
             }`}
           >
             <div className="rounded-xl bg-white p-2 shadow-sm flex-shrink-0 border border-slate-200">
-              <QrMatrix
+                <QrMatrix
                 value={buildTicketQrPayload(
-                  passEvent?.id || "hack-ai-2026",
+                  passEvent?.id || "default-event",
                   passTeamId,
                   passTicketId
                 )}
@@ -449,7 +449,7 @@ export const StudentPortal: React.FC = () => {
             </div>
             <div className="flex-1 space-y-1 min-w-0">
               <div className="text-xs uppercase font-bold text-slate-400">Admit Token</div>
-              <div className="font-fortnite text-lg sm:text-xl text-blue-600 tracking-wider break-all">
+              <div className="font-mono font-bold text-base sm:text-lg text-blue-600 tracking-wide break-all">
                 {passTicketId}
               </div>
               <div
@@ -505,7 +505,7 @@ export const StudentPortal: React.FC = () => {
                       } as RegisteredTeam);
                     setPassModalData({ team: matched, event: passEvent });
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 font-fortnite text-sm tracking-wider uppercase text-blue-700 hover:bg-blue-100 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-100 transition"
                 >
                   <QrCode className="h-4 w-4" />
                   <span>Fullscreen Pass</span>
@@ -515,7 +515,7 @@ export const StudentPortal: React.FC = () => {
               <button
                 type="button"
                 onClick={handlePrintPass}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 font-fortnite text-sm tracking-wider uppercase text-white hover:bg-blue-700 transition shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
               >
                 <Printer className="h-4 w-4" />
                 <span>Print / Save Pass</span>
@@ -575,18 +575,18 @@ export const StudentPortal: React.FC = () => {
           <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-xs text-white">
             <GitBranch className="h-3.5 w-3.5" />
           </div>
-          <span className="text-xs font-fortnite tracking-wide uppercase text-zinc-200">
+          <span className="text-xs font-bold tracking-wide uppercase text-zinc-200">
             Phase 3 Terminal
           </span>
         </div>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-fortnite tracking-wide uppercase ${
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
             isSubSubmitted
               ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
               : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
           }`}
         >
-          {isSubSubmitted ? "CODE FROZEN" : "PENDING SUBMISSION"}
+          {isSubSubmitted ? "Code Frozen" : "Pending Submission"}
         </span>
       </div>
 
@@ -594,14 +594,14 @@ export const StudentPortal: React.FC = () => {
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500" />
 
         <div className="space-y-1 pt-1">
-          <div className="text-xs font-fortnite uppercase tracking-wider text-blue-400">
+          <div className="text-xs font-bold uppercase tracking-wider text-blue-400">
             Milestone Checkpoint
           </div>
           <div className="text-lg font-fortnite uppercase tracking-wide text-white leading-tight">
-            {subTeamName.trim() || teamName.trim() || "Nexus Protocol"}
+            {subTeamName.trim() || teamName.trim() || "Your Squad Name"}
           </div>
           <div className="text-xs text-zinc-300">
-            {subProblem.trim() || "Real-Time AI & Systems Optimization"}
+            {subProblem.trim() || "Project Problem Statement"}
           </div>
         </div>
 
@@ -609,26 +609,27 @@ export const StudentPortal: React.FC = () => {
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Repository:</span>
             <span className="text-blue-400 truncate max-w-[180px]">
-              {subGithub.trim() || "github.com/festra/core"}
+              {subGithub.trim() || "github.com/your-org/repo"}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Commits Audited:</span>
-            <span className="text-emerald-400 font-bold font-fortnite text-sm">28 Verified Commits</span>
+            <span className="text-zinc-400">Milestone Status:</span>
+            <span className="text-emerald-400 font-semibold text-xs">
+              {isSubSubmitted ? "Repository Recorded" : "Awaiting Submission"}
+            </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Commit Freeze Hash:</span>
-            <span className="text-zinc-200">#9f2a7bc1</span>
+            <span className="text-zinc-400">Submission Checksum:</span>
+            <span className="text-zinc-200">{isSubSubmitted ? "Recorded" : "Pending"}</span>
           </div>
         </div>
 
         <div className="rounded-xl bg-slate-950 border border-white/[0.06] p-3 text-xs text-zinc-300 space-y-1">
           <div className="flex items-center gap-1.5 text-zinc-200 font-semibold">
             <Code2 className="h-3.5 w-3.5 text-blue-400" />
-            <span>Automated Anti-Plagiarism &amp; Commit Check</span>
+            <span>Repository Milestone Verification</span>
           </div>
-          <div>✓ No 11th-hour zip code dump detected.</div>
-          <div>✓ Commit velocity matches 24-hr sprint cadence.</div>
+          <div>Repository link and commit timestamp recorded on submission.</div>
         </div>
       </div>
     </div>
@@ -667,9 +668,9 @@ export const StudentPortal: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-fortnite uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <div className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                 <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                <span>FESTRA 2026 • OFFICIAL CAMPUS FESTIVAL</span>
+                <span>FESTRA 2026 • Official Campus Festival</span>
               </div>
               <h1 className="font-fortnite text-3xl sm:text-4xl lg:text-5xl text-blue-950 uppercase tracking-wide leading-tight">
                 CHOOSE AN EVENT TO PARTICIPATE
@@ -682,8 +683,8 @@ export const StudentPortal: React.FC = () => {
             {/* Fest Quick Stats Card */}
             <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-center sm:min-w-[200px] flex-shrink-0">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Available Events</div>
-              <div className="font-fortnite text-3xl sm:text-4xl text-blue-600 mt-0.5">
-                {events.length} OPEN
+              <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">
+                {events.length} Open
               </div>
               <div className="text-xs font-semibold text-emerald-700 mt-1">
                 Instant QR Admit Cards
@@ -711,7 +712,7 @@ export const StudentPortal: React.FC = () => {
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-xl px-4 py-2 font-fortnite text-sm tracking-wider uppercase whitespace-nowrap transition min-h-[40px] ${
+                    className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wide whitespace-nowrap transition min-h-[40px] ${
                       selectedCategory === cat
                         ? "bg-blue-600 text-white shadow-sm"
                         : "border border-slate-200 bg-white text-slate-600 hover:text-blue-900 hover:bg-blue-50"
@@ -756,7 +757,7 @@ export const StudentPortal: React.FC = () => {
                       <div className="text-xs font-bold uppercase tracking-wider text-blue-600 truncate">
                         {ev?.title || "Campus Event"}
                       </div>
-                      <div className="font-fortnite text-base text-slate-950 uppercase tracking-wide truncate">
+                      <div className="text-sm font-bold text-slate-950 truncate">
                         {tm.teamName}
                       </div>
                       <div className="font-mono text-xs font-bold text-emerald-700">
@@ -766,7 +767,7 @@ export const StudentPortal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setPassModalData({ team: tm, event: ev })}
-                      className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 font-fortnite text-sm tracking-wider uppercase text-white hover:bg-blue-700 transition shadow-sm"
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
                     >
                       <QrCode className="h-4 w-4" />
                       <span>View Pass</span>
@@ -795,7 +796,7 @@ export const StudentPortal: React.FC = () => {
                 <div className="space-y-4 pt-1">
                   {/* Badges: Category & Ticket Price */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full px-3.5 py-1 text-xs font-fortnite uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                       {ev.category.replace("_", " ")}
                     </span>
                     <div className="flex items-center gap-2">
@@ -855,8 +856,8 @@ export const StudentPortal: React.FC = () => {
                     {ev.maxTeams - ev.currentTeamsCount} slots open
                   </span>
 
-                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm sm:text-base uppercase tracking-wider text-white group-hover:bg-blue-700 transition shadow-sm shadow-blue-500/20">
-                    <span>VIEW DETAILS &amp; REGISTER</span>
+                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white group-hover:bg-blue-700 transition shadow-sm shadow-blue-500/20">
+                    <span>View Details &amp; Register</span>
                     <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition" />
                   </div>
                 </div>
@@ -916,18 +917,18 @@ export const StudentPortal: React.FC = () => {
             <button
               type="button"
               onClick={() => setPassModalData({ team: latestEventTeam, event: currentEvent })}
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 font-fortnite text-sm sm:text-base uppercase tracking-wider text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
             >
               <QrCode className="h-4 w-4" />
-              <span>VIEW ADMIT PASS ({latestEventTeam.ticketId})</span>
+              <span>View Admit Pass ({latestEventTeam.ticketId})</span>
             </button>
           )}
           <a
             href="#registration-section"
             onClick={() => setActiveTab("register")}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm sm:text-base uppercase tracking-wider text-white hover:bg-blue-700 transition shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
           >
-            <span>REGISTER SQUAD ↓</span>
+            <span>Register Squad ↓</span>
           </a>
         </div>
       </div>
@@ -941,7 +942,7 @@ export const StudentPortal: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10 pt-1">
             <div className="space-y-2">
-              <span className="inline-block rounded-full px-3.5 py-1 text-xs font-fortnite uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                 {currentEvent.category.replace("_", " ")}
               </span>
               <h1 className="font-fortnite text-3xl sm:text-4xl text-blue-950 uppercase tracking-wide">
@@ -954,9 +955,9 @@ export const StudentPortal: React.FC = () => {
 
             <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-center sm:min-w-[200px] flex-shrink-0">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Prize Pool</div>
-              <div className="font-fortnite text-3xl text-blue-600 mt-0.5">{currentEvent.prizes.pool}</div>
-              <div className="text-sm font-fortnite tracking-wide text-emerald-700 font-bold mt-1">
-                {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} / SQUAD` : "FREE ENTRY"}
+              <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">{currentEvent.prizes.pool}</div>
+              <div className="text-xs sm:text-sm text-emerald-700 font-bold mt-1">
+                {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} / Squad` : "Free Entry"}
               </div>
             </div>
           </div>
@@ -1061,17 +1062,17 @@ export const StudentPortal: React.FC = () => {
                 {/* 1st Prize */}
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white font-fortnite text-base shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white font-bold text-sm shadow-sm">
                       1st
                     </div>
                     <div>
-                      <div className="font-fortnite uppercase tracking-wide text-amber-950 text-base">
-                        CHAMPIONS
+                      <div className="font-bold text-amber-950 text-sm">
+                        Champions
                       </div>
                       <div className="text-xs text-amber-800">Trophy + Winner Certificate</div>
                     </div>
                   </div>
-                  <div className="font-fortnite text-xl text-amber-700">
+                  <div className="font-extrabold text-lg text-amber-700">
                     {currentEvent.prizes.first}
                   </div>
                 </div>
@@ -1079,17 +1080,17 @@ export const StudentPortal: React.FC = () => {
                 {/* 2nd Prize */}
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-100 border border-slate-300">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-400 text-white font-fortnite text-base shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-400 text-white font-bold text-sm shadow-sm">
                       2nd
                     </div>
                     <div>
-                      <div className="font-fortnite uppercase tracking-wide text-slate-900 text-base">
-                        RUNNERS-UP
+                      <div className="font-bold text-slate-900 text-sm">
+                        Runners-Up
                       </div>
                       <div className="text-xs text-slate-600">Medal + Merit Certificate</div>
                     </div>
                   </div>
-                  <div className="font-fortnite text-xl text-slate-800">
+                  <div className="font-extrabold text-lg text-slate-800">
                     {currentEvent.prizes.second}
                   </div>
                 </div>
@@ -1097,17 +1098,17 @@ export const StudentPortal: React.FC = () => {
                 {/* 3rd Prize */}
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-orange-50 border border-orange-200">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-400 text-white font-fortnite text-base shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-400 text-white font-bold text-sm shadow-sm">
                       3rd
                     </div>
                     <div>
-                      <div className="font-fortnite uppercase tracking-wide text-orange-950 text-base">
-                        THIRD PLACE
+                      <div className="font-bold text-orange-950 text-sm">
+                        Third Place
                       </div>
                       <div className="text-xs text-orange-800">Merit Certificate</div>
                     </div>
                   </div>
-                  <div className="font-fortnite text-xl text-orange-700">
+                  <div className="font-extrabold text-lg text-orange-700">
                     {currentEvent.prizes.third}
                   </div>
                 </div>
@@ -1133,7 +1134,7 @@ export const StudentPortal: React.FC = () => {
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs sm:text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">Entry Fee:</span>
-                    <span className="font-fortnite text-xl text-blue-950">
+                    <span className="font-extrabold text-lg text-blue-950">
                       ₹{currentEvent.ticketPrice} / Squad
                     </span>
                   </div>
@@ -1141,7 +1142,7 @@ export const StudentPortal: React.FC = () => {
                   <div className="border-t border-slate-200 pt-3 space-y-1">
                     <div className="text-xs uppercase font-bold text-slate-500">Pay via Official UPI ID:</div>
                     <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs sm:text-sm">
-                      <span className="text-blue-600 font-bold">{currentEvent.upiId || "fest@okicici"}</span>
+                      <span className="text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
                       <button
                         onClick={() => handleCopyUpi(currentEvent.upiId || "fest@okicici")}
                         className="text-xs font-bold text-slate-600 hover:text-blue-600 transition flex items-center gap-1"
@@ -1187,7 +1188,7 @@ export const StudentPortal: React.FC = () => {
           <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1.5 text-sm self-start sm:self-auto shadow-xs">
             <button
               onClick={() => setActiveTab("register")}
-              className={`px-4 sm:px-5 py-2.5 font-fortnite text-sm sm:text-base tracking-wider uppercase rounded-lg transition ${
+              className={`px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-lg transition ${
                 activeTab === "register"
                   ? "bg-blue-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
@@ -1197,7 +1198,7 @@ export const StudentPortal: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveTab("submit")}
-              className={`px-4 sm:px-5 py-2.5 font-fortnite text-sm sm:text-base tracking-wider uppercase rounded-lg transition ${
+              className={`px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-lg transition ${
                 activeTab === "submit"
                   ? "bg-blue-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
@@ -1233,13 +1234,13 @@ export const StudentPortal: React.FC = () => {
                             setIssuedTicket(null);
                             pushAppUrl({ view: "portal", eventId: currentEvent.id });
                           }}
-                          className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 font-fortnite text-sm sm:text-base text-slate-700 hover:bg-slate-50 tracking-wider uppercase transition shadow-sm"
+                          className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 transition shadow-sm"
                         >
                           Register Another Squad
                         </button>
                         <button
                           onClick={handleBackToCatalog}
-                          className="rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm sm:text-base text-white hover:bg-blue-700 tracking-wider uppercase transition shadow-sm"
+                          className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
                         >
                           Browse Events
                         </button>
@@ -1267,7 +1268,7 @@ export const StudentPortal: React.FC = () => {
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Nexus Protocol"
+                        placeholder="e.g. Alpha Squad"
                         value={teamName}
                         onChange={(e) => setTeamName(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1280,7 +1281,7 @@ export const StudentPortal: React.FC = () => {
                         <input
                           type="text"
                           required
-                          placeholder="Aditya Krishnan"
+                          placeholder="Full Name"
                           value={leaderName}
                           onChange={(e) => setLeaderName(e.target.value)}
                           className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1291,7 +1292,7 @@ export const StudentPortal: React.FC = () => {
                         <input
                           type="email"
                           required
-                          placeholder="aditya@nitt.edu"
+                          placeholder="lead@college.edu"
                           value={leaderEmail}
                           onChange={(e) => setLeaderEmail(e.target.value)}
                           className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1357,10 +1358,10 @@ export const StudentPortal: React.FC = () => {
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
                         <div className="flex justify-between items-center text-sm">
                           <span className="text-slate-700 font-medium">Registration Fee</span>
-                          <span className="font-fortnite text-xl text-blue-950">₹{currentEvent.ticketPrice}</span>
+                          <span className="font-extrabold text-lg text-blue-950">₹{currentEvent.ticketPrice}</span>
                         </div>
                         <div className="text-xs text-slate-600">
-                          Pay via UPI ID: <span className="font-mono text-blue-600 font-bold">{currentEvent.upiId || "fest@okicici"}</span>
+                          Pay via UPI ID: <span className="font-mono text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
                         </div>
                         <div className="pt-1">
                           <label className="text-xs text-slate-700 font-medium">12-Digit Bank UTR / Reference ID</label>
@@ -1377,9 +1378,9 @@ export const StudentPortal: React.FC = () => {
 
                     <button
                       type="submit"
-                      className="w-full rounded-xl bg-blue-600 py-3.5 font-fortnite text-base tracking-wide text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
+                      className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
                     >
-                      CONFIRM REGISTRATION & ISSUE PASS
+                      Confirm Registration &amp; Issue Pass
                     </button>
                   </form>
                 )}
@@ -1411,7 +1412,7 @@ export const StudentPortal: React.FC = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Nexus Protocol"
+                      placeholder="e.g. Alpha Squad"
                       value={subTeamName}
                       onChange={(e) => setSubTeamName(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1423,7 +1424,7 @@ export const StudentPortal: React.FC = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Autonomous Sub-Second Credit Scoring"
+                      placeholder="e.g. Distributed Sensor Telemetry"
                       value={subProblem}
                       onChange={(e) => setSubProblem(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1477,9 +1478,9 @@ export const StudentPortal: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-blue-600 py-3.5 font-fortnite text-base tracking-wide text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
+                    className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
                   >
-                    FREEZE & SUBMIT CODE FOR JURY REVIEW
+                    Freeze &amp; Submit Code for Jury Review
                   </button>
                 </form>
               </div>
@@ -1489,7 +1490,7 @@ export const StudentPortal: React.FC = () => {
           {/* Right Column: Stageshow Authentic iPhone 18 Pro Preview */}
           <div className="lg:col-span-5 flex flex-col items-center justify-center max-w-full overflow-hidden">
             <div className="text-center mb-3">
-              <span className="text-xs font-fortnite uppercase tracking-wider text-slate-500">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 {activeTab === "register" ? "Apple Wallet Live Pass Preview" : "Hacker Milestone Device Terminal"}
               </span>
             </div>

@@ -6,16 +6,17 @@ export function middleware(request: NextRequest) {
 
   // Allow 'unsafe-eval' in dev only for Next.js React Fast Refresh
   const scriptSrc = isProd
-    ? "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com";
+    ? "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://checkout.razorpay.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://checkout.razorpay.com";
 
   const csp = [
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://www.google-analytics.com",
+    "img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://www.google-analytics.com https://cdn.razorpay.com",
     "font-src 'self' data:",
-    "connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com",
+    "connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com https://api.razorpay.com https://lumberjack.razorpay.com",
+    "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

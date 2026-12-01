@@ -102,16 +102,6 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const handleQuickTestLogin = () => {
-    setAuthError(null);
-    setLoginEmail("test@festra.app");
-    setLoginPassword("Test@123");
-    const res = loginAccount("test@festra.app", "Test@123");
-    if (!res.ok) {
-      setAuthError(res.error || "Test login failed.");
-    }
-  };
-
   const faqItems = [
     {
       q: "Can we print physical QR posters for campus notice boards?",
@@ -761,25 +751,6 @@ export const LandingPage: React.FC = () => {
               >
                 Log In
               </button>
-
-              {/* Quick Test Account Helper (Development Only) */}
-              {process.env.NODE_ENV !== "production" && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-between gap-2">
-                  <div className="text-[11px] text-slate-600">
-                    <div className="font-bold text-slate-800">Local Test Account</div>
-                    <div className="font-mono text-[11px] text-slate-600">
-                      test@festra.app • Test@123
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleQuickTestLogin}
-                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 transition"
-                  >
-                    Quick Test Login
-                  </button>
-                </div>
-              )}
             </form>
           )}
         </div>

@@ -51,6 +51,13 @@ const StudentPortal = dynamic(
   () => import("@/components/portal/StudentPortal").then((m) => m.StudentPortal),
   { ssr: false }
 );
+const PaymentGateScreen = dynamic(
+  () =>
+    import("@/components/organizer/PaymentGateScreen").then(
+      (m) => m.PaymentGateScreen
+    ),
+  { ssr: false }
+);
 
 interface HomeClientProps {
   initialView?: string;
@@ -153,6 +160,14 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         )}
       </>
     );
+  }
+
+  if (
+    viewMode === "dashboard" &&
+    currentUser &&
+    currentUser.subscriptionStatus !== "verified"
+  ) {
+    return <PaymentGateScreen />;
   }
 
   return (

@@ -53,3 +53,53 @@ export function verifyRazorpaySignature(
   if (sigBuf.length !== expBuf.length) return false;
   return crypto.timingSafeEqual(sigBuf, expBuf);
 }
+
+/**
+ * Verifies a Razorpay Checkout response signature (`order_id|payment_id`).
+ */
+export function verifyRazorpayCheckoutSignature(
+  orderId: string,
+  paymentId: string,
+  signature: string,
+  secret: string
+): boolean {
+  if (!orderId || !paymentId || !signature || !secret) return false;
+  return verifyRazorpaySignature(`${orderId}|${paymentId}`, signature, secret);
+}
+
+const globalForSandbox = globalThis as typeof globalThis & {
+  __festraSandboxSecret?: string;
+};
+
+function getSandboxSigningSecret(): string {
+  if (process.env.FESTRA_SIGNING_SECRET) {
+    return process.env.FESTRA_SIGNING_SECRET;
+  }
+  if (!globalForSandbox.__festraSandboxSecret) {
+    globalForSandbox.__festraSandboxSecret = crypto.randomBytes(32).toString("hex");
+  }
+  return globalForSandbox.__festraSandboxSecret;
+}
+
+export function createSandboxCheckoutSignature(
+  orderId: string,
+  plan: PlanTier
+): string {
+  return crypto
+    .createHmac("sha256", getSandboxSigningSecret())
+    .update(`sandbox:${orderId}:${plan}`)
+    .digest("hex");
+}
+
+export function verifySandboxCheckoutSignature(
+  orderId: string,
+  plan: PlanTier,
+  token: string
+): boolean {
+  if (!orderId || !plan || !token) return false;
+  const expected = createSandboxCheckoutSignature(orderId, plan);
+  const tokBuf = Buffer.from(token, "utf8");
+  const expBuf = Buffer.from(expected, "utf8");
+  if (tokBuf.length !== expBuf.length) return false;
+  return crypto.timingSafeEqual(tokBuf, expBuf);
+}

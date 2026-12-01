@@ -27,13 +27,18 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     useStore.getState().resetAll();
     useStore.setState({ accounts: [], currentUser: null, viewMode: "landing", activeSection: "events" });
 
-    // Sign up organizer + create 1 real event
+    // Sign up organizer + verify subscription + create 1 real event
     useStore.getState().registerAccount({
       email: "coord@nitt.edu",
       password: "Password123",
       name: "Dr. Sundar",
       institution: "NIT Trichy",
       plan: "pro",
+    });
+    useStore.getState().verifyAccountSubscription({
+      plan: "pro",
+      orderId: "order_test_init",
+      paymentId: "pay_test_init",
     });
 
     useStore.getState().createEvent({
@@ -153,13 +158,13 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<StudentPortal />);
 
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Nexus Protocol/i), {
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Alpha Squad/i), {
       target: { value: "Nova Syndicate" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Aditya Krishnan/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Full Name/i), {
       target: { value: "Karthik Raja" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/aditya@nitt\.edu/i), {
+    fireEvent.change(screen.getByPlaceholderText(/lead@college\.edu/i), {
       target: { value: "karthik@nitt.edu" },
     });
 
@@ -178,5 +183,30 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getAllByText(/FESTRA WALLET PASS/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Print \/ Save Pass/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Fullscreen Pass/i })).toBeTruthy();
+  });
+
+  it("blocks unverified organizers behind the Razorpay PaymentGateScreen until subscription verification completes", async () => {
+    useStore.getState().resetAll();
+    useStore.setState({ accounts: [], currentUser: null, viewMode: "landing" });
+    window.history.replaceState({}, "", "/?view=dashboard&section=events");
+
+    useStore.getState().registerAccount({
+      email: "neworg@college.edu",
+      password: "Password123",
+      name: "New Organizer",
+      institution: "National Engineering College",
+      plan: "pro",
+    });
+
+    expect(useStore.getState().currentUser?.subscriptionStatus).toBe("pending_payment");
+
+    render(<HomeClient />);
+
+    expect(
+      await screen.findByText(/Complete Payment to Unlock Your Organizer Workspace/i)
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /Pay ₹9,999 & Verify via Razorpay/i })
+    ).toBeTruthy();
   });
 });

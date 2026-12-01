@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { PLAN_CATALOG, PlanTier } from "@/lib/payments";
+import {
+  PLAN_CATALOG,
+  PlanTier,
+  createSandboxCheckoutSignature,
+} from "@/lib/payments";
 import {
   checkRateLimit,
   getClientIp,
@@ -91,11 +95,25 @@ export async function POST(request: Request) {
       });
     }
 
-    // Local/sandbox fallback when Razorpay keys are not configured
+    // Fail closed in production if live Razorpay credentials are not configured
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Payment gateway credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured on this server.",
+        },
+        { status: 503 }
+      );
+    }
+
+    // Local development / automated test checkout mode when Razorpay keys are absent
+    const sandboxOrderId = `order_sandbox_${Date.now()}`;
     return NextResponse.json({
       ok: true,
       mode: "sandbox",
-      orderId: `order_sandbox_${Date.now()}`,
+      orderId: sandboxOrderId,
+      sandboxToken: createSandboxCheckoutSignature(sandboxOrderId, planKey),
       amountPaise: planSpec.amountPaise,
       currency: "INR",
       plan: planSpec,

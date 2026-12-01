@@ -242,8 +242,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-500/20">
                 <QrCode className="h-4 w-4" />
               </div>
-              <span className="font-fortnite text-xs uppercase tracking-wider text-blue-600">
-                CAMPUS REGISTRATION QR ENGINE
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                Campus Registration QR Engine
               </span>
             </div>
             <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
@@ -361,7 +361,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               </div>
 
               <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 font-fortnite text-xs uppercase tracking-wide text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-full border border-blue-200">
+                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-full border border-blue-200">
                   <Smartphone className="h-3 w-3" />
                   <span>Scan to Register</span>
                 </span>
@@ -500,10 +500,10 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               <div className="flex items-center gap-2">
                 <button
                   onClick={handlePrintPoster}
-                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm shadow-blue-500/20 min-h-[36px]"
+                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm shadow-blue-500/20 min-h-[36px]"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>PRINT / SAVE PDF</span>
+                  <span>Print / Save PDF</span>
                 </button>
                 <button
                   onClick={handleDownloadPng}
@@ -540,8 +540,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     </div>
                   </div>
 
-                  <span className="rounded-full px-3 py-1 text-[10px] font-fortnite uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
-                    OFFICIAL PASS
+                  <span className="rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                    Official Pass
                   </span>
                 </div>
 
@@ -573,8 +573,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                       />
                     )}
                   </div>
-                  <div className="font-fortnite text-sm uppercase tracking-wider text-blue-600">
-                    SCAN WITH ANY PHONE CAMERA TO EXPLORE & REGISTER
+                  <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                    Scan with any phone camera to explore &amp; register
                   </div>
                   <div className="text-[10px] font-mono text-slate-400 break-all max-w-sm">
                     {targetUrl}
@@ -594,7 +594,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-[9px] uppercase font-bold text-slate-400">Prizes</div>
-                      <div className="font-bold text-blue-600 font-fortnite text-sm">{selectedEvent.prizes.pool}</div>
+                      <div className="font-bold text-blue-600 text-sm">{selectedEvent.prizes.pool}</div>
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-[9px] uppercase font-bold text-slate-400">Registration Fee</div>

@@ -157,10 +157,10 @@ export const LeaderboardManager: React.FC = () => {
 
           <button
             onClick={handleConfetti}
-            className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 font-fortnite text-sm tracking-wide text-blue-900 hover:bg-blue-50 transition shadow-sm min-h-[34px]"
+            className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 text-xs sm:text-sm font-bold text-blue-900 hover:bg-blue-50 transition shadow-sm min-h-[34px]"
           >
             <Sparkles className="h-4 w-4 text-amber-500" />
-            <span>CELEBRATE</span>
+            <span>Celebrate</span>
           </button>
         </div>
       </div>
@@ -206,10 +206,10 @@ export const LeaderboardManager: React.FC = () => {
               {!isFinalized ? (
                 <button
                   onClick={handleFinalize}
-                  className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-base tracking-wide text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/20"
+                  className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/20"
                 >
                   <Lock className="h-4 w-4" />
-                  <span>FINALIZE LEADERBOARD</span>
+                  <span>Finalize Leaderboard</span>
                 </button>
               ) : (
                 <>
@@ -222,10 +222,10 @@ export const LeaderboardManager: React.FC = () => {
                   </button>
                   <button
                     onClick={handleGenerateWinnerCerts}
-                    className="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 font-fortnite text-base tracking-wide text-slate-950 hover:bg-amber-400 transition shadow-md shadow-amber-500/25"
+                    className="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition shadow-md shadow-amber-500/25"
                   >
                     <Award className="h-4 w-4" />
-                    <span>GENERATE CERTIFICATES FOR WINNERS ({top3MembersTotal})</span>
+                    <span>Generate Certificates for Winners ({top3MembersTotal})</span>
                   </button>
                 </>
               )}
@@ -257,12 +257,12 @@ export const LeaderboardManager: React.FC = () => {
               ][idx];
 
               const badges = [
-                "bg-amber-400 text-amber-950 font-fortnite text-xs",
-                "bg-slate-200 text-slate-800 font-fortnite text-xs",
-                "bg-amber-800 text-white font-fortnite text-xs",
+                "bg-amber-400 text-amber-950 font-bold text-xs",
+                "bg-slate-200 text-slate-800 font-bold text-xs",
+                "bg-amber-800 text-white font-bold text-xs",
               ][idx];
 
-              const placeTitle = ["1ST PLACE WINNER", "2ND PLACE RUNNER-UP", "3RD PLACE"][idx];
+              const placeTitle = ["1st Place Winner", "2nd Place Runner-Up", "3rd Place"][idx];
 
               const scoreColors = ["text-amber-600", "text-slate-700", "text-amber-800"][idx];
 
@@ -272,7 +272,7 @@ export const LeaderboardManager: React.FC = () => {
                   className={`rounded-2xl p-5 text-center space-y-2.5 shadow-sm ${borderStyles}`}
                 >
                   <span
-                    className={`inline-block rounded-full px-3 py-0.5 uppercase tracking-wider ${badges}`}
+                    className={`inline-block rounded-full px-3 py-0.5 tracking-wide ${badges}`}
                   >
                     #{item.rank} • {placeTitle}
                   </span>
@@ -283,7 +283,7 @@ export const LeaderboardManager: React.FC = () => {
                     {item.projectTitle}
                   </p>
                   <div
-                    className={`font-fortnite text-4xl sm:text-5xl ${scoreColors} flex items-center justify-center leading-none`}
+                    className={`text-3xl sm:text-4xl font-extrabold ${scoreColors} flex items-center justify-center leading-none`}
                   >
                     <Count
                       value={showNormalized ? item.normalized : item.avgRaw}
@@ -308,9 +308,9 @@ export const LeaderboardManager: React.FC = () => {
           {/* Full Standings Table */}
           <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 space-y-3 shadow-sm">
             <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-3">
-              <span className="font-fortnite text-lg text-blue-950 uppercase tracking-wide">
+              <h3 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide">
                 All Evaluated Squads ({standings.length})
-              </span>
+              </h3>
               <button
                 onClick={() => setActiveSection("certificates")}
                 className="text-blue-600 font-semibold hover:underline flex items-center gap-1"
@@ -334,9 +334,9 @@ export const LeaderboardManager: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {standings.map((st) => (
                     <tr key={st.teamId} className="hover:bg-blue-50/40 transition">
-                      <td className="py-3 font-fortnite text-lg text-blue-950">#{st.rank}</td>
+                      <td className="py-3 font-bold text-sm text-blue-950">#{st.rank}</td>
                       <td className="py-3">
-                        <div className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                        <div className="text-sm font-bold text-blue-950">
                           {st.teamName}
                         </div>
                         <div className="text-[10px] text-slate-500">{st.collegeName}</div>
@@ -347,7 +347,7 @@ export const LeaderboardManager: React.FC = () => {
                       <td className="py-3 text-slate-500 max-w-xs truncate">
                         {st.feedback || "—"}
                       </td>
-                      <td className="py-3 text-right font-fortnite text-xl text-blue-600">
+                      <td className="py-3 text-right font-extrabold text-base text-blue-600">
                         <Count
                           value={showNormalized ? st.normalized : st.avgRaw}
                           format={(n) => (showNormalized ? Math.round(n).toString() : n.toFixed(1))}

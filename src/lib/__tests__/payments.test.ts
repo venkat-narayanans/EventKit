@@ -1,8 +1,20 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import crypto from "crypto";
-import { PLAN_CATALOG, verifyRazorpaySignature } from "../payments";
+import {
+  PLAN_CATALOG,
+  verifyRazorpaySignature,
+  verifyRazorpayCheckoutSignature,
+  createSandboxCheckoutSignature,
+  verifySandboxCheckoutSignature,
+} from "../payments";
+import { POST as checkoutPost } from "@/app/api/payments/checkout/route";
+import { POST as verifyPost } from "@/app/api/payments/verify/route";
 
 describe("Razorpay Billing & Signature Verification", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("defines valid paise amounts for all subscription tiers", () => {
     expect(PLAN_CATALOG.single.amountPaise).toBe(299900);
     expect(PLAN_CATALOG.pro.amountPaise).toBe(999900);
@@ -25,5 +37,87 @@ describe("Razorpay Billing & Signature Verification", () => {
     expect(verifyRazorpaySignature(payload + " ", validSignature, secret)).toBe(false);
     expect(verifyRazorpaySignature(payload, validSignature, "wrong_secret")).toBe(false);
     expect(verifyRazorpaySignature(payload, "deadbeef", secret)).toBe(false);
+  });
+
+  it("verifies Razorpay checkout order_id|payment_id signatures and sandbox tokens", () => {
+    const secret = "rzp_test_secret_abc";
+    const orderId = "order_9A33XWu170gUtm";
+    const paymentId = "pay_29QQoUBi66xm2f";
+    const validSig = crypto
+      .createHmac("sha256", secret)
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex");
+
+    expect(verifyRazorpayCheckoutSignature(orderId, paymentId, validSig, secret)).toBe(true);
+    expect(verifyRazorpayCheckoutSignature(orderId, "pay_tampered", validSig, secret)).toBe(false);
+
+    const sandboxOrderId = "order_sandbox_123456";
+    const token = createSandboxCheckoutSignature(sandboxOrderId, "pro");
+    expect(verifySandboxCheckoutSignature(sandboxOrderId, "pro", token)).toBe(true);
+    expect(verifySandboxCheckoutSignature(sandboxOrderId, "enterprise", token)).toBe(false);
+  });
+
+  it("verifies valid Razorpay signatures in /api/payments/verify and rejects tampered ones", async () => {
+    vi.stubEnv("RAZORPAY_KEY_SECRET", "live_secret_for_unit_test");
+
+    const orderId = "order_RzpLive1001";
+    const paymentId = "pay_RzpLive9001";
+    const validSig = crypto
+      .createHmac("sha256", "live_secret_for_unit_test")
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex");
+
+    const goodReq = new Request("http://localhost:3001/api/payments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        plan: "pro",
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: validSig,
+      }),
+    });
+
+    const goodRes = await verifyPost(goodReq);
+    const goodData = await goodRes.json();
+    expect(goodRes.status).toBe(200);
+    expect(goodData.verified).toBe(true);
+    expect(goodData.mode).toBe("razorpay");
+
+    const badReq = new Request("http://localhost:3001/api/payments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        plan: "pro",
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: "invalid_signature_hex",
+      }),
+    });
+
+    const badRes = await verifyPost(badReq);
+    expect(badRes.status).toBe(401);
+  });
+
+  it("fails closed in production checkout/verify when Razorpay keys are not configured", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RAZORPAY_KEY_ID", "");
+    vi.stubEnv("RAZORPAY_KEY_SECRET", "");
+
+    const checkoutReq = new Request("http://localhost:3001/api/payments/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: "pro" }),
+    });
+    const checkoutRes = await checkoutPost(checkoutReq);
+    expect(checkoutRes.status).toBe(503);
+
+    const verifyReq = new Request("http://localhost:3001/api/payments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: "pro", razorpayOrderId: "order_sandbox_1" }),
+    });
+    const verifyRes = await verifyPost(verifyReq);
+    expect(verifyRes.status).toBe(503);
   });
 });

@@ -118,10 +118,10 @@ export const SubmissionsManager: React.FC = () => {
 
         <button
           onClick={() => setIsFormOpen(!isFormOpen)}
-          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
+          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
         >
           <Plus className="h-4 w-4" />
-          <span>{isFormOpen ? "CLOSE FORM" : "RECORD SUBMISSION"}</span>
+          <span>{isFormOpen ? "Close Form" : "Record Submission"}</span>
         </button>
       </div>
 
@@ -232,9 +232,9 @@ export const SubmissionsManager: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition"
+              className="rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition"
             >
-              SAVE MILESTONE
+              Save Milestone
             </button>
           </div>
         </form>
@@ -247,7 +247,7 @@ export const SubmissionsManager: React.FC = () => {
             <span className="font-semibold text-slate-800 flex items-center gap-1.5">
               <Terminal className="h-3.5 w-3.5 text-blue-600" />
               Automated Git Audit Terminal:{" "}
-              <span className="font-fortnite text-sm text-blue-900 uppercase tracking-wide">{activeInspectionSub.teamName}</span>
+              <span className="text-xs font-bold text-blue-900">{activeInspectionSub.teamName}</span>
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -397,8 +397,8 @@ export const SubmissionsManager: React.FC = () => {
                     </div>
 
                     <div className="text-right flex-shrink-0">
-                      <div className="font-fortnite text-xl text-blue-600">
-                        {sub.commitsCount} COMMITS
+                      <div className="text-base font-extrabold text-blue-600">
+                        {sub.commitsCount} Commits
                       </div>
                       <div className="text-[10px] text-slate-400 font-medium">Cadence Ok</div>
                     </div>

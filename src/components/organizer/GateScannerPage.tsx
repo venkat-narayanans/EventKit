@@ -310,21 +310,21 @@ export const GateScannerPage: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
           <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
             <div className="text-xs font-bold uppercase text-slate-500">Squads Checked In</div>
-            <div className="font-fortnite text-2xl sm:text-3xl text-blue-950 mt-0.5">
+            <div className="text-2xl sm:text-3xl font-extrabold text-blue-950 mt-0.5">
               {checkedInTeamsCount} / {scopedTeams.length}
             </div>
           </div>
 
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
             <div className="text-xs font-bold uppercase text-emerald-700">Members Present</div>
-            <div className="font-fortnite text-2xl sm:text-3xl text-emerald-700 mt-0.5">
+            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-0.5">
               {presentMembersCount} / {totalMembersCount}
             </div>
           </div>
 
           <div className="col-span-2 sm:col-span-1 rounded-2xl bg-blue-50/70 border border-blue-200 p-3.5 flex items-center justify-between sm:block">
             <div className="text-xs font-bold uppercase text-blue-700">Awaiting Gate Arrival</div>
-            <div className="font-fortnite text-2xl sm:text-3xl text-blue-700 sm:mt-0.5">
+            <div className="text-2xl sm:text-3xl font-extrabold text-blue-700 sm:mt-0.5">
               {Math.max(0, totalMembersCount - presentMembersCount)}
             </div>
           </div>
@@ -391,7 +391,7 @@ export const GateScannerPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleStartCamera}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-fortnite text-sm sm:text-base tracking-wider uppercase text-white hover:bg-blue-500 transition shadow-md"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500 transition shadow-md"
                     >
                       <Camera className="h-4 w-4" />
                       <span>Start Camera Scan</span>
@@ -445,7 +445,7 @@ export const GateScannerPage: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-slate-900 px-5 py-2.5 font-fortnite text-sm sm:text-base tracking-wider uppercase text-white hover:bg-slate-800 transition shrink-0"
+                  className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 transition shrink-0"
                 >
                   Check In Squad
                 </button>
@@ -467,7 +467,7 @@ export const GateScannerPage: React.FC = () => {
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-fortnite text-lg sm:text-xl uppercase tracking-wide">
+                <div className="flex items-center gap-2 text-base sm:text-lg font-bold">
                   {outcome.status === "success" ? (
                     <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
                   ) : outcome.status === "already_checked_in" ||
@@ -491,7 +491,7 @@ export const GateScannerPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleStartCamera}
-                    className="rounded-xl bg-blue-600 px-3.5 py-1.5 font-fortnite text-xs sm:text-sm tracking-wider uppercase text-white hover:bg-blue-700 transition"
+                    className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition"
                   >
                     Scan Next Pass →
                   </button>

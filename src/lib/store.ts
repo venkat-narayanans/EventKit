@@ -72,7 +72,7 @@ export function getNormalizedTeamMembers(team: RegisteredTeam): TeamMember[] {
 }
 
 const DEFAULT_CERT_CONFIG: CertificateConfig = {
-  eventId: "hack-ai-2026",
+  eventId: "default",
   ...CERTIFICATE_TEMPLATES[0].config,
   elements: CERTIFICATE_TEMPLATES[0].config.elements.map((e) => ({ ...e })),
 };
@@ -84,23 +84,12 @@ export interface OrganizerAccount {
   name: string;
   institution: string;
   plan: "single" | "pro" | "enterprise";
+  subscriptionStatus: "pending_payment" | "verified";
+  paymentOrderId?: string;
+  paymentId?: string;
+  paidAt?: string;
   createdAt: string;
 }
-
-const INITIAL_TEST_ACCOUNTS: OrganizerAccount[] =
-  process.env.NODE_ENV === "production"
-    ? []
-    : [
-        {
-          id: "acc-test-1",
-          email: "test@festra.app",
-          password: hashPassword("Test@123", "festra-dev-salt"),
-          name: "Test Organizer",
-          institution: "FESTRA Test University",
-          plan: "pro",
-          createdAt: "2026-11-01T00:00:00Z",
-        },
-      ];
 
 interface FestraStore {
   // Authentication State
@@ -114,6 +103,13 @@ interface FestraStore {
     plan: "single" | "pro" | "enterprise";
   }) => { ok: boolean; error?: string };
   loginAccount: (email: string, password: string) => { ok: boolean; error?: string };
+  updateAccountPlan: (plan: "single" | "pro" | "enterprise") => void;
+  verifyAccountSubscription: (payload: {
+    plan?: "single" | "pro" | "enterprise";
+    orderId: string;
+    paymentId: string;
+    paidAt?: string;
+  }) => void;
   logout: () => void;
 
   // Navigation & Workspace State
@@ -201,7 +197,7 @@ interface FestraStore {
 export const useStore = create<FestraStore>()(
   persist(
     (set, get) => ({
-      accounts: INITIAL_TEST_ACCOUNTS,
+      accounts: [],
       currentUser: null,
       registerAccount: ({ email, password, name, institution, plan }) => {
         const normalizedEmail = email.trim().toLowerCase();
@@ -233,6 +229,7 @@ export const useStore = create<FestraStore>()(
           name: name.trim().slice(0, 120),
           institution: institution.trim().slice(0, 160),
           plan,
+          subscriptionStatus: "pending_payment",
           createdAt: new Date().toISOString(),
         };
         const { password: _pw, ...safeUser } = newAccount;
@@ -259,14 +256,19 @@ export const useStore = create<FestraStore>()(
           };
         }
         // Transparently upgrade any legacy unhashed local account password on login
-        const upgradedAccounts = !isHashedPassword(match.password)
-          ? get().accounts.map((a) =>
-              a.id === match.id ? { ...a, password: hashPassword(password) } : a
-            )
-          : get().accounts;
+        const normalizedMatch: OrganizerAccount = {
+          ...match,
+          subscriptionStatus: match.subscriptionStatus || "pending_payment",
+          password: !isHashedPassword(match.password)
+            ? hashPassword(password)
+            : match.password,
+        };
+        const upgradedAccounts = get().accounts.map((a) =>
+          a.id === match.id ? normalizedMatch : a
+        );
 
-        const { password: _pw, ...safeUser } = match;
-        const ownedEvents = getOrganizerEvents(get().events, match.id);
+        const { password: _pw, ...safeUser } = normalizedMatch;
+        const ownedEvents = getOrganizerEvents(get().events, normalizedMatch.id);
         set({
           accounts: upgradedAccounts,
           currentUser: safeUser,
@@ -275,6 +277,44 @@ export const useStore = create<FestraStore>()(
           selectedEventId: ownedEvents[0]?.id || "",
         });
         return { ok: true };
+      },
+      updateAccountPlan: (plan) => {
+        const user = get().currentUser;
+        if (!user) return;
+        set((state) => ({
+          currentUser: { ...user, plan },
+          accounts: state.accounts.map((a) =>
+            a.id === user.id ? { ...a, plan } : a
+          ),
+        }));
+      },
+      verifyAccountSubscription: ({ plan, orderId, paymentId, paidAt }) => {
+        const user = get().currentUser;
+        if (!user) return;
+        const verifiedAt = paidAt || new Date().toISOString();
+        const updatedPlan = plan || user.plan;
+        set((state) => ({
+          currentUser: {
+            ...user,
+            plan: updatedPlan,
+            subscriptionStatus: "verified",
+            paymentOrderId: orderId,
+            paymentId,
+            paidAt: verifiedAt,
+          },
+          accounts: state.accounts.map((a) =>
+            a.id === user.id
+              ? {
+                  ...a,
+                  plan: updatedPlan,
+                  subscriptionStatus: "verified",
+                  paymentOrderId: orderId,
+                  paymentId,
+                  paidAt: verifiedAt,
+                }
+              : a
+          ),
+        }));
       },
       logout: () => {
         set({ currentUser: null, viewMode: "landing", selectedEventId: "" });

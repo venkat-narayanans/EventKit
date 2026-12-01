@@ -433,18 +433,18 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 {!isLeaderboardFinalized ? (
                   <button
                     onClick={onGoToLeaderboard}
-                    className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 shadow-sm"
+                    className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 shadow-sm"
                   >
                     <Lock className="h-4 w-4" />
-                    <span>GO TO LEADERBOARD & FINALIZE</span>
+                    <span>Go to Leaderboard &amp; Finalize</span>
                   </button>
                 ) : (
                   <button
                     onClick={onGenerateWinners}
-                    className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 font-fortnite text-sm tracking-wide text-slate-950 hover:bg-amber-400 shadow-sm"
+                    className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-400 shadow-sm"
                   >
                     <Trophy className="h-4 w-4" />
-                    <span>GENERATE CERTIFICATES FOR WINNERS</span>
+                    <span>Generate Certificates for Winners</span>
                   </button>
                 )}
               </div>
@@ -462,10 +462,10 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
                   onClick={onRegenerateParticipation}
-                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 shadow-sm"
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>GENERATE PARTICIPATION CERTIFICATES NOW</span>
+                  <span>Generate Participation Certificates Now</span>
                 </button>
               </div>
             </>
@@ -518,34 +518,34 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   onClick={
                     activeTab === "winner" ? onGenerateWinners : onRegenerateParticipation
                   }
-                  className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 font-fortnite text-sm tracking-wide transition ${
+                  className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-bold transition ${
                     activeTab === "winner"
                       ? "bg-slate-950/10 border-slate-950/20 text-slate-950 hover:bg-slate-950/20"
                       : "bg-white/15 border-white/25 text-white hover:bg-white/25"
                   }`}
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>REFRESH</span>
+                  <span>Refresh</span>
                 </button>
 
                 <button
                   onClick={openBulkEmailModal}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 font-fortnite text-sm tracking-wide transition shadow-sm ${
+                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition shadow-sm ${
                     activeTab === "winner"
                       ? "bg-slate-950 text-white hover:bg-slate-800"
                       : "bg-emerald-500 text-white hover:bg-emerald-600"
                   }`}
                 >
                   <Mail className="h-4 w-4" />
-                  <span>SEND ALL ({activeList.length}) TO EMAIL</span>
+                  <span>Send All ({activeList.length}) to Email</span>
                 </button>
 
                 <button
                   onClick={() => handlePrintAllBooklet(filtered)}
-                  className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 font-fortnite text-sm tracking-wide text-blue-800 hover:bg-blue-50 transition shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-bold text-blue-800 hover:bg-blue-50 transition shadow-sm"
                 >
                   <Printer className="h-4 w-4" />
-                  <span>PRINT / PDF ({filtered.length})</span>
+                  <span>Print / PDF ({filtered.length})</span>
                 </button>
               </div>
             </div>
@@ -642,9 +642,9 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         eventTitle={cert.eventTitle}
                         interactive={false}
                       />
-                      <div className="absolute top-2.5 left-2.5 rounded-lg bg-slate-900/75 px-2 py-0.5 font-fortnite text-xs text-white backdrop-blur-sm">
+                      <div className="absolute top-2.5 left-2.5 rounded-lg bg-slate-900/75 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-sm">
                         {isWinnerCard && cert.recipient.leaderboardRank
-                          ? `RANK #${cert.recipient.leaderboardRank}`
+                          ? `Rank #${cert.recipient.leaderboardRank}`
                           : `#${String(idx + 1).padStart(2, "0")}`}
                       </div>
                       {isSent && (
@@ -654,9 +654,9 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         </div>
                       )}
                       <div className="absolute inset-0 bg-blue-950/0 group-hover:bg-blue-950/20 transition flex items-center justify-center opacity-0 group-hover:opacity-100">
-                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 font-fortnite text-xs tracking-wide text-blue-950 shadow-lg uppercase">
+                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-950 shadow-lg">
                           <Eye className="h-3.5 w-3.5 text-blue-600" />
-                          VIEW FULL SIZE
+                          View Full Size
                         </span>
                       </div>
                     </div>
@@ -781,7 +781,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`rounded-lg px-2 py-0.5 font-fortnite text-xs ${
+                    className={`rounded-lg px-2 py-0.5 text-xs font-bold ${
                       activeLightboxCert.batchType === "winner"
                         ? "bg-amber-500 text-slate-950"
                         : "bg-blue-600 text-white"
@@ -856,10 +856,10 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => handleSingleEmailDispatch(activeLightboxCert)}
-                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-emerald-700 transition shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition shadow-sm"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  <span>SEND TO {activeLightboxCert.recipient.email.toUpperCase()}</span>
+                  <span>Send to {activeLightboxCert.recipient.email}</span>
                 </button>
                 <a
                   href={buildMailtoLink(activeLightboxCert)}
@@ -880,17 +880,17 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 </button>
                 <button
                   onClick={() => handleDownloadSvg(activeLightboxCert)}
-                  className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-fortnite text-sm tracking-wide text-blue-800 hover:bg-blue-100 transition"
+                  className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-800 hover:bg-blue-100 transition"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>SVG</span>
                 </button>
                 <button
                   onClick={() => handleDownloadPng(activeLightboxCert)}
-                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
                 >
                   <FileImage className="h-3.5 w-3.5" />
-                  <span>HI-RES PNG</span>
+                  <span>Hi-Res PNG</span>
                 </button>
               </div>
             </div>
@@ -1035,13 +1035,13 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <button
                 onClick={handleBulkEmailSend}
                 disabled={isSendingEmails}
-                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-emerald-700 shadow-sm disabled:opacity-60"
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 shadow-sm disabled:opacity-60"
               >
                 <Send className="h-4 w-4" />
                 <span>
                   {isSendingEmails
-                    ? "SENDING EMAILS..."
-                    : `SEND TO ALL ${activeList.length} REGISTERED EMAILS`}
+                    ? "Sending Emails..."
+                    : `Send to All ${activeList.length} Registered Emails`}
                 </span>
               </button>
             </div>

@@ -177,7 +177,7 @@ export function buildRecipientsFromEvent(
   event: Event | undefined,
   extraRecipients: CertificateRecipient[] = []
 ): CertificateRecipient[] {
-  const eventId = event?.id || "hack-ai-2026";
+  const eventId = event?.id || "default-event";
   const issueDate = new Date().toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -270,7 +270,7 @@ export function buildWinnerRecipientsFromLeaderboard(
   event: Event | undefined,
   topN: number = 3
 ): CertificateRecipient[] {
-  const eventId = event?.id || "hack-ai-2026";
+  const eventId = event?.id || "default-event";
   const issueDate = new Date().toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -718,94 +718,6 @@ export function parseRecipientsFromText(
   });
 
   return results;
-}
-
-/**
- * Curated realistic batch of 50 registered engineering students for instant 1-click 50-certificate demo.
- */
-export const SAMPLE_50_PARTICIPANT_NAMES: Array<{
-  name: string;
-  team: string;
-  college: string;
-  award: string;
-}> = [
-  { name: "Karthik Raja", team: "Nexus Protocol", college: "NIT Trichy", award: "1st Place — Grand Prize Winner" },
-  { name: "Sneha Nair", team: "Nexus Protocol", college: "NIT Trichy", award: "1st Place — Grand Prize Winner" },
-  { name: "Rohan Verma", team: "Aether Systems", college: "IIT Madras", award: "2nd Place — First Runner-Up" },
-  { name: "Ananya Iyer", team: "Aether Systems", college: "IIT Madras", award: "2nd Place — First Runner-Up" },
-  { name: "Aditya Krishnan", team: "Quantum Drift", college: "NIT Surathkal", award: "3rd Place — Second Runner-Up" },
-  { name: "Diya Menon", team: "Quantum Drift", college: "NIT Surathkal", award: "3rd Place — Second Runner-Up" },
-  { name: "Arjun Subramanian", team: "Hyperion Core", college: "IIT Bombay", award: "Best Systems Architecture" },
-  { name: "Meera Deshmukh", team: "Hyperion Core", college: "IIT Bombay", award: "Best Systems Architecture" },
-  { name: "Vikramaditya Rao", team: "CipherPulse", college: "IIIT Hyderabad", award: "Best AI Innovation" },
-  { name: "Kavya Sundaram", team: "CipherPulse", college: "IIIT Hyderabad", award: "Best AI Innovation" },
-  { name: "Siddharth Kulkarni", team: "VoltMesh", college: "BITS Pilani", award: "Certificate of Active Participation" },
-  { name: "Nandini Sharma", team: "VoltMesh", college: "BITS Pilani", award: "Certificate of Active Participation" },
-  { name: "Pranav Venkatesh", team: "AstraLabs", college: "VIT Vellore", award: "Certificate of Active Participation" },
-  { name: "Rhea Chatterjee", team: "AstraLabs", college: "VIT Vellore", award: "Certificate of Active Participation" },
-  { name: "Ishaan Malhotra", team: "Helios AI", college: "IIT Delhi", award: "Certificate of Active Participation" },
-  { name: "Tanvi Joshi", team: "Helios AI", college: "IIT Delhi", award: "Certificate of Active Participation" },
-  { name: "Varun Narayanan", team: "EdgeForge", college: "Anna University", award: "Certificate of Active Participation" },
-  { name: "Shreya Banerjee", team: "EdgeForge", college: "Anna University", award: "Certificate of Active Participation" },
-  { name: "Nikhil Raghavan", team: "ZeroLatency", college: "NIT Warangal", award: "Certificate of Active Participation" },
-  { name: "Pooja Krishnan", team: "ZeroLatency", college: "NIT Warangal", award: "Certificate of Active Participation" },
-  { name: "Aryan Sengupta", team: "TensorFlowX", college: "IIT Kharagpur", award: "Certificate of Active Participation" },
-  { name: "Lakshmi Narasimhan", team: "TensorFlowX", college: "IIT Kharagpur", award: "Certificate of Active Participation" },
-  { name: "Devansh Patel", team: "CloudMatrix", college: "NIT Calicut", award: "Certificate of Active Participation" },
-  { name: "Aditi Bhattacharya", team: "CloudMatrix", college: "NIT Calicut", award: "Certificate of Active Participation" },
-  { name: "Harshvardhan Singh", team: "GridLock", college: "IIT Kanpur", award: "Certificate of Active Participation" },
-  { name: "Aishwarya Pillai", team: "GridLock", college: "IIT Kanpur", award: "Certificate of Active Participation" },
-  { name: "Kunal Deshpande", team: "SynapseNet", college: "COEP Pune", award: "Certificate of Active Participation" },
-  { name: "Ritika Agarwal", team: "SynapseNet", college: "COEP Pune", award: "Certificate of Active Participation" },
-  { name: "Gaurav Tiwari", team: "ByteStream", college: "DTU Delhi", award: "Certificate of Active Participation" },
-  { name: "Sanya Kapoor", team: "ByteStream", college: "DTU Delhi", award: "Certificate of Active Participation" },
-  { name: "Abhishek Choudhary", team: "DeltaKernel", college: "NIT Rourkela", award: "Certificate of Active Participation" },
-  { name: "Neha Rajagopal", team: "DeltaKernel", college: "NIT Rourkela", award: "Certificate of Active Participation" },
-  { name: "Manish Kumar Verma", team: "KubePulse", college: "IIT Roorkee", award: "Certificate of Active Participation" },
-  { name: "Swati Muralidharan", team: "KubePulse", college: "IIT Roorkee", award: "Certificate of Active Participation" },
-  { name: "Yashwant Reddy", team: "OpenVector", college: "IIIT Bangalore", award: "Certificate of Active Participation" },
-  { name: "Divya Prakash", team: "OpenVector", college: "IIIT Bangalore", award: "Certificate of Active Participation" },
-  { name: "Tushar Bansal", team: "Rustacean Labs", college: "NSUT Delhi", award: "Certificate of Active Participation" },
-  { name: "Anjali Mishra", team: "Rustacean Labs", college: "NSUT Delhi", award: "Certificate of Active Participation" },
-  { name: "Surya Teja", team: "OmniChain", college: "SRM Institute", award: "Certificate of Active Participation" },
-  { name: "Keerthana Balaji", team: "OmniChain", college: "SRM Institute", award: "Certificate of Active Participation" },
-  { name: "Akash Deep Gupta", team: "NeuroCraft", college: "IIT Guwahati", award: "Certificate of Active Participation" },
-  { name: "Bhavna Subramani", team: "NeuroCraft", college: "IIT Guwahati", award: "Certificate of Active Participation" },
-  { name: "Raghavendra Prasad", team: "OrbitScale", college: "PSG Tech", award: "Certificate of Active Participation" },
-  { name: "Deepika Ramaswamy", team: "OrbitScale", college: "PSG Tech", award: "Certificate of Active Participation" },
-  { name: "Mayank Srivastava", team: "SignalMesh", college: "MNNIT Allahabad", award: "Certificate of Active Participation" },
-  { name: "Priyanka Natarajan", team: "SignalMesh", college: "MNNIT Allahabad", award: "Certificate of Active Participation" },
-  { name: "Saurabh Saxena", team: "PulseEngine", college: "NIT Kurukshetra", award: "Certificate of Active Participation" },
-  { name: "Gayathri Venkat", team: "PulseEngine", college: "NIT Kurukshetra", award: "Certificate of Active Participation" },
-  { name: "Vivek Anand", team: "FluxCompute", college: "SSN College", award: "Certificate of Active Participation" },
-  { name: "Ishita Roy", team: "FluxCompute", college: "SSN College", award: "Certificate of Active Participation" },
-];
-
-export function buildSample50Recipients(eventId: string): CertificateRecipient[] {
-  const issueDate = new Date().toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-  const uniformRole = "Certificate of Active Participation";
-
-  return SAMPLE_50_PARTICIPANT_NAMES.map((p, idx) => {
-    const code = `FST-2026-${String(idx + 1).padStart(4, "0")}`;
-    const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, ".");
-    return {
-      id: `rec-demo50-${idx + 1}`,
-      name: p.name,
-      email: `${slug}@college.edu`,
-      teamName: p.team,
-      collegeName: p.college,
-      awardRole: uniformRole,
-      certificateType: "participation",
-      certificateCode: code,
-      verificationHash: generateVerificationHash(code, p.name, eventId, uniformRole),
-      issueDate,
-      source: "imported",
-    };
-  });
 }
 
 /**

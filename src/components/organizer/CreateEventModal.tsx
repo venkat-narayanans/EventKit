@@ -322,9 +322,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
           {/* Prize Pool Breakdown */}
           <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
-            <div className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+            <h3 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
               Prize Pool & Awards
-            </div>
+            </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
                 <label className="font-medium text-slate-700">Total Pool</label>
@@ -370,9 +370,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <div className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                <h3 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
                   Delegate Fee & Payment
-                </div>
+                </h3>
                 <div className="text-[11px] text-slate-500">
                   Collect delegate fee via direct UPI Intent
                 </div>
@@ -434,9 +434,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-blue-600 px-5 py-2 font-fortnite text-sm tracking-wide text-white hover:bg-blue-700 transition shadow-sm"
+              className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
             >
-              {isEditMode ? "SAVE CHANGES" : "CREATE TRACK"}
+              {isEditMode ? "Save Changes" : "Create Track"}
             </button>
           </div>
         </form>
