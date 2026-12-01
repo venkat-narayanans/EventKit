@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
+import { LiquidStatOrb } from "./LiquidStatOrb";
 import { decodeQrFromImageFile, decodeQrFromVideoFrame } from "@/lib/qrScanner";
 import {
   AlertTriangle,
@@ -306,27 +307,48 @@ export const GateScannerPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Live Attendance Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5">
-            <div className="text-xs font-bold uppercase text-slate-500">Squads Checked In</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-blue-950 mt-0.5">
-              {checkedInTeamsCount} / {scopedTeams.length}
-            </div>
-          </div>
+        {/* Live Attendance Liquid Orbs */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100 place-items-center">
+          <LiquidStatOrb
+            size="sm"
+            label="Squads Checked In"
+            value={`${checkedInTeamsCount} / ${scopedTeams.length}`}
+            progress={
+              scopedTeams.length > 0
+                ? Math.round((checkedInTeamsCount / scopedTeams.length) * 100)
+                : 0
+            }
+            tone="blue"
+          />
 
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
-            <div className="text-xs font-bold uppercase text-emerald-700">Members Present</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-0.5">
-              {presentMembersCount} / {totalMembersCount}
-            </div>
-          </div>
+          <LiquidStatOrb
+            size="sm"
+            label="Members Present"
+            value={`${presentMembersCount} / ${totalMembersCount}`}
+            progress={
+              totalMembersCount > 0
+                ? Math.round((presentMembersCount / totalMembersCount) * 100)
+                : 0
+            }
+            tone="emerald"
+          />
 
-          <div className="col-span-2 sm:col-span-1 rounded-2xl bg-blue-50/70 border border-blue-200 p-3.5 flex items-center justify-between sm:block">
-            <div className="text-xs font-bold uppercase text-blue-700">Awaiting Gate Arrival</div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-blue-700 sm:mt-0.5">
-              {Math.max(0, totalMembersCount - presentMembersCount)}
-            </div>
+          <div className="col-span-2 sm:col-span-1">
+            <LiquidStatOrb
+              size="sm"
+              label="Awaiting Gate"
+              value={Math.max(0, totalMembersCount - presentMembersCount)}
+              progress={
+                totalMembersCount > 0
+                  ? Math.round(
+                      (Math.max(0, totalMembersCount - presentMembersCount) /
+                        totalMembersCount) *
+                        100
+                    )
+                  : 0
+              }
+              tone="sky"
+            />
           </div>
         </div>
       </div>

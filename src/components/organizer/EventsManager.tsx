@@ -7,6 +7,7 @@ import { Event } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
+import { LiquidStatOrb } from "./LiquidStatOrb";
 import {
   ArrowLeft,
   ArrowRight,
@@ -443,58 +444,51 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         </div>
       </div>
 
-      {/* EVENT-SPECIFIC ANALYTICS CARDS */}
-      <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 relative overflow-hidden shadow-sm">
-          <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600" />
-          <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Teams Registered
-          </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-950">
-            {eventTeams.length}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            of {openedEvent.maxTeams} max capacity
-          </div>
-        </div>
+      {/* EVENT-SPECIFIC ANALYTICS LIQUID ORBS */}
+      <div className="relative rounded-3xl border border-white/80 bg-gradient-to-br from-blue-50/60 via-white/70 to-sky-50/50 backdrop-blur-xl px-4 py-6 sm:px-6 sm:py-7 shadow-sm overflow-hidden">
+        <div className="pointer-events-none absolute -top-16 -left-16 h-48 w-48 rounded-full bg-blue-400/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-16 -right-16 h-48 w-48 rounded-full bg-emerald-400/10 blur-3xl" />
 
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 relative overflow-hidden shadow-sm">
-          <div className="absolute top-0 left-0 w-1.5 h-full bg-sky-500" />
-          <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Members Present
-          </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-950">
-            {presentParticipantsCount} / {totalParticipants}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            {turnoutPercent}% member attendance
-          </div>
-        </div>
+        <div className="relative grid gap-6 grid-cols-2 lg:grid-cols-4 place-items-center">
+          <LiquidStatOrb
+            label="Teams Registered"
+            value={eventTeams.length}
+            subtitle={`of ${openedEvent.maxTeams} max capacity`}
+            progress={
+              openedEvent.maxTeams > 0
+                ? Math.min(100, Math.round((eventTeams.length / openedEvent.maxTeams) * 100))
+                : 0
+            }
+            tone="blue"
+          />
 
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 relative overflow-hidden shadow-sm">
-          <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
-          <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Checked-In Teams
-          </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-600">
-            {checkedInCount} / {eventTeams.length}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            Gate QR verified squads
-          </div>
-        </div>
+          <LiquidStatOrb
+            label="Members Present"
+            value={`${presentParticipantsCount} / ${totalParticipants}`}
+            subtitle={`${turnoutPercent}% member attendance`}
+            progress={turnoutPercent}
+            tone="sky"
+          />
 
-        <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 relative overflow-hidden shadow-sm">
-          <div className="absolute top-0 left-0 w-1.5 h-full bg-amber-500" />
-          <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-            Prize Pool
-          </div>
-          <div className="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-600">
-            {openedEvent.prizes.pool}
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            {openedEvent.isPaid ? `₹${openedEvent.ticketPrice} / Squad` : "Free Entry"}
-          </div>
+          <LiquidStatOrb
+            label="Checked-In Teams"
+            value={`${checkedInCount} / ${eventTeams.length}`}
+            subtitle="Gate QR verified squads"
+            progress={
+              eventTeams.length > 0
+                ? Math.round((checkedInCount / eventTeams.length) * 100)
+                : 0
+            }
+            tone="emerald"
+          />
+
+          <LiquidStatOrb
+            label="Prize Pool"
+            value={openedEvent.prizes.pool}
+            subtitle={openedEvent.isPaid ? `₹${openedEvent.ticketPrice} / Squad` : "Free Entry"}
+            progress={100}
+            tone="amber"
+          />
         </div>
       </div>
 
