@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   CertificateVerificationRecord,
   Event,
@@ -44,7 +45,44 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
 
 const globalForWorkspace = globalThis as typeof globalThis & {
   __festraServerWorkspace?: ServerWorkspaceState;
+  __festraRemoteHydrated?: boolean;
+  __festraRemoteHydratePromise?: Promise<void> | null;
+  __festraRemoteFlushPromise?: Promise<void> | null;
 };
+
+function getSupabaseAdminClient(): SupabaseClient | null {
+  if (typeof process !== "undefined" && process.env?.VITEST) return null;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function normalizeWorkspacePayload(
+  parsed: Partial<ServerWorkspaceState> | null | undefined
+): ServerWorkspaceState {
+  return {
+    events: Array.isArray(parsed?.events) ? parsed.events : [],
+    deletedEventIds: Array.isArray(parsed?.deletedEventIds)
+      ? parsed.deletedEventIds
+      : [],
+    teams: Array.isArray(parsed?.teams) ? parsed.teams : [],
+    submissions: Array.isArray(parsed?.submissions) ? parsed.submissions : [],
+    rubrics: Array.isArray(parsed?.rubrics) ? parsed.rubrics : [],
+    judgeScores: Array.isArray(parsed?.judgeScores) ? parsed.judgeScores : [],
+    finalizedLeaderboards:
+      parsed?.finalizedLeaderboards &&
+      typeof parsed.finalizedLeaderboards === "object"
+        ? parsed.finalizedLeaderboards
+        : {},
+    participants: Array.isArray(parsed?.participants) ? parsed.participants : [],
+    certificateIndex: Array.isArray(parsed?.certificateIndex)
+      ? parsed.certificateIndex
+      : [],
+  };
+}
 
 function resolveStoreFilePath(): string {
   if (typeof process !== "undefined" && process.env?.VITEST) {
@@ -122,6 +160,69 @@ function writeToDisk(state: ServerWorkspaceState): void {
   }
 }
 
+export async function ensureServerWorkspaceHydrated(): Promise<void> {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return;
+
+  if (globalForWorkspace.__festraRemoteHydratePromise) {
+    return globalForWorkspace.__festraRemoteHydratePromise;
+  }
+
+  globalForWorkspace.__festraRemoteHydratePromise = (async () => {
+    try {
+      const { data, error } = await supabase
+        .from("app_workspace_state")
+        .select("payload")
+        .eq("id", "default")
+        .maybeSingle();
+
+      if (!error && data?.payload && typeof data.payload === "object") {
+        globalForWorkspace.__festraServerWorkspace = normalizeWorkspacePayload(
+          data.payload as Partial<ServerWorkspaceState>
+        );
+        globalForWorkspace.__festraRemoteHydrated = true;
+      }
+    } catch {
+      // Fall back safely to in-memory / disk state if table isn't initialized yet
+    } finally {
+      globalForWorkspace.__festraRemoteHydratePromise = null;
+    }
+  })();
+
+  return globalForWorkspace.__festraRemoteHydratePromise;
+}
+
+function enqueueRemotePersist(next: ServerWorkspaceState): void {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return;
+
+  const prev = globalForWorkspace.__festraRemoteFlushPromise || Promise.resolve();
+  const nextPromise = prev
+    .catch(() => {})
+    .then(async () => {
+      try {
+        await supabase.from("app_workspace_state").upsert(
+          {
+            id: "default",
+            payload: next,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+      } catch {
+        // Non-fatal fallback; memory + tmp state stay live
+      }
+    });
+
+  globalForWorkspace.__festraRemoteFlushPromise = nextPromise;
+}
+
+export async function flushServerWorkspaceToRemote(): Promise<void> {
+  if (globalForWorkspace.__festraRemoteFlushPromise) {
+    await globalForWorkspace.__festraRemoteFlushPromise;
+  }
+}
+
 export function getServerWorkspace(): ServerWorkspaceState {
   if (!globalForWorkspace.__festraServerWorkspace) {
     globalForWorkspace.__festraServerWorkspace = readFromDisk();
@@ -132,6 +233,7 @@ export function getServerWorkspace(): ServerWorkspaceState {
 function saveState(next: ServerWorkspaceState): ServerWorkspaceState {
   globalForWorkspace.__festraServerWorkspace = next;
   writeToDisk(next);
+  enqueueRemotePersist(next);
   return next;
 }
 

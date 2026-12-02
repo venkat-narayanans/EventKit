@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  ensureServerWorkspaceHydrated,
+  flushServerWorkspaceToRemote,
   getParticipantWorkspaceSnapshot,
   loginServerParticipant,
   registerServerParticipant,
@@ -9,6 +11,7 @@ import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  await ensureServerWorkspaceHydrated();
   const { searchParams } = new URL(request.url);
   const participantId = searchParams.get("participantId")?.trim() || undefined;
   const email = searchParams.get("email")?.trim() || undefined;
@@ -45,6 +48,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureServerWorkspaceHydrated();
     const body = (await request.json()) as {
       action?: string;
       email?: string;
@@ -63,6 +67,7 @@ export async function POST(request: Request) {
       if (!res.ok) {
         return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
       }
+      await flushServerWorkspaceToRemote();
       return NextResponse.json(res);
     }
 

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import {
   checkInServerTeamMembers,
   deleteServerEvent,
+  ensureServerWorkspaceHydrated,
+  flushServerWorkspaceToRemote,
   getOrganizerWorkspaceSnapshot,
   getPortalEventsSnapshot,
   lookupServerCertificateByCode,
@@ -24,6 +26,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  await ensureServerWorkspaceHydrated();
   const { searchParams } = new URL(request.url);
   const scope = searchParams.get("scope") || "portal";
   const organizerId = searchParams.get("organizerId")?.trim() || undefined;
@@ -71,6 +74,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureServerWorkspaceHydrated();
     const body = (await request.json()) as {
       action?: string;
       event?: Event;
@@ -93,6 +97,7 @@ export async function POST(request: Request) {
           );
         }
         upsertServerEvent(body.event);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "deleteEvent": {
@@ -103,6 +108,7 @@ export async function POST(request: Request) {
           );
         }
         deleteServerEvent(body.eventId);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "registerTeam": {
@@ -113,6 +119,7 @@ export async function POST(request: Request) {
           );
         }
         registerServerTeam(body.team);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "checkInTeam": {
@@ -123,6 +130,7 @@ export async function POST(request: Request) {
           );
         }
         checkInServerTeamMembers(body.teamId, body.presentMemberIds);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "toggleCheckIn": {
@@ -133,6 +141,7 @@ export async function POST(request: Request) {
           );
         }
         toggleServerCheckIn(body.teamId);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "toggleMemberPresence": {
@@ -143,6 +152,7 @@ export async function POST(request: Request) {
           );
         }
         toggleServerMemberPresence(body.teamId, body.memberId);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "submitMilestone": {
@@ -153,15 +163,18 @@ export async function POST(request: Request) {
           );
         }
         submitServerMilestone(body.submission);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       case "syncCertificateIndex": {
         const list = Array.isArray(body.certificates) ? body.certificates : [];
         upsertServerCertificateIndex(list);
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true, count: list.length });
       }
       case "syncWorkspace": {
         mergeClientWorkspace(body.workspace || {});
+        await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }
       default:
