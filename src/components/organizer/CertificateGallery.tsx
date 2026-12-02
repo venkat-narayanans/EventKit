@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { CertificateBatchType, GeneratedCertificate } from "@/types";
+import { CertificateBatchType, GeneratedCertificate, RegisteredTeam } from "@/types";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import {
   buildMailtoLink,
+  buildTeamLeadCertificateBatches,
+  buildTeamLeadMailtoLink,
   generateLinkedInCertificateUrl,
   renderCertificateToPngDataUrl,
   renderCertificateToSvg,
@@ -38,6 +40,7 @@ import {
 interface CertificateGalleryProps {
   participationCerts: GeneratedCertificate[];
   winnerCerts: GeneratedCertificate[];
+  teams?: RegisteredTeam[];
   activeTab: CertificateBatchType;
   onChangeTab: (tab: CertificateBatchType) => void;
   isLeaderboardFinalized: boolean;
@@ -51,6 +54,7 @@ interface CertificateGalleryProps {
 export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   participationCerts,
   winnerCerts,
+  teams = [],
   activeTab,
   onChangeTab,
   isLeaderboardFinalized,
@@ -67,12 +71,17 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
 
   // Bulk Email Dispatch Modal state
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [emailDispatchMode, setEmailDispatchMode] = useState<"team_leads" | "individual">("team_leads");
   const [isSendingEmails, setIsSendingEmails] = useState(false);
   const [sendProgress, setSendProgress] = useState(0);
   const [emailSubject, setEmailSubject] = useState("");
   const [emailToast, setEmailToast] = useState<string | null>(null);
 
   const activeList = activeTab === "winner" ? winnerCerts : participationCerts;
+  const teamLeadBatches = useMemo(
+    () => buildTeamLeadCertificateBatches(activeList, teams),
+    [activeList, teams]
+  );
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -132,7 +141,78 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     setIsEmailModalOpen(true);
   };
 
+  const handleSendAllToTeamLeads = async () => {
+    if (teamLeadBatches.length === 0) return;
+    const validBatches = teamLeadBatches.filter((b) => b.leaderEmail.includes("@"));
+    if (validBatches.length === 0) {
+      showToast("No valid Team Lead emails found for generated certificates.");
+      return;
+    }
+
+    setIsSendingEmails(true);
+    setSendProgress(25);
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://festra.app";
+
+    try {
+      const response = await fetch("/api/certificates/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dispatchMode: "team_leads",
+          origin,
+          teamBatches: validBatches.map((batch) => ({
+            teamName: batch.teamName,
+            leaderName: batch.leaderName,
+            leaderEmail: batch.leaderEmail,
+            eventTitle: batch.eventTitle,
+            batchType: batch.batchType,
+            certificates: batch.memberCerts.map((c) => ({
+              id: c.id,
+              recipientName: c.recipient.name,
+              certificateCode: c.recipient.certificateCode,
+              awardRole: c.recipient.awardRole,
+              leaderboardPlace: c.recipient.leaderboardPlace,
+              projectTitle: c.recipient.projectTitle,
+            })),
+          })),
+        }),
+      });
+      setSendProgress(85);
+      const result = (await response.json()) as {
+        ok?: boolean;
+        mode?: string;
+        teamsCount?: number;
+        sentCount?: number;
+        sentIds?: string[];
+      };
+
+      if (response.ok && result.ok) {
+        setSendProgress(100);
+        const ids =
+          result.sentIds ||
+          validBatches.flatMap((b) => b.memberCerts.map((c) => c.id));
+        onMarkEmailsSent(ids);
+        showToast(
+          `Dispatched ${result.sentCount ?? ids.length} member certificates across ${
+            result.teamsCount ?? validBatches.length
+          } squad(s) to Team Leads!`
+        );
+      } else {
+        showToast("Team Lead dispatch failed. Check email configuration.");
+      }
+    } catch {
+      showToast("Network error while dispatching certificates to Team Leads.");
+    } finally {
+      setIsSendingEmails(false);
+    }
+  };
+
   const handleBulkEmailSend = async () => {
+    if (emailDispatchMode === "team_leads") {
+      await handleSendAllToTeamLeads();
+      return;
+    }
     if (activeList.length === 0) return;
     setIsSendingEmails(true);
     setSendProgress(20);
@@ -529,15 +609,29 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 </button>
 
                 <button
+                  type="button"
+                  onClick={handleSendAllToTeamLeads}
+                  disabled={isSendingEmails || teamLeadBatches.length === 0}
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-600 transition shadow-sm disabled:opacity-60"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>
+                    {isSendingEmails
+                      ? "Sending..."
+                      : `Send All Squad Certs to Team Leads (${teamLeadBatches.length})`}
+                  </span>
+                </button>
+
+                <button
                   onClick={openBulkEmailModal}
                   className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition shadow-sm ${
                     activeTab === "winner"
                       ? "bg-slate-950 text-white hover:bg-slate-800"
-                      : "bg-emerald-500 text-white hover:bg-emerald-600"
+                      : "bg-white/15 border border-white/25 text-white hover:bg-white/25"
                   }`}
                 >
                   <Mail className="h-4 w-4" />
-                  <span>Send All ({activeList.length}) to Email</span>
+                  <span>Email Options ({activeList.length})</span>
                 </button>
 
                 <button
@@ -926,6 +1020,32 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               </button>
             </div>
 
+            {/* Delivery Mode Switcher: Team Lead Bundles vs Individual Emails */}
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
+              <button
+                type="button"
+                onClick={() => setEmailDispatchMode("team_leads")}
+                className={`flex-1 py-2 rounded-lg transition ${
+                  emailDispatchMode === "team_leads"
+                    ? "bg-white text-blue-700 shadow-sm"
+                    : "hover:text-slate-900"
+                }`}
+              >
+                Team Lead Bundles ({teamLeadBatches.length} Squads)
+              </button>
+              <button
+                type="button"
+                onClick={() => setEmailDispatchMode("individual")}
+                className={`flex-1 py-2 rounded-lg transition ${
+                  emailDispatchMode === "individual"
+                    ? "bg-white text-blue-700 shadow-sm"
+                    : "hover:text-slate-900"
+                }`}
+              >
+                Individual Emails ({activeList.length} Students)
+              </button>
+            </div>
+
             <div className="space-y-1.5">
               <label className="font-bold text-slate-700">Email Subject Line</label>
               <input
@@ -943,8 +1063,10 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     {sendProgress === 100
-                      ? `All ${activeList.length} Certificates Delivered to Registered Emails!`
-                      : `Dispatching personalized certificates...`}
+                      ? emailDispatchMode === "team_leads"
+                        ? `All ${activeList.length} Member Certificates Delivered to ${teamLeadBatches.length} Team Leads!`
+                        : `All ${activeList.length} Certificates Delivered to Registered Emails!`
+                      : `Dispatching certificates...`}
                   </span>
                   <span className="font-mono">{sendProgress}%</span>
                 </div>
@@ -961,7 +1083,9 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-700">
-                  Registered Email Recipients ({activeList.length})
+                  {emailDispatchMode === "team_leads"
+                    ? `Team Lead Recipients (${teamLeadBatches.length} Squads • ${activeList.length} Members)`
+                    : `Registered Email Recipients (${activeList.length})`}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -982,46 +1106,89 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               </div>
 
               <div className="max-h-56 overflow-y-auto rounded-2xl border border-slate-200">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
-                    <tr>
-                      <th className="px-3 py-2">Student</th>
-                      <th className="px-3 py-2">Registered Email</th>
-                      <th className="px-3 py-2">
-                        {activeTab === "winner" ? "Place & Project" : "Cert ID"}
-                      </th>
-                      <th className="px-3 py-2 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {activeList.map((c) => (
-                      <tr key={c.id} className="hover:bg-blue-50/40">
-                        <td className="px-3 py-2 font-bold text-slate-900">
-                          {c.recipient.name}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-blue-700">
-                          {c.recipient.email}
-                        </td>
-                        <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
-                          {activeTab === "winner"
-                            ? `${c.recipient.leaderboardPlace} • ${c.recipient.teamName}`
-                            : c.recipient.certificateCode}
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          {c.emailSentAt ? (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                              Sent ✓
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                              Ready
-                            </span>
-                          )}
-                        </td>
+                {emailDispatchMode === "team_leads" ? (
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2">Squad &amp; Team Lead</th>
+                        <th className="px-3 py-2">Lead Email</th>
+                        <th className="px-3 py-2">Members Included</th>
+                        <th className="px-3 py-2 text-right">Mailto</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {teamLeadBatches.map((batch) => (
+                        <tr key={batch.teamKey} className="hover:bg-blue-50/40">
+                          <td className="px-3 py-2">
+                            <div className="font-bold text-slate-900">{batch.teamName}</div>
+                            <div className="text-[10px] text-slate-500">Lead: {batch.leaderName}</div>
+                          </td>
+                          <td className="px-3 py-2 font-mono text-blue-700">
+                            {batch.leaderEmail || "Missing Email"}
+                          </td>
+                          <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
+                            {batch.memberCerts.map((m) => m.recipient.name).join(", ")}
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            {batch.leaderEmail && (
+                              <a
+                                href={buildTeamLeadMailtoLink(
+                                  batch,
+                                  typeof window !== "undefined" ? window.location.origin : "https://festra.app"
+                                )}
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-100"
+                              >
+                                <Mail className="h-3 w-3" />
+                                <span>Mail App</span>
+                              </a>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2">Student</th>
+                        <th className="px-3 py-2">Registered Email</th>
+                        <th className="px-3 py-2">
+                          {activeTab === "winner" ? "Place & Project" : "Cert ID"}
+                        </th>
+                        <th className="px-3 py-2 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {activeList.map((c) => (
+                        <tr key={c.id} className="hover:bg-blue-50/40">
+                          <td className="px-3 py-2 font-bold text-slate-900">
+                            {c.recipient.name}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-blue-700">
+                            {c.recipient.email}
+                          </td>
+                          <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
+                            {activeTab === "winner"
+                              ? `${c.recipient.leaderboardPlace} • ${c.recipient.teamName}`
+                              : c.recipient.certificateCode}
+                          </td>
+                          <td className="px-3 py-2 text-right">
+                            {c.emailSentAt ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                Sent ✓
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                Ready
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </div>
 
@@ -1041,6 +1208,8 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 <span>
                   {isSendingEmails
                     ? "Sending Emails..."
+                    : emailDispatchMode === "team_leads"
+                    ? `Send ${activeList.length} Certs to ${teamLeadBatches.length} Team Leads`
                     : `Send to All ${activeList.length} Registered Emails`}
                 </span>
               </button>

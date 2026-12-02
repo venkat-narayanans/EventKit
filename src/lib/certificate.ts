@@ -665,6 +665,108 @@ export function buildMailtoLink(cert: GeneratedCertificate): string {
   )}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
 }
 
+export interface TeamLeadCertBatch {
+  teamKey: string;
+  teamName: string;
+  eventTitle: string;
+  batchType: CertificateBatchType;
+  leaderName: string;
+  leaderEmail: string;
+  memberCerts: GeneratedCertificate[];
+}
+
+/**
+ * Groups generated certificates by Squad/Team and resolves each team's
+ * Team Lead email so an organizer can dispatch all members' certificates
+ * to their Team Lead in a single batch click.
+ */
+export function buildTeamLeadCertificateBatches(
+  certs: GeneratedCertificate[],
+  teams: RegisteredTeam[]
+): TeamLeadCertBatch[] {
+  const grouped = new Map<string, TeamLeadCertBatch>();
+
+  for (const cert of certs) {
+    const teamName = (cert.recipient.teamName || cert.recipient.name || "Individual Squad").trim();
+    const normTeam = teamName.toLowerCase();
+    const key = `${cert.eventId}::${cert.batchType}::${normTeam}`;
+
+    let bucket = grouped.get(key);
+    if (!bucket) {
+      const matchedTeam = teams.find(
+        (t) =>
+          t.eventId === cert.eventId &&
+          t.teamName.trim().toLowerCase() === normTeam
+      );
+      const leaderEmail =
+        matchedTeam?.leaderEmail?.trim() ||
+        matchedTeam?.members?.find((m) => m.email?.includes("@"))?.email?.trim() ||
+        cert.recipient.email?.trim() ||
+        "";
+      const leaderName =
+        matchedTeam?.leaderName?.trim() ||
+        cert.recipient.name;
+
+      bucket = {
+        teamKey: key,
+        teamName,
+        eventTitle: cert.eventTitle,
+        batchType: cert.batchType,
+        leaderName,
+        leaderEmail,
+        memberCerts: [],
+      };
+      grouped.set(key, bucket);
+    }
+
+    // Upgrade leaderEmail if initial member didn't have one
+    if (!bucket.leaderEmail && cert.recipient.email?.includes("@")) {
+      bucket.leaderEmail = cert.recipient.email.trim();
+    }
+
+    bucket.memberCerts.push(cert);
+  }
+
+  return Array.from(grouped.values());
+}
+
+/**
+ * Builds a single mailto: URI addressed to the Team Lead containing verification & download
+ * links for every member of their squad.
+ */
+export function buildTeamLeadMailtoLink(
+  batch: TeamLeadCertBatch,
+  origin: string = "https://festra.app"
+): string {
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const isWinner = batch.batchType === "winner";
+  const subject = isWinner
+    ? `🏆 Winner Certificates for Team ${batch.teamName} — ${batch.eventTitle}`
+    : `Team Certificates for ${batch.teamName} (${batch.memberCerts.length} Members) — ${batch.eventTitle}`;
+
+  const memberLines = batch.memberCerts.map((c, idx) => {
+    const verifyUrl = `${cleanOrigin}/verify/${encodeURIComponent(c.recipient.certificateCode)}`;
+    return `${idx + 1}. ${c.recipient.name} — ${c.recipient.leaderboardPlace || c.recipient.awardRole}\n   Cert ID: ${c.recipient.certificateCode}\n   Download / Verify: ${verifyUrl}`;
+  });
+
+  const bodyLines = [
+    `Dear ${batch.leaderName} (Team Lead — ${batch.teamName}),`,
+    "",
+    `All ${batch.memberCerts.length} official certificates for your squad in ${batch.eventTitle} are ready:`,
+    "",
+    ...memberLines,
+    "",
+    "Please share these individual verification & download links with your team members.",
+    "",
+    "Warm regards,",
+    "Event Organizing Committee • FESTRA",
+  ];
+
+  return `mailto:${encodeURIComponent(batch.leaderEmail)}?subject=${encodeURIComponent(
+    subject
+  )}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
+}
+
 /**
  * Parses CSV or newline-separated student names into CertificateRecipient objects.
  * Supports:

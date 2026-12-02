@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { CERTIFICATE_TEMPLATES } from "@/lib/certificate";
+import { CertificateVerificationRecord, GeneratedCertificate } from "@/types";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CertificateCanvasRenderer } from "@/components/organizer/CertificateCanvasRenderer";
 import {
@@ -31,10 +33,74 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
   const rawCode = decodeURIComponent(code || "").trim();
   const [lookupInput, setLookupInput] = useState(rawCode === "LOOKUP" ? "" : rawCode);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [cloudRecord, setCloudRecord] = useState<CertificateVerificationRecord | null>(null);
+  const [isLookingUpCloud, setIsLookingUpCloud] = useState(false);
 
-  const matchedCert = generatedCertificates.find(
+  const localCert = generatedCertificates.find(
     (c) => c.recipient.certificateCode.toLowerCase() === rawCode.toLowerCase()
   );
+
+  useEffect(() => {
+    if (localCert || !rawCode || rawCode === "LOOKUP") {
+      setCloudRecord(null);
+      return;
+    }
+    if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
+      return;
+    }
+    let cancelled = false;
+    setIsLookingUpCloud(true);
+    fetch(`/api/workspace?verifyCode=${encodeURIComponent(rawCode)}`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { ok?: boolean; certificate?: CertificateVerificationRecord | null } | null) => {
+        if (!cancelled && data?.ok && data.certificate) {
+          setCloudRecord(data.certificate);
+        }
+      })
+      .catch(() => {
+        // Ignore network lookup failure
+      })
+      .finally(() => {
+        if (!cancelled) setIsLookingUpCloud(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [localCert, rawCode]);
+
+  const matchedCert: GeneratedCertificate | undefined =
+    localCert ||
+    (cloudRecord
+      ? {
+          id: cloudRecord.id,
+          eventId: cloudRecord.eventId,
+          eventTitle: cloudRecord.eventTitle,
+          batchType: cloudRecord.batchType,
+          generatedAt: cloudRecord.issueDate,
+          templateSnapshot: {
+            eventId: cloudRecord.eventId,
+            ...CERTIFICATE_TEMPLATES[0].config,
+            elements: CERTIFICATE_TEMPLATES[0].config.elements.map((el) => ({ ...el })),
+          },
+          recipient: {
+            id: cloudRecord.id,
+            name: cloudRecord.recipientName,
+            email: "",
+            teamName: cloudRecord.teamName,
+            collegeName: cloudRecord.collegeName,
+            awardRole: cloudRecord.awardRole,
+            projectTitle: cloudRecord.projectTitle,
+            leaderboardPlace: cloudRecord.leaderboardPlace,
+            certificateType: cloudRecord.batchType,
+            certificateCode: cloudRecord.certificateCode,
+            verificationHash: cloudRecord.verificationHash,
+            issueDate: cloudRecord.issueDate,
+            source: "registration",
+          },
+        }
+      : undefined);
 
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,7 +312,11 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
               <AlertCircle className="h-6 w-6" />
             </div>
             <h1 className="font-fortnite text-2xl sm:text-3xl text-slate-900 uppercase">
-              {rawCode === "LOOKUP" ? "Verify a FESTRA Certificate" : "Certificate Not Found in Registry"}
+              {isLookingUpCloud
+                ? "Checking Verification Registry..."
+                : rawCode === "LOOKUP"
+                ? "Verify a FESTRA Certificate"
+                : "Certificate Not Found in Registry"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {rawCode === "LOOKUP"

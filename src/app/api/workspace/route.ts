@@ -4,15 +4,22 @@ import {
   deleteServerEvent,
   getOrganizerWorkspaceSnapshot,
   getPortalEventsSnapshot,
+  lookupServerCertificateByCode,
   mergeClientWorkspace,
   registerServerTeam,
   submitServerMilestone,
   toggleServerCheckIn,
   toggleServerMemberPresence,
+  upsertServerCertificateIndex,
   upsertServerEvent,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
-import { Event, MilestoneSubmission, RegisteredTeam } from "@/types";
+import {
+  CertificateVerificationRecord,
+  Event,
+  MilestoneSubmission,
+  RegisteredTeam,
+} from "@/types";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +27,15 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const scope = searchParams.get("scope") || "portal";
   const organizerId = searchParams.get("organizerId")?.trim() || undefined;
+  const verifyCode = searchParams.get("verifyCode")?.trim() || undefined;
+
+  if (verifyCode) {
+    const certificate = lookupServerCertificateByCode(verifyCode);
+    return NextResponse.json(
+      { ok: Boolean(certificate), certificate },
+      { headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
+  }
 
   if (scope === "organizer" && organizerId) {
     const snapshot = getOrganizerWorkspaceSnapshot(organizerId);
@@ -64,6 +80,7 @@ export async function POST(request: Request) {
       memberId?: string;
       presentMemberIds?: string[];
       submission?: MilestoneSubmission;
+      certificates?: CertificateVerificationRecord[];
       workspace?: Parameters<typeof mergeClientWorkspace>[0];
     };
 
@@ -137,6 +154,11 @@ export async function POST(request: Request) {
         }
         submitServerMilestone(body.submission);
         return NextResponse.json({ ok: true });
+      }
+      case "syncCertificateIndex": {
+        const list = Array.isArray(body.certificates) ? body.certificates : [];
+        upsertServerCertificateIndex(list);
+        return NextResponse.json({ ok: true, count: list.length });
       }
       case "syncWorkspace": {
         mergeClientWorkspace(body.workspace || {});

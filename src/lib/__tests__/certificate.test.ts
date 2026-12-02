@@ -7,11 +7,16 @@ import {
   buildWinnerRecipientsFromLeaderboard,
   buildWinnerTemplateFromBase,
   buildMailtoLink,
+  buildTeamLeadCertificateBatches,
+  buildTeamLeadMailtoLink,
   generateBulkCertificates,
   resolveElementText,
   parseRecipientsFromText,
   renderCertificateToSvg,
 } from "../certificate";
+import { POST as dispatchPost } from "@/app/api/certificates/dispatch/route";
+import { POST as workspacePost, GET as workspaceGet } from "@/app/api/workspace/route";
+import { resetServerWorkspace } from "../serverStore";
 import { CanvasElement, Event, JudgeScore, MilestoneSubmission, RegisteredTeam } from "@/types";
 
 describe("Verifiable Certificate & Typography Engine", () => {
@@ -323,5 +328,131 @@ Priya Nair`;
     expect(parsed[0].collegeName).toBe("IIT Bombay");
     expect(parsed[0].awardRole).toBe("1st Place Winner");
     expect(parsed[1].name).toBe("Priya Nair");
+  });
+
+  it("bundles all team members' certificates to their Team Lead's email in 1 dispatch and indexes lightweight verification metadata", async () => {
+    resetServerWorkspace();
+
+    const mockTeams: RegisteredTeam[] = [
+      {
+        id: "tm-lead-bundle",
+        eventId: "evt-lead-bundle",
+        teamName: "Solaris Squad",
+        leaderName: "Karthik Raja",
+        leaderEmail: "karthik.lead@college.edu",
+        collegeName: "NIT Trichy",
+        members: [
+          { id: "m1", name: "Karthik Raja", email: "karthik.lead@college.edu", college: "NIT Trichy", role: "lead" },
+          { id: "m2", name: "Sneha Nair", email: "", college: "NIT Trichy", role: "member" },
+          { id: "m3", name: "Rohan Verma", email: "", college: "NIT Trichy", role: "member" },
+        ],
+        ticketId: "CF-TKT-5511",
+        paymentStatus: "free",
+        registeredAt: "2026-12-01T10:00:00Z",
+        checkedIn: true,
+      },
+    ];
+
+    const recipients = mockTeams[0].members.map((m, i) => ({
+      id: `rec-${m.id}`,
+      name: m.name,
+      email: m.email || mockTeams[0].leaderEmail,
+      teamName: mockTeams[0].teamName,
+      collegeName: mockTeams[0].collegeName,
+      awardRole: "Certificate of Active Participation",
+      certificateType: "participation" as const,
+      certificateCode: `FST-BUNDLE-00${i + 1}`,
+      verificationHash: generateVerificationHash(
+        `FST-BUNDLE-00${i + 1}`,
+        m.name,
+        "evt-lead-bundle",
+        "Certificate of Active Participation"
+      ),
+      issueDate: "December 2, 2026",
+      source: "registration" as const,
+    }));
+
+    const tpl = {
+      eventId: "evt-lead-bundle",
+      ...CERTIFICATE_TEMPLATES[0].config,
+      elements: [...CERTIFICATE_TEMPLATES[0].config.elements],
+    };
+
+    const generated = generateBulkCertificates(tpl, recipients, "National AI Hack", "participation");
+    const batches = buildTeamLeadCertificateBatches(generated, mockTeams);
+    expect(batches).toHaveLength(1);
+    expect(batches[0].leaderEmail).toBe("karthik.lead@college.edu");
+    expect(batches[0].memberCerts).toHaveLength(3);
+
+    const teamMailto = buildTeamLeadMailtoLink(batches[0], "https://festra.app");
+    expect(teamMailto).toContain("mailto:karthik.lead%40college.edu");
+    expect(teamMailto).toContain("Sneha%20Nair");
+    expect(teamMailto).toContain("Rohan%20Verma");
+
+    // 1-button dispatch via /api/certificates/dispatch (team_leads mode)
+    const dispatchRes = await dispatchPost(
+      new Request("http://localhost:3001/api/certificates/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dispatchMode: "team_leads",
+          origin: "https://festra.app",
+          teamBatches: batches.map((b) => ({
+            teamName: b.teamName,
+            leaderName: b.leaderName,
+            leaderEmail: b.leaderEmail,
+            eventTitle: b.eventTitle,
+            batchType: b.batchType,
+            certificates: b.memberCerts.map((c) => ({
+              id: c.id,
+              recipientName: c.recipient.name,
+              certificateCode: c.recipient.certificateCode,
+              awardRole: c.recipient.awardRole,
+            })),
+          })),
+        }),
+      })
+    );
+    const dispatchData = await dispatchRes.json();
+    expect(dispatchRes.status).toBe(200);
+    expect(dispatchData.ok).toBe(true);
+    expect(dispatchData.teamsCount).toBe(1);
+    expect(dispatchData.sentCount).toBe(3);
+    expect(dispatchData.sentIds).toHaveLength(3);
+
+    // Lightweight cloud verification index stores only text metadata (no heavy template blobs)
+    await workspacePost(
+      new Request("http://localhost:3001/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "syncCertificateIndex",
+          certificates: generated.map((c) => ({
+            id: c.id,
+            eventId: c.eventId,
+            eventTitle: c.eventTitle,
+            batchType: c.batchType,
+            recipientName: c.recipient.name,
+            teamName: c.recipient.teamName,
+            collegeName: c.recipient.collegeName,
+            awardRole: c.recipient.awardRole,
+            certificateCode: c.recipient.certificateCode,
+            verificationHash: c.recipient.verificationHash,
+            issueDate: c.recipient.issueDate,
+          })),
+        }),
+      })
+    );
+
+    const verifyRes = await workspaceGet(
+      new Request("http://localhost:3001/api/workspace?verifyCode=FST-BUNDLE-002")
+    );
+    const verifyData = await verifyRes.json();
+    expect(verifyRes.status).toBe(200);
+    expect(verifyData.ok).toBe(true);
+    expect(verifyData.certificate.recipientName).toBe("Sneha Nair");
+    expect(verifyData.certificate.templateSnapshot).toBeUndefined();
+
+    resetServerWorkspace();
   });
 });

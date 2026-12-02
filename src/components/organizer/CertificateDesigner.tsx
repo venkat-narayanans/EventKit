@@ -626,6 +626,7 @@ export const CertificateDesigner: React.FC = () => {
         <CertificateGallery
           participationCerts={participationCerts}
           winnerCerts={winnerCerts}
+          teams={teams}
           activeTab={certGalleryTab}
           onChangeTab={setCertGalleryTab}
           isLeaderboardFinalized={isLeaderboardFinalized}

@@ -248,3 +248,24 @@ export interface GeneratedCertificate {
   templateVersionId?: string;
   templateSnapshot: CertificateConfig;
 }
+
+/**
+ * Ultra-lightweight cloud verification index (~250 bytes per certificate).
+ * Heavy canvas backgrounds, logos, signatures, and rendered PNGs stay strictly
+ * in the organizer's browser IndexedDB to keep cloud database costs minimal.
+ */
+export interface CertificateVerificationRecord {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  batchType: CertificateBatchType;
+  recipientName: string;
+  teamName: string;
+  collegeName: string;
+  awardRole: string;
+  projectTitle?: string;
+  leaderboardPlace?: string;
+  certificateCode: string;
+  verificationHash: string;
+  issueDate: string;
+}

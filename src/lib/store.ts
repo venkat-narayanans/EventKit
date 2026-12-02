@@ -19,6 +19,7 @@ import {
   CanvasElement,
   CertificateRecipient,
   GeneratedCertificate,
+  CertificateVerificationRecord,
 } from "@/types";
 import {
   CERTIFICATE_TEMPLATES,
@@ -129,6 +130,26 @@ export async function fetchOrganizerWorkspaceFromServer(
   } catch {
     return false;
   }
+}
+
+function toLightweightCertIndex(
+  certs: GeneratedCertificate[]
+): CertificateVerificationRecord[] {
+  return certs.map((c) => ({
+    id: c.id,
+    eventId: c.eventId,
+    eventTitle: c.eventTitle,
+    batchType: c.batchType,
+    recipientName: c.recipient.name,
+    teamName: c.recipient.teamName,
+    collegeName: c.recipient.collegeName,
+    awardRole: c.recipient.awardRole,
+    projectTitle: c.recipient.projectTitle,
+    leaderboardPlace: c.recipient.leaderboardPlace,
+    certificateCode: c.recipient.certificateCode,
+    verificationHash: c.recipient.verificationHash,
+    issueDate: c.recipient.issueDate,
+  }));
 }
 
 export function getEventPhases(event?: Event | null): EventPhase[] {
@@ -857,6 +878,10 @@ export const useStore = create<FestraStore>()(
           certStudioView: "gallery",
           certGalleryTab: "participation",
         }));
+        syncToServer({
+          action: "syncCertificateIndex",
+          certificates: toLightweightCertIndex(batch),
+        });
         return batch;
       },
       generateWinnerCertificatesFromLeaderboard: (eventId) => {
@@ -896,6 +921,10 @@ export const useStore = create<FestraStore>()(
           certStudioView: "gallery",
           certGalleryTab: "winner",
         }));
+        syncToServer({
+          action: "syncCertificateIndex",
+          certificates: toLightweightCertIndex(batch),
+        });
         return batch;
       },
       markCertificateEmailsSent: (certIds) => {

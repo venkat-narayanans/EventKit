@@ -2,6 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import {
+  CertificateVerificationRecord,
   Event,
   JudgeScore,
   MilestoneSubmission,
@@ -26,6 +27,7 @@ export interface ServerWorkspaceState {
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
   participants: ParticipantAccount[];
+  certificateIndex: CertificateVerificationRecord[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -37,6 +39,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   judgeScores: [],
   finalizedLeaderboards: {},
   participants: [],
+  certificateIndex: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -90,6 +93,9 @@ function readFromDisk(): ServerWorkspaceState {
       participants: Array.isArray(parsed.participants)
         ? parsed.participants
         : [],
+      certificateIndex: Array.isArray(parsed.certificateIndex)
+        ? parsed.certificateIndex
+        : [],
     };
   } catch {
     return {
@@ -102,6 +108,7 @@ function readFromDisk(): ServerWorkspaceState {
       judgeScores: [],
       finalizedLeaderboards: {},
       participants: [],
+      certificateIndex: [],
     };
   }
 }
@@ -572,6 +579,37 @@ export function loginServerParticipant(
   };
 }
 
+export function upsertServerCertificateIndex(
+  records: CertificateVerificationRecord[]
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const map = new Map<string, CertificateVerificationRecord>();
+  for (const item of current.certificateIndex) {
+    map.set(item.certificateCode.toUpperCase(), item);
+  }
+  for (const rec of records) {
+    if (!rec?.certificateCode) continue;
+    map.set(rec.certificateCode.toUpperCase(), rec);
+  }
+  return saveState({
+    ...current,
+    certificateIndex: Array.from(map.values()),
+  });
+}
+
+export function lookupServerCertificateByCode(
+  code: string
+): CertificateVerificationRecord | null {
+  const normalized = (code || "").trim().toUpperCase();
+  if (!normalized) return null;
+  const current = getServerWorkspace();
+  return (
+    current.certificateIndex.find(
+      (c) => c.certificateCode.toUpperCase() === normalized
+    ) || null
+  );
+}
+
 export function resetServerWorkspace(): void {
   const empty: ServerWorkspaceState = {
     events: [],
@@ -582,6 +620,7 @@ export function resetServerWorkspace(): void {
     judgeScores: [],
     finalizedLeaderboards: {},
     participants: [],
+    certificateIndex: [],
   };
   saveState(empty);
 }
