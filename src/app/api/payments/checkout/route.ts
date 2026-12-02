@@ -95,8 +95,12 @@ export async function POST(request: Request) {
       });
     }
 
+    const allowTestSandbox =
+      process.env.NODE_ENV !== "production" ||
+      process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
+
     // Fail closed in production if live Razorpay credentials are not configured
-    if (process.env.NODE_ENV === "production") {
+    if (!allowTestSandbox) {
       return NextResponse.json(
         {
           ok: false,

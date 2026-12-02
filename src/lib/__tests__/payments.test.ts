@@ -120,4 +120,38 @@ describe("Razorpay Billing & Signature Verification", () => {
     const verifyRes = await verifyPost(verifyReq);
     expect(verifyRes.status).toBe(503);
   });
+
+  it("allows sandbox test checkout in production only when FESTRA_ALLOW_TEST_CHECKOUT=true", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("RAZORPAY_KEY_ID", "");
+    vi.stubEnv("RAZORPAY_KEY_SECRET", "");
+    vi.stubEnv("FESTRA_ALLOW_TEST_CHECKOUT", "true");
+
+    const checkoutReq = new Request("http://localhost:3001/api/payments/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ plan: "pro" }),
+    });
+    const checkoutRes = await checkoutPost(checkoutReq);
+    const checkoutData = await checkoutRes.json();
+    expect(checkoutRes.status).toBe(200);
+    expect(checkoutData.mode).toBe("sandbox");
+    expect(checkoutData.orderId).toBeTruthy();
+    expect(checkoutData.sandboxToken).toBeTruthy();
+
+    const verifyReq = new Request("http://localhost:3001/api/payments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        plan: "pro",
+        razorpayOrderId: checkoutData.orderId,
+        sandboxToken: checkoutData.sandboxToken,
+      }),
+    });
+    const verifyRes = await verifyPost(verifyReq);
+    const verifyData = await verifyRes.json();
+    expect(verifyRes.status).toBe(200);
+    expect(verifyData.verified).toBe(true);
+    expect(verifyData.mode).toBe("sandbox");
+  });
 });
