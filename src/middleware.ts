@@ -13,7 +13,7 @@ export function middleware(request: NextRequest) {
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://www.google-analytics.com https://cdn.razorpay.com",
+    "img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://www.google-analytics.com https://cdn.razorpay.com",
     "font-src 'self' data:",
     "connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com https://api.razorpay.com https://lumberjack.razorpay.com",
     "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",

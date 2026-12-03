@@ -7,6 +7,7 @@ import {
   Event,
   JudgeScore,
   MilestoneSubmission,
+  OrganizerAccount,
   ParticipantAccount,
   RegisteredTeam,
   RubricDimension,
@@ -27,6 +28,7 @@ export interface ServerWorkspaceState {
   rubrics: RubricDimension[];
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
+  organizers: OrganizerAccount[];
   participants: ParticipantAccount[];
   certificateIndex: CertificateVerificationRecord[];
 }
@@ -39,6 +41,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   rubrics: [],
   judgeScores: [],
   finalizedLeaderboards: {},
+  organizers: [],
   participants: [],
   certificateIndex: [],
 };
@@ -77,6 +80,7 @@ function normalizeWorkspacePayload(
       typeof parsed.finalizedLeaderboards === "object"
         ? parsed.finalizedLeaderboards
         : {},
+    organizers: Array.isArray(parsed?.organizers) ? parsed.organizers : [],
     participants: Array.isArray(parsed?.participants) ? parsed.participants : [],
     certificateIndex: Array.isArray(parsed?.certificateIndex)
       ? parsed.certificateIndex
@@ -114,40 +118,9 @@ function readFromDisk(): ServerWorkspaceState {
     }
     const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<ServerWorkspaceState>;
-    return {
-      events: Array.isArray(parsed.events) ? parsed.events : [],
-      deletedEventIds: Array.isArray(parsed.deletedEventIds)
-        ? parsed.deletedEventIds
-        : [],
-      teams: Array.isArray(parsed.teams) ? parsed.teams : [],
-      submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
-      rubrics: Array.isArray(parsed.rubrics) ? parsed.rubrics : [],
-      judgeScores: Array.isArray(parsed.judgeScores) ? parsed.judgeScores : [],
-      finalizedLeaderboards:
-        parsed.finalizedLeaderboards &&
-        typeof parsed.finalizedLeaderboards === "object"
-          ? parsed.finalizedLeaderboards
-          : {},
-      participants: Array.isArray(parsed.participants)
-        ? parsed.participants
-        : [],
-      certificateIndex: Array.isArray(parsed.certificateIndex)
-        ? parsed.certificateIndex
-        : [],
-    };
+    return normalizeWorkspacePayload(parsed);
   } catch {
-    return {
-      ...EMPTY_WORKSPACE,
-      events: [],
-      deletedEventIds: [],
-      teams: [],
-      submissions: [],
-      rubrics: [],
-      judgeScores: [],
-      finalizedLeaderboards: {},
-      participants: [],
-      certificateIndex: [],
-    };
+    return normalizeWorkspacePayload(null);
   }
 }
 
@@ -663,11 +636,18 @@ export function loginServerParticipant(
   const normalizedEmail = email.trim().toLowerCase();
   const current = getServerWorkspace();
   const match = current.participants.find(
-    (p) =>
-      p.email.toLowerCase() === normalizedEmail &&
-      verifyPassword(password, p.password)
+    (p) => p.email.toLowerCase() === normalizedEmail
   );
   if (!match) {
+    return { ok: false, error: "Invalid participant email or password." };
+  }
+  if (!match.password) {
+    return {
+      ok: false,
+      error: "This participant account uses Google Sign-In. Click 'Continue with Google' to log in.",
+    };
+  }
+  if (!verifyPassword(password, match.password)) {
     return { ok: false, error: "Invalid participant email or password." };
   }
 
@@ -712,6 +692,288 @@ export function lookupServerCertificateByCode(
   );
 }
 
+export function registerServerOrganizer(data: {
+  id?: string;
+  email: string;
+  password: string;
+  name: string;
+  institution: string;
+  plan?: "single" | "pro" | "enterprise";
+}):
+  | {
+      ok: true;
+      organizer: Omit<OrganizerAccount, "password">;
+    }
+  | { ok: false; error: string } {
+  const normalizedEmail = data.email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    return { ok: false, error: "Please enter a valid email address." };
+  }
+  if (!data.password || data.password.length < 6 || data.password.length > 128) {
+    return {
+      ok: false,
+      error: "Password must be between 6 and 128 characters.",
+    };
+  }
+  const cleanName = stripControlChars(data.name, 120).trim();
+  const cleanInstitution = stripControlChars(data.institution, 160).trim();
+  if (!cleanName || !cleanInstitution) {
+    return { ok: false, error: "Name and institution are required." };
+  }
+
+  const current = getServerWorkspace();
+  const existing = current.organizers.find(
+    (a) => a.email.toLowerCase() === normalizedEmail
+  );
+  if (existing) {
+    return {
+      ok: false,
+      error: "An account with this email already exists. Please log in instead.",
+    };
+  }
+
+  const account: OrganizerAccount = {
+    id: data.id?.trim() || `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    email: normalizedEmail,
+    password: hashPassword(data.password),
+    name: cleanName,
+    institution: cleanInstitution,
+    plan: data.plan || "pro",
+    subscriptionStatus: "pending_payment",
+    authProvider: "email",
+    createdAt: new Date().toISOString(),
+  };
+
+  saveState({
+    ...current,
+    organizers: [...current.organizers, account],
+  });
+
+  const { password: _pw, ...safeOrganizer } = account;
+  return { ok: true, organizer: safeOrganizer };
+}
+
+export function loginServerOrganizer(
+  email: string,
+  password: string
+):
+  | {
+      ok: true;
+      organizer: Omit<OrganizerAccount, "password">;
+      workspace: ReturnType<typeof getOrganizerWorkspaceSnapshot>;
+    }
+  | { ok: false; error: string } {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !password) {
+    return { ok: false, error: "Invalid email or password." };
+  }
+  const current = getServerWorkspace();
+  const match = current.organizers.find(
+    (a) => a.email.toLowerCase() === normalizedEmail
+  );
+  if (!match) {
+    return { ok: false, error: "Invalid email or password." };
+  }
+  if (!match.password) {
+    return {
+      ok: false,
+      error: "This account uses Google Sign-In. Click 'Continue with Google' to log in.",
+    };
+  }
+  if (!verifyPassword(password, match.password)) {
+    return { ok: false, error: "Invalid email or password." };
+  }
+
+  const { password: _pw, ...safeOrganizer } = match;
+  return {
+    ok: true,
+    organizer: safeOrganizer,
+    workspace: getOrganizerWorkspaceSnapshot(match.id),
+  };
+}
+
+export function verifyServerOrganizerSubscription(payload: {
+  organizerId?: string;
+  email?: string;
+  plan?: "single" | "pro" | "enterprise";
+  orderId: string;
+  paymentId: string;
+  paidAt?: string;
+}): Omit<OrganizerAccount, "password"> | null {
+  const current = getServerWorkspace();
+  const normalizedEmail = (payload.email || "").trim().toLowerCase();
+  const match = current.organizers.find(
+    (a) =>
+      (payload.organizerId && a.id === payload.organizerId) ||
+      (normalizedEmail && a.email.toLowerCase() === normalizedEmail)
+  );
+  if (!match) return null;
+
+  const updated: OrganizerAccount = {
+    ...match,
+    plan: payload.plan || match.plan,
+    subscriptionStatus: "verified",
+    paymentOrderId: payload.orderId,
+    paymentId: payload.paymentId,
+    paidAt: payload.paidAt || new Date().toISOString(),
+  };
+
+  saveState({
+    ...current,
+    organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
+  });
+
+  const { password: _pw, ...safeOrganizer } = updated;
+  return safeOrganizer;
+}
+
+export function updateServerOrganizerPlan(payload: {
+  organizerId?: string;
+  email?: string;
+  plan: "single" | "pro" | "enterprise";
+}): Omit<OrganizerAccount, "password"> | null {
+  const current = getServerWorkspace();
+  const normalizedEmail = (payload.email || "").trim().toLowerCase();
+  const match = current.organizers.find(
+    (a) =>
+      (payload.organizerId && a.id === payload.organizerId) ||
+      (normalizedEmail && a.email.toLowerCase() === normalizedEmail)
+  );
+  if (!match) return null;
+
+  const updated: OrganizerAccount = {
+    ...match,
+    plan: payload.plan,
+  };
+
+  saveState({
+    ...current,
+    organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
+  });
+
+  const { password: _pw, ...safeOrganizer } = updated;
+  return safeOrganizer;
+}
+
+export function upsertOAuthServerOrganizer(data: {
+  email: string;
+  name?: string;
+  institution?: string;
+  plan?: "single" | "pro" | "enterprise";
+  supabaseUserId?: string;
+  authProvider?: "email" | "google";
+}): Omit<OrganizerAccount, "password"> {
+  const normalizedEmail = data.email.trim().toLowerCase();
+  const current = getServerWorkspace();
+  const existing = current.organizers.find(
+    (a) => a.email.toLowerCase() === normalizedEmail
+  );
+
+  if (existing) {
+    const cleanName = stripControlChars(data.name || existing.name, 120).trim();
+    const updated: OrganizerAccount = {
+      ...existing,
+      name: cleanName || existing.name,
+      authProvider: data.authProvider || existing.authProvider || "google",
+    };
+    if (updated.name !== existing.name || updated.authProvider !== existing.authProvider) {
+      saveState({
+        ...current,
+        organizers: current.organizers.map((a) => (a.id === existing.id ? updated : a)),
+      });
+    }
+    const { password: _pw, ...safeExisting } = updated;
+    return safeExisting;
+  }
+
+  const fallbackName =
+    stripControlChars(data.name || "", 120).trim() ||
+    normalizedEmail.split("@")[0] ||
+    "Campus Organizer";
+  const cleanInstitution =
+    stripControlChars(data.institution || "", 160).trim() || "Campus Organizer";
+
+  const created: OrganizerAccount = {
+    id: data.supabaseUserId
+      ? `acc-${data.supabaseUserId.slice(0, 12)}`
+      : `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    email: normalizedEmail,
+    password: "",
+    name: fallbackName,
+    institution: cleanInstitution,
+    plan: data.plan || "pro",
+    subscriptionStatus: "pending_payment",
+    authProvider: data.authProvider || "google",
+    createdAt: new Date().toISOString(),
+  };
+
+  saveState({
+    ...current,
+    organizers: [...current.organizers, created],
+  });
+
+  const { password: _pw, ...safeCreated } = created;
+  return safeCreated;
+}
+
+export function upsertOAuthServerParticipant(data: {
+  email: string;
+  name?: string;
+  college?: string;
+  supabaseUserId?: string;
+}): {
+  participant: Omit<ParticipantAccount, "password">;
+  teams: RegisteredTeam[];
+  submissions: MilestoneSubmission[];
+} {
+  const normalizedEmail = data.email.trim().toLowerCase();
+  const current = getServerWorkspace();
+  const existing = current.participants.find(
+    (p) => p.email.toLowerCase() === normalizedEmail
+  );
+
+  if (existing) {
+    const { password: _pw, ...safeParticipant } = existing;
+    const ws = getParticipantWorkspaceSnapshot(existing.id, existing.email);
+    return {
+      participant: safeParticipant,
+      teams: ws.teams,
+      submissions: ws.submissions,
+    };
+  }
+
+  const fallbackName =
+    stripControlChars(data.name || "", 120).trim() ||
+    normalizedEmail.split("@")[0] ||
+    "Student Participant";
+  const cleanCollege =
+    stripControlChars(data.college || "", 160).trim() || "Campus Participant";
+
+  const created: ParticipantAccount = {
+    id: data.supabaseUserId
+      ? `part-${data.supabaseUserId.slice(0, 12)}`
+      : `part-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    email: normalizedEmail,
+    password: "",
+    name: fallbackName,
+    college: cleanCollege,
+    createdAt: new Date().toISOString(),
+  };
+
+  saveState({
+    ...current,
+    participants: [...current.participants, created],
+  });
+
+  const { password: _pw, ...safeCreated } = created;
+  const ws = getParticipantWorkspaceSnapshot(created.id, created.email);
+  return {
+    participant: safeCreated,
+    teams: ws.teams,
+    submissions: ws.submissions,
+  };
+}
+
 export function resetServerWorkspace(): void {
   const empty: ServerWorkspaceState = {
     events: [],
@@ -721,6 +983,7 @@ export function resetServerWorkspace(): void {
     rubrics: [],
     judgeScores: [],
     finalizedLeaderboards: {},
+    organizers: [],
     participants: [],
     certificateIndex: [],
   };

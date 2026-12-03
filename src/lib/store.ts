@@ -12,6 +12,7 @@ import {
   RegisteredTeam,
   TeamMember,
   MilestoneSubmission,
+  OrganizerAccount,
   ParticipantAccount,
   RubricDimension,
   JudgeScore,
@@ -35,6 +36,7 @@ import {
   isHashedPassword,
   isValidEmail,
 } from "./security";
+import { createSupabaseBrowserClient } from "./supabase/client";
 
 const INITIAL_EVENTS: Event[] = [];
 
@@ -58,6 +60,32 @@ function syncToServer(payload: Record<string, unknown>): void {
     }).catch(() => {});
   } catch {
     // Non-fatal in offline/test contexts
+  }
+}
+
+function syncOrganizerAuth(payload: Record<string, unknown>): void {
+  if (!canSyncWithServer()) return;
+  try {
+    void fetch("/api/auth/organizer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  } catch {
+    // Non-fatal
+  }
+}
+
+function signOutSupabaseSession(): void {
+  if (!canSyncWithServer()) return;
+  try {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      void supabase.auth.signOut().catch(() => {});
+    }
+    void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+  } catch {
+    // Non-fatal
   }
 }
 
@@ -197,19 +225,7 @@ const DEFAULT_CERT_CONFIG: CertificateConfig = {
   elements: CERTIFICATE_TEMPLATES[0].config.elements.map((e) => ({ ...e })),
 };
 
-export interface OrganizerAccount {
-  id: string;
-  email: string;
-  password: string;
-  name: string;
-  institution: string;
-  plan: "single" | "pro" | "enterprise";
-  subscriptionStatus: "pending_payment" | "verified";
-  paymentOrderId?: string;
-  paymentId?: string;
-  paidAt?: string;
-  createdAt: string;
-}
+export type { OrganizerAccount };
 
 interface FestraStore {
   // Authentication State (Organizer)
@@ -223,6 +239,18 @@ interface FestraStore {
     plan: "single" | "pro" | "enterprise";
   }) => { ok: boolean; error?: string };
   loginAccount: (email: string, password: string) => { ok: boolean; error?: string };
+  setOrganizerSession: (
+    organizer: Omit<OrganizerAccount, "password">,
+    workspace?: {
+      events?: Event[];
+      teams?: RegisteredTeam[];
+      submissions?: MilestoneSubmission[];
+      rubrics?: RubricDimension[];
+      judgeScores?: JudgeScore[];
+      finalizedLeaderboards?: Record<string, boolean>;
+    },
+    navigateToDashboard?: boolean
+  ) => void;
   updateAccountPlan: (plan: "single" | "pro" | "enterprise") => void;
   verifyAccountSubscription: (payload: {
     plan?: "single" | "pro" | "enterprise";
@@ -421,6 +449,36 @@ export const useStore = create<FestraStore>()(
         });
         return { ok: true };
       },
+      setOrganizerSession: (organizer, workspace, navigateToDashboard = true) => {
+        if (workspace) {
+          get().mergeServerWorkspace(workspace, "organizer");
+        }
+        const currentEvents = get().events;
+        const ownedEvents = getOrganizerEvents(currentEvents, organizer.id);
+        set((state) => {
+          const exists = state.accounts.some((a) => a.id === organizer.id || a.email.toLowerCase() === organizer.email.toLowerCase());
+          const updatedAccounts = exists
+            ? state.accounts.map((a) =>
+                a.id === organizer.id || a.email.toLowerCase() === organizer.email.toLowerCase()
+                  ? { ...a, ...organizer }
+                  : a
+              )
+            : [...state.accounts, { ...organizer, password: "" }];
+
+          return {
+            accounts: updatedAccounts,
+            currentUser: organizer,
+            ...(navigateToDashboard
+              ? {
+                  viewMode: "dashboard" as const,
+                  activeSection:
+                    state.activeSection === "scanner" ? ("scanner" as const) : ("events" as const),
+                  selectedEventId: ownedEvents[0]?.id || "",
+                }
+              : {}),
+          };
+        });
+      },
       updateAccountPlan: (plan) => {
         const user = get().currentUser;
         if (!user) return;
@@ -430,6 +488,12 @@ export const useStore = create<FestraStore>()(
             a.id === user.id ? { ...a, plan } : a
           ),
         }));
+        syncOrganizerAuth({
+          action: "updatePlan",
+          organizerId: user.id,
+          email: user.email,
+          plan,
+        });
       },
       verifyAccountSubscription: ({ plan, orderId, paymentId, paidAt }) => {
         const user = get().currentUser;
@@ -458,9 +522,19 @@ export const useStore = create<FestraStore>()(
               : a
           ),
         }));
+        syncOrganizerAuth({
+          action: "verifySubscription",
+          organizerId: user.id,
+          email: user.email,
+          plan: updatedPlan,
+          orderId,
+          paymentId,
+          paidAt: verifiedAt,
+        });
       },
       logout: () => {
         set({ currentUser: null, viewMode: "landing", selectedEventId: "" });
+        signOutSupabaseSession();
       },
 
       currentParticipant: null,
@@ -486,6 +560,7 @@ export const useStore = create<FestraStore>()(
       },
       logoutParticipant: () => {
         set({ currentParticipant: null });
+        signOutSupabaseSession();
       },
 
       viewMode: "landing",

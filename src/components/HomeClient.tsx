@@ -80,6 +80,9 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     setActiveSection,
     setSelectedEventId,
     currentUser,
+    setOrganizerSession,
+    currentParticipant,
+    setParticipantSession,
   } = useStore();
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
@@ -87,6 +90,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   const [qrInitialEventId, setQrInitialEventId] = useState<string | null>(null);
 
   const prevViewModeRef = useRef(viewMode);
+  const sessionSyncedRef = useRef(false);
 
   const applyBrowserUrl = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -110,6 +114,57 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       window.removeEventListener("popstate", applyBrowserUrl);
     };
   }, [applyBrowserUrl]);
+
+  // Hydrate authenticated Supabase / Google OAuth session on mount
+  useEffect(() => {
+    if (typeof window === "undefined" || sessionSyncedRef.current) return;
+    if (typeof process !== "undefined" && process.env?.VITEST) return;
+    sessionSyncedRef.current = true;
+
+    const url = new URL(window.location.href);
+    const oauthRole = url.searchParams.get("oauth");
+    if (!oauthRole && currentUser && currentParticipant) return;
+
+    const roleQuery =
+      oauthRole === "participant" || oauthRole === "organizer"
+        ? `?role=${oauthRole}`
+        : "";
+
+    void (async () => {
+      try {
+        const res = await fetch(`/api/auth/session${roleQuery}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data?.authenticated) return;
+
+        if (data.role === "participant" && data.participant) {
+          setParticipantSession(
+            data.participant,
+            data.teams || [],
+            data.submissions || []
+          );
+          if (oauthRole === "participant") {
+            setViewMode("portal");
+          }
+        } else if (data.role === "organizer" && data.organizer) {
+          setOrganizerSession(
+            data.organizer,
+            data.organizerWorkspace,
+            Boolean(oauthRole === "organizer" || !currentUser)
+          );
+        }
+
+        if (oauthRole) {
+          url.searchParams.delete("oauth");
+          window.history.replaceState({}, "", url.pathname + url.search);
+        }
+      } catch {
+        // Non-fatal in offline mode
+      }
+    })();
+  }, [currentUser, currentParticipant, setOrganizerSession, setParticipantSession, setViewMode]);
 
   // Keep events, registrations & attendance synchronized across PC and mobile devices
   useEffect(() => {

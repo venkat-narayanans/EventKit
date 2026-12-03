@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
+import {
+  startGoogleOAuth,
+  syncSupabaseEmailLogin,
+  syncSupabaseEmailSignup,
+} from "@/lib/authClient";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import {
   ShieldCheck,
   QrCode,
@@ -29,6 +35,7 @@ export const LandingPage: React.FC = () => {
     currentUser,
     registerAccount,
     loginAccount,
+    setOrganizerSession,
     logout,
     currentParticipant,
     setParticipantSession,
@@ -46,6 +53,7 @@ export const LandingPage: React.FC = () => {
   const [authTab, setAuthTab] = useState<"signup" | "login">("signup");
   const [selectedPlan, setSelectedPlan] = useState<"single" | "pro" | "enterprise">("pro");
   const [isParticipantAuthLoading, setIsParticipantAuthLoading] = useState(false);
+  const [isGoogleAuthLoading, setIsGoogleAuthLoading] = useState(false);
 
   // Create Account Form State
   const [signupOrg, setSignupOrg] = useState("");
@@ -57,6 +65,33 @@ export const LandingPage: React.FC = () => {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("auth_error");
+    if (err) {
+      setAuthError(err);
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("auth_error");
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
+      const authEl = document.getElementById("auth");
+      if (authEl) authEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setIsGoogleAuthLoading(true);
+    try {
+      const res = await startGoogleOAuth(authRole, selectedPlan);
+      if (!res.ok) {
+        setAuthError(res.error || "Could not start Google Sign-In.");
+      }
+    } finally {
+      setIsGoogleAuthLoading(false);
+    }
+  };
 
   const goToAuth = (tab: "signup" | "login", plan?: "single" | "pro" | "enterprise") => {
     setAuthTab(tab);
@@ -108,6 +143,13 @@ export const LandingPage: React.FC = () => {
           setAuthError(data.error || "Could not create participant account.");
           return;
         }
+        void syncSupabaseEmailSignup({
+          email: signupEmail,
+          password: signupPassword,
+          name: signupName,
+          institution: signupOrg,
+          role: "participant",
+        });
         setParticipantSession(data.participant, data.teams || [], data.submissions || []);
         setViewMode("portal");
         pushAppUrl({ view: "portal" });
@@ -119,15 +161,46 @@ export const LandingPage: React.FC = () => {
       return;
     }
 
-    const res = registerAccount({
-      email: signupEmail,
-      password: signupPassword,
-      name: signupName,
-      institution: signupOrg,
-      plan: selectedPlan,
-    });
-    if (!res.ok) {
-      setAuthError(res.error || "Could not create account.");
+    setIsParticipantAuthLoading(true);
+    try {
+      const res = await fetch("/api/auth/organizer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "register",
+          email: signupEmail,
+          password: signupPassword,
+          name: signupName,
+          institution: signupOrg,
+          plan: selectedPlan,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.organizer) {
+        setAuthError(data.error || "Could not create account.");
+        return;
+      }
+      void syncSupabaseEmailSignup({
+        email: signupEmail,
+        password: signupPassword,
+        name: signupName,
+        institution: signupOrg,
+        role: "organizer",
+      });
+      setOrganizerSession(data.organizer);
+    } catch {
+      const localRes = registerAccount({
+        email: signupEmail,
+        password: signupPassword,
+        name: signupName,
+        institution: signupOrg,
+        plan: selectedPlan,
+      });
+      if (!localRes.ok) {
+        setAuthError(localRes.error || "Could not create account.");
+      }
+    } finally {
+      setIsParticipantAuthLoading(false);
     }
   };
 
@@ -156,6 +229,7 @@ export const LandingPage: React.FC = () => {
           setAuthError(data.error || "Invalid participant email or password.");
           return;
         }
+        void syncSupabaseEmailLogin(loginEmail, loginPassword);
         setParticipantSession(data.participant, data.teams || [], data.submissions || []);
         setViewMode("portal");
         pushAppUrl({ view: "portal" });
@@ -167,9 +241,54 @@ export const LandingPage: React.FC = () => {
       return;
     }
 
-    const res = loginAccount(loginEmail, loginPassword);
-    if (!res.ok) {
-      setAuthError(res.error || "Invalid email or password.");
+    setIsParticipantAuthLoading(true);
+    try {
+      const res = await fetch("/api/auth/organizer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login",
+          email: loginEmail,
+          password: loginPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.organizer) {
+        void syncSupabaseEmailLogin(loginEmail, loginPassword);
+        setOrganizerSession(data.organizer, data.workspace);
+        return;
+      }
+
+      // Fallback for legacy browser-only accounts created before server sync
+      const localRes = loginAccount(loginEmail, loginPassword);
+      if (localRes.ok) {
+        const loggedUser = useStore.getState().currentUser;
+        if (loggedUser) {
+          void fetch("/api/auth/organizer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "register",
+              id: loggedUser.id,
+              email: loggedUser.email,
+              password: loginPassword,
+              name: loggedUser.name,
+              institution: loggedUser.institution,
+              plan: loggedUser.plan,
+            }),
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      setAuthError(data.error || "Invalid email or password.");
+    } catch {
+      const localRes = loginAccount(loginEmail, loginPassword);
+      if (!localRes.ok) {
+        setAuthError(localRes.error || "Invalid email or password.");
+      }
+    } finally {
+      setIsParticipantAuthLoading(false);
     }
   };
 
@@ -746,6 +865,25 @@ export const LandingPage: React.FC = () => {
               {authError}
             </div>
           )}
+
+          <div className="space-y-3">
+            <GoogleSignInButton
+              onClick={handleGoogleSignIn}
+              disabled={isGoogleAuthLoading || isParticipantAuthLoading}
+              label={
+                authRole === "participant"
+                  ? "Continue with Google as Participant"
+                  : "Continue with Google as Organizer"
+              }
+            />
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-slate-200" />
+              <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                or with email
+              </span>
+              <div className="flex-grow border-t border-slate-200" />
+            </div>
+          </div>
 
           {/* TAB 1: CREATE ACCOUNT */}
           {authTab === "signup" && (

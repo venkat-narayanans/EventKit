@@ -3,6 +3,12 @@
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { ParticipantAccount, RegisteredTeam, MilestoneSubmission } from "@/types";
+import {
+  startGoogleOAuth,
+  syncSupabaseEmailLogin,
+  syncSupabaseEmailSignup,
+} from "@/lib/authClient";
+import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { X, User, Building, Mail, Lock, Loader2, ShieldCheck } from "lucide-react";
 
 interface ParticipantAuthModalProps {
@@ -24,8 +30,22 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setIsGoogleLoading(true);
+    try {
+      const res = await startGoogleOAuth("participant");
+      if (!res.ok) {
+        setError(res.error || "Could not start Google Sign-In.");
+      }
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +74,18 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
       if (!res.ok || !data.ok || !data.participant) {
         setError(data.error || "Authentication failed.");
         return;
+      }
+
+      if (tab === "signup") {
+        void syncSupabaseEmailSignup({
+          email,
+          password,
+          name,
+          institution: college,
+          role: "participant",
+        });
+      } else {
+        void syncSupabaseEmailLogin(email, password);
       }
 
       setParticipantSession(data.participant, data.teams || [], data.submissions || []);
@@ -124,6 +156,21 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
             {error}
           </div>
         )}
+
+        <div className="space-y-3">
+          <GoogleSignInButton
+            onClick={handleGoogleSignIn}
+            disabled={isGoogleLoading || isSubmitting}
+            label="Continue with Google"
+          />
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              or with email
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {tab === "signup" && (

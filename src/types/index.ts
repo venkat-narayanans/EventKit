@@ -30,6 +30,21 @@ export interface ParticipantAccount {
   createdAt: string;
 }
 
+export interface OrganizerAccount {
+  id: string;
+  email: string;
+  password: string;
+  name: string;
+  institution: string;
+  plan: "single" | "pro" | "enterprise";
+  subscriptionStatus: "pending_payment" | "verified";
+  paymentOrderId?: string;
+  paymentId?: string;
+  paidAt?: string;
+  authProvider?: "email" | "google";
+  createdAt: string;
+}
+
 export interface Event {
   id: string;
   ownerId?: string;
