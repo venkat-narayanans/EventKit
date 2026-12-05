@@ -14,11 +14,15 @@ import {
   TeamMember,
 } from "@/types";
 import {
-  hashPassword,
-  verifyPassword,
   isValidEmail,
   stripControlChars,
 } from "./security";
+import {
+  hashServerPassword,
+  verifyServerPassword,
+  needsPasswordRehash,
+  validatePasswordStrength,
+} from "./serverSecurity";
 
 export interface ServerWorkspaceState {
   events: Event[];
@@ -145,14 +149,26 @@ export async function ensureServerWorkspaceHydrated(): Promise<void> {
     try {
       const { data, error } = await supabase
         .from("app_workspace_state")
-        .select("payload")
-        .eq("id", "default")
-        .maybeSingle();
+        .select("id, payload")
+        .in("id", ["default", "auth_accounts"]);
 
-      if (!error && data?.payload && typeof data.payload === "object") {
-        globalForWorkspace.__festraServerWorkspace = normalizeWorkspacePayload(
-          data.payload as Partial<ServerWorkspaceState>
-        );
+      if (!error && Array.isArray(data)) {
+        const defaultRow = data.find((r) => r.id === "default");
+        const authRow = data.find((r) => r.id === "auth_accounts");
+        const basePayload =
+          (defaultRow?.payload as Partial<ServerWorkspaceState> | undefined) || {};
+        const authPayload =
+          (authRow?.payload as Partial<ServerWorkspaceState> | undefined) || {};
+
+        globalForWorkspace.__festraServerWorkspace = normalizeWorkspacePayload({
+          ...basePayload,
+          organizers: Array.isArray(authPayload.organizers)
+            ? authPayload.organizers
+            : basePayload.organizers,
+          participants: Array.isArray(authPayload.participants)
+            ? authPayload.participants
+            : basePayload.participants,
+        });
         globalForWorkspace.__festraRemoteHydrated = true;
       }
     } catch {
@@ -165,7 +181,12 @@ export async function ensureServerWorkspaceHydrated(): Promise<void> {
   return globalForWorkspace.__festraRemoteHydratePromise;
 }
 
-function enqueueRemotePersist(next: ServerWorkspaceState): void {
+type PersistScope = "workspace" | "auth" | "both";
+
+function enqueueRemotePersist(
+  next: ServerWorkspaceState,
+  scope: PersistScope = "workspace"
+): void {
   const supabase = getSupabaseAdminClient();
   if (!supabase) return;
 
@@ -174,14 +195,46 @@ function enqueueRemotePersist(next: ServerWorkspaceState): void {
     .catch(() => {})
     .then(async () => {
       try {
-        await supabase.from("app_workspace_state").upsert(
-          {
+        const now = new Date().toISOString();
+        const rows: Array<{
+          id: string;
+          payload: Record<string, unknown>;
+          updated_at: string;
+        }> = [];
+
+        if (scope === "workspace" || scope === "both") {
+          rows.push({
             id: "default",
-            payload: next,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "id" }
-        );
+            payload: {
+              events: next.events,
+              deletedEventIds: next.deletedEventIds,
+              teams: next.teams,
+              submissions: next.submissions,
+              rubrics: next.rubrics,
+              judgeScores: next.judgeScores,
+              finalizedLeaderboards: next.finalizedLeaderboards,
+              certificateIndex: next.certificateIndex,
+            },
+            updated_at: now,
+          });
+        }
+
+        if (scope === "auth" || scope === "both") {
+          rows.push({
+            id: "auth_accounts",
+            payload: {
+              organizers: next.organizers,
+              participants: next.participants,
+            },
+            updated_at: now,
+          });
+        }
+
+        if (rows.length > 0) {
+          await supabase
+            .from("app_workspace_state")
+            .upsert(rows, { onConflict: "id" });
+        }
       } catch {
         // Non-fatal fallback; memory + tmp state stay live
       }
@@ -203,10 +256,13 @@ export function getServerWorkspace(): ServerWorkspaceState {
   return globalForWorkspace.__festraServerWorkspace;
 }
 
-function saveState(next: ServerWorkspaceState): ServerWorkspaceState {
+function saveState(
+  next: ServerWorkspaceState,
+  scope: PersistScope = "workspace"
+): ServerWorkspaceState {
   globalForWorkspace.__festraServerWorkspace = next;
   writeToDisk(next);
-  enqueueRemotePersist(next);
+  enqueueRemotePersist(next, scope);
   return next;
 }
 
@@ -575,11 +631,9 @@ export function registerServerParticipant(data: {
   if (!isValidEmail(normalizedEmail)) {
     return { ok: false, error: "Please enter a valid email address." };
   }
-  if (!data.password || data.password.length < 6 || data.password.length > 128) {
-    return {
-      ok: false,
-      error: "Password must be between 6 and 128 characters.",
-    };
+  const pwCheck = validatePasswordStrength(data.password, normalizedEmail);
+  if (!pwCheck.valid) {
+    return { ok: false, error: pwCheck.error || "Invalid password." };
   }
   const cleanName = stripControlChars(data.name, 120).trim();
   const cleanCollege = stripControlChars(data.college, 160).trim();
@@ -601,22 +655,27 @@ export function registerServerParticipant(data: {
   const account: ParticipantAccount = {
     id: `part-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     email: normalizedEmail,
-    password: hashPassword(data.password),
+    password: hashServerPassword(data.password),
     name: cleanName,
     college: cleanCollege,
+    authProvider: "email",
+    passwordConfigured: true,
     createdAt: new Date().toISOString(),
   };
 
-  saveState({
-    ...current,
-    participants: [...current.participants, account],
-  });
+  saveState(
+    {
+      ...current,
+      participants: [...current.participants, account],
+    },
+    "auth"
+  );
 
   const { password: _pw, ...safeParticipant } = account;
   const ws = getParticipantWorkspaceSnapshot(account.id, account.email);
   return {
     ok: true,
-    participant: safeParticipant,
+    participant: { ...safeParticipant, passwordConfigured: true },
     teams: ws.teams,
     submissions: ws.submissions,
   };
@@ -647,15 +706,35 @@ export function loginServerParticipant(
       error: "This participant account uses Google Sign-In. Click 'Continue with Google' to log in.",
     };
   }
-  if (!verifyPassword(password, match.password)) {
+  if (!verifyServerPassword(password, match.password)) {
     return { ok: false, error: "Invalid participant email or password." };
   }
 
-  const { password: _pw, ...safeParticipant } = match;
-  const ws = getParticipantWorkspaceSnapshot(match.id, match.email);
+  let effectiveMatch = match;
+  if (needsPasswordRehash(match.password) || !match.passwordConfigured) {
+    effectiveMatch = {
+      ...match,
+      password: needsPasswordRehash(match.password)
+        ? hashServerPassword(password)
+        : match.password,
+      passwordConfigured: true,
+    };
+    saveState(
+      {
+        ...current,
+        participants: current.participants.map((p) =>
+          p.id === match.id ? effectiveMatch : p
+        ),
+      },
+      "auth"
+    );
+  }
+
+  const { password: _pw, ...safeParticipant } = effectiveMatch;
+  const ws = getParticipantWorkspaceSnapshot(effectiveMatch.id, effectiveMatch.email);
   return {
     ok: true,
-    participant: safeParticipant,
+    participant: { ...safeParticipant, passwordConfigured: true },
     teams: ws.teams,
     submissions: ws.submissions,
   };
@@ -692,6 +771,30 @@ export function lookupServerCertificateByCode(
   );
 }
 
+function sanitizeOrganizer(
+  org: OrganizerAccount
+): Omit<OrganizerAccount, "password"> {
+  const { password, ...rest } = org;
+  return {
+    ...rest,
+    passwordConfigured: Boolean(org.passwordConfigured ?? password),
+  };
+}
+
+export function getServerOrganizerByIdentity(identity: {
+  organizerId?: string;
+  email?: string;
+}): Omit<OrganizerAccount, "password"> | null {
+  const current = getServerWorkspace();
+  const normalizedEmail = (identity.email || "").trim().toLowerCase();
+  const match = current.organizers.find(
+    (a) =>
+      (identity.organizerId && a.id === identity.organizerId) ||
+      (normalizedEmail && a.email.toLowerCase() === normalizedEmail)
+  );
+  return match ? sanitizeOrganizer(match) : null;
+}
+
 export function registerServerOrganizer(data: {
   id?: string;
   email: string;
@@ -709,11 +812,9 @@ export function registerServerOrganizer(data: {
   if (!isValidEmail(normalizedEmail)) {
     return { ok: false, error: "Please enter a valid email address." };
   }
-  if (!data.password || data.password.length < 6 || data.password.length > 128) {
-    return {
-      ok: false,
-      error: "Password must be between 6 and 128 characters.",
-    };
+  const pwCheck = validatePasswordStrength(data.password, normalizedEmail);
+  if (!pwCheck.valid) {
+    return { ok: false, error: pwCheck.error || "Invalid password." };
   }
   const cleanName = stripControlChars(data.name, 120).trim();
   const cleanInstitution = stripControlChars(data.institution, 160).trim();
@@ -735,22 +836,25 @@ export function registerServerOrganizer(data: {
   const account: OrganizerAccount = {
     id: data.id?.trim() || `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     email: normalizedEmail,
-    password: hashPassword(data.password),
+    password: hashServerPassword(data.password),
     name: cleanName,
     institution: cleanInstitution,
     plan: data.plan || "pro",
     subscriptionStatus: "pending_payment",
     authProvider: "email",
+    passwordConfigured: true,
     createdAt: new Date().toISOString(),
   };
 
-  saveState({
-    ...current,
-    organizers: [...current.organizers, account],
-  });
+  saveState(
+    {
+      ...current,
+      organizers: [...current.organizers, account],
+    },
+    "auth"
+  );
 
-  const { password: _pw, ...safeOrganizer } = account;
-  return { ok: true, organizer: safeOrganizer };
+  return { ok: true, organizer: sanitizeOrganizer(account) };
 }
 
 export function loginServerOrganizer(
@@ -780,16 +884,86 @@ export function loginServerOrganizer(
       error: "This account uses Google Sign-In. Click 'Continue with Google' to log in.",
     };
   }
-  if (!verifyPassword(password, match.password)) {
+  if (!verifyServerPassword(password, match.password)) {
     return { ok: false, error: "Invalid email or password." };
   }
 
-  const { password: _pw, ...safeOrganizer } = match;
+  let effectiveMatch = match;
+  if (needsPasswordRehash(match.password) || !match.passwordConfigured) {
+    effectiveMatch = {
+      ...match,
+      password: needsPasswordRehash(match.password)
+        ? hashServerPassword(password)
+        : match.password,
+      passwordConfigured: true,
+    };
+    saveState(
+      {
+        ...current,
+        organizers: current.organizers.map((a) =>
+          a.id === match.id ? effectiveMatch : a
+        ),
+      },
+      "auth"
+    );
+  }
+
   return {
     ok: true,
-    organizer: safeOrganizer,
-    workspace: getOrganizerWorkspaceSnapshot(match.id),
+    organizer: sanitizeOrganizer(effectiveMatch),
+    workspace: getOrganizerWorkspaceSnapshot(effectiveMatch.id),
   };
+}
+
+export function completeServerOrganizerSetup(payload: {
+  organizerId?: string;
+  email: string;
+  name: string;
+  institution: string;
+  password: string;
+  plan?: "single" | "pro" | "enterprise";
+}):
+  | { ok: true; organizer: Omit<OrganizerAccount, "password"> }
+  | { ok: false; error: string } {
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const pwCheck = validatePasswordStrength(payload.password, normalizedEmail);
+  if (!pwCheck.valid) {
+    return { ok: false, error: pwCheck.error || "Invalid password." };
+  }
+  const cleanName = stripControlChars(payload.name, 120).trim();
+  const cleanInstitution = stripControlChars(payload.institution, 160).trim();
+  if (!cleanName || !cleanInstitution) {
+    return { ok: false, error: "Organizer name and institution are required." };
+  }
+
+  const current = getServerWorkspace();
+  const match = current.organizers.find(
+    (a) =>
+      (payload.organizerId && a.id === payload.organizerId) ||
+      a.email.toLowerCase() === normalizedEmail
+  );
+  if (!match) {
+    return { ok: false, error: "Organizer account not found." };
+  }
+
+  const updated: OrganizerAccount = {
+    ...match,
+    name: cleanName,
+    institution: cleanInstitution,
+    plan: payload.plan || match.plan,
+    password: hashServerPassword(payload.password),
+    passwordConfigured: true,
+  };
+
+  saveState(
+    {
+      ...current,
+      organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
+    },
+    "auth"
+  );
+
+  return { ok: true, organizer: sanitizeOrganizer(updated) };
 }
 
 export function verifyServerOrganizerSubscription(payload: {
@@ -818,13 +992,15 @@ export function verifyServerOrganizerSubscription(payload: {
     paidAt: payload.paidAt || new Date().toISOString(),
   };
 
-  saveState({
-    ...current,
-    organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
-  });
+  saveState(
+    {
+      ...current,
+      organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
+    },
+    "auth"
+  );
 
-  const { password: _pw, ...safeOrganizer } = updated;
-  return safeOrganizer;
+  return sanitizeOrganizer(updated);
 }
 
 export function updateServerOrganizerPlan(payload: {
@@ -846,13 +1022,15 @@ export function updateServerOrganizerPlan(payload: {
     plan: payload.plan,
   };
 
-  saveState({
-    ...current,
-    organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
-  });
+  saveState(
+    {
+      ...current,
+      organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
+    },
+    "auth"
+  );
 
-  const { password: _pw, ...safeOrganizer } = updated;
-  return safeOrganizer;
+  return sanitizeOrganizer(updated);
 }
 
 export function upsertOAuthServerOrganizer(data: {
@@ -875,15 +1053,24 @@ export function upsertOAuthServerOrganizer(data: {
       ...existing,
       name: cleanName || existing.name,
       authProvider: data.authProvider || existing.authProvider || "google",
+      passwordConfigured: Boolean(existing.passwordConfigured ?? existing.password),
     };
-    if (updated.name !== existing.name || updated.authProvider !== existing.authProvider) {
-      saveState({
-        ...current,
-        organizers: current.organizers.map((a) => (a.id === existing.id ? updated : a)),
-      });
+    if (
+      updated.name !== existing.name ||
+      updated.authProvider !== existing.authProvider ||
+      updated.passwordConfigured !== existing.passwordConfigured
+    ) {
+      saveState(
+        {
+          ...current,
+          organizers: current.organizers.map((a) =>
+            a.id === existing.id ? updated : a
+          ),
+        },
+        "auth"
+      );
     }
-    const { password: _pw, ...safeExisting } = updated;
-    return safeExisting;
+    return sanitizeOrganizer(updated);
   }
 
   const fallbackName =
@@ -891,7 +1078,7 @@ export function upsertOAuthServerOrganizer(data: {
     normalizedEmail.split("@")[0] ||
     "Campus Organizer";
   const cleanInstitution =
-    stripControlChars(data.institution || "", 160).trim() || "Campus Organizer";
+    stripControlChars(data.institution || "", 160).trim() || "";
 
   const created: OrganizerAccount = {
     id: data.supabaseUserId
@@ -904,16 +1091,19 @@ export function upsertOAuthServerOrganizer(data: {
     plan: data.plan || "pro",
     subscriptionStatus: "pending_payment",
     authProvider: data.authProvider || "google",
+    passwordConfigured: false,
     createdAt: new Date().toISOString(),
   };
 
-  saveState({
-    ...current,
-    organizers: [...current.organizers, created],
-  });
+  saveState(
+    {
+      ...current,
+      organizers: [...current.organizers, created],
+    },
+    "auth"
+  );
 
-  const { password: _pw, ...safeCreated } = created;
-  return safeCreated;
+  return sanitizeOrganizer(created);
 }
 
 export function upsertOAuthServerParticipant(data: {
@@ -933,10 +1123,13 @@ export function upsertOAuthServerParticipant(data: {
   );
 
   if (existing) {
-    const { password: _pw, ...safeParticipant } = existing;
+    const { password, ...safeParticipant } = existing;
     const ws = getParticipantWorkspaceSnapshot(existing.id, existing.email);
     return {
-      participant: safeParticipant,
+      participant: {
+        ...safeParticipant,
+        passwordConfigured: Boolean(existing.passwordConfigured ?? password),
+      },
       teams: ws.teams,
       submissions: ws.submissions,
     };
@@ -957,18 +1150,23 @@ export function upsertOAuthServerParticipant(data: {
     password: "",
     name: fallbackName,
     college: cleanCollege,
+    authProvider: "google",
+    passwordConfigured: false,
     createdAt: new Date().toISOString(),
   };
 
-  saveState({
-    ...current,
-    participants: [...current.participants, created],
-  });
+  saveState(
+    {
+      ...current,
+      participants: [...current.participants, created],
+    },
+    "auth"
+  );
 
   const { password: _pw, ...safeCreated } = created;
   const ws = getParticipantWorkspaceSnapshot(created.id, created.email);
   return {
-    participant: safeCreated,
+    participant: { ...safeCreated, passwordConfigured: false },
     teams: ws.teams,
     submissions: ws.submissions,
   };
@@ -987,5 +1185,5 @@ export function resetServerWorkspace(): void {
     participants: [],
     certificateIndex: [],
   };
-  saveState(empty);
+  saveState(empty, "both");
 }

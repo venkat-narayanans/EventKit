@@ -11,9 +11,21 @@ import {
   stripControlChars,
   verifySameOrigin,
 } from "@/lib/security";
+import {
+  auditSecurityEvent,
+  maskEmail,
+  readVerifiedCookieSession,
+} from "@/lib/serverSecurity";
+import {
+  ensureServerWorkspaceHydrated,
+  flushServerWorkspaceToRemote,
+  verifyServerOrganizerSubscription,
+} from "@/lib/serverStore";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
+    auditSecurityEvent("payment_verify_csrf_blocked", { ip: getClientIp(request) });
     return NextResponse.json(
       { ok: false, error: "Invalid request origin." },
       { status: 403 }
@@ -23,6 +35,7 @@ export async function POST(request: Request) {
   const ip = getClientIp(request);
   const rate = checkRateLimit(`verify-payment:${ip}`, 20, 60_000);
   if (!rate.allowed) {
+    auditSecurityEvent("payment_verify_rate_limited", { ip });
     return NextResponse.json(
       { ok: false, error: "Too many verification attempts. Please wait a minute." },
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
@@ -36,6 +49,8 @@ export async function POST(request: Request) {
       razorpayPaymentId?: string;
       razorpaySignature?: string;
       sandboxToken?: string;
+      organizerId?: string;
+      email?: string;
     };
 
     if (!body.plan || !(body.plan in PLAN_CATALOG)) {
@@ -59,8 +74,9 @@ export async function POST(request: Request) {
     }
 
     const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+    let verifiedMode: "razorpay" | "sandbox" = "razorpay";
+    let finalPaymentId = paymentId;
 
-    // Live Razorpay signature verification
     if (keySecret) {
       if (!paymentId || !signature) {
         return NextResponse.json(
@@ -73,57 +89,94 @@ export async function POST(request: Request) {
       }
 
       if (!verifyRazorpayCheckoutSignature(orderId, paymentId, signature, keySecret)) {
+        auditSecurityEvent("payment_verify_bad_signature", { ip, plan: planKey });
         return NextResponse.json(
           { ok: false, error: "Invalid Razorpay payment signature." },
           { status: 401 }
         );
       }
+      verifiedMode = "razorpay";
+    } else {
+      const allowTestSandbox =
+        process.env.NODE_ENV !== "production" ||
+        process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
 
-      return NextResponse.json({
-        ok: true,
-        verified: true,
-        mode: "razorpay",
-        plan: planKey,
-        orderId,
-        paymentId,
-        verifiedAt: new Date().toISOString(),
-      });
+      if (!allowTestSandbox) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Payment verification secret (RAZORPAY_KEY_SECRET) is not configured.",
+          },
+          { status: 503 }
+        );
+      }
+
+      if (
+        !orderId.startsWith("order_sandbox_") ||
+        !verifySandboxCheckoutSignature(orderId, planKey, sandboxToken)
+      ) {
+        auditSecurityEvent("payment_verify_bad_sandbox_token", { ip, plan: planKey });
+        return NextResponse.json(
+          { ok: false, error: "Invalid local test payment verification token." },
+          { status: 401 }
+        );
+      }
+      verifiedMode = "sandbox";
+      finalPaymentId = paymentId || `pay_sandbox_${Date.now()}`;
     }
 
-    const allowTestSandbox =
-      process.env.NODE_ENV !== "production" ||
-      process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
+    const verifiedAt = new Date().toISOString();
 
-    // Fail closed in production if secret key is missing
-    if (!allowTestSandbox) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "Payment verification secret (RAZORPAY_KEY_SECRET) is not configured.",
-        },
-        { status: 503 }
-      );
+    // Persist verified status atomically on server Postgres BEFORE responding
+    const cookieSession = readVerifiedCookieSession();
+    let supabaseEmail: string | undefined;
+    try {
+      const sb = createSupabaseServerClient();
+      if (sb) {
+        const { data } = await sb.auth.getUser();
+        supabaseEmail = data?.user?.email || undefined;
+      }
+    } catch {
+      // Cookie context unavailable in unit tests
     }
 
-    // Non-production local test checkout verification
-    if (
-      !orderId.startsWith("order_sandbox_") ||
-      !verifySandboxCheckoutSignature(orderId, planKey, sandboxToken)
-    ) {
-      return NextResponse.json(
-        { ok: false, error: "Invalid local test payment verification token." },
-        { status: 401 }
-      );
-    }
+    const targetOrganizerId =
+      cookieSession?.role === "organizer"
+        ? cookieSession.userId
+        : stripControlChars(body.organizerId, 128) || undefined;
+    const targetEmail =
+      (cookieSession?.role === "organizer" ? cookieSession.email : undefined) ||
+      supabaseEmail ||
+      stripControlChars(body.email, 160) ||
+      undefined;
+
+    await ensureServerWorkspaceHydrated();
+    const updatedOrganizer = verifyServerOrganizerSubscription({
+      organizerId: targetOrganizerId,
+      email: targetEmail,
+      plan: planKey,
+      orderId,
+      paymentId: finalPaymentId,
+      paidAt: verifiedAt,
+    });
+    await flushServerWorkspaceToRemote();
+
+    auditSecurityEvent("payment_verified", {
+      mode: verifiedMode,
+      plan: planKey,
+      email: maskEmail(targetEmail),
+      persisted: Boolean(updatedOrganizer),
+    });
 
     return NextResponse.json({
       ok: true,
       verified: true,
-      mode: "sandbox",
+      mode: verifiedMode,
       plan: planKey,
       orderId,
-      paymentId: paymentId || `pay_sandbox_${Date.now()}`,
-      verifiedAt: new Date().toISOString(),
+      paymentId: finalPaymentId,
+      verifiedAt,
+      organizer: updatedOrganizer,
     });
   } catch {
     return NextResponse.json(

@@ -63,6 +63,13 @@ const PaymentGateScreen = dynamic(
     ),
   { ssr: false }
 );
+const OrganizerAccountSetupScreen = dynamic(
+  () =>
+    import("@/components/organizer/OrganizerAccountSetupScreen").then(
+      (m) => m.OrganizerAccountSetupScreen
+    ),
+  { ssr: false }
+);
 
 interface HomeClientProps {
   initialView?: string;
@@ -244,6 +251,14 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         )}
       </>
     );
+  }
+
+  if (
+    viewMode === "dashboard" &&
+    currentUser &&
+    currentUser.passwordConfigured === false
+  ) {
+    return <OrganizerAccountSetupScreen />;
   }
 
   if (

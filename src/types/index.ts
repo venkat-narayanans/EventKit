@@ -27,6 +27,8 @@ export interface ParticipantAccount {
   password: string;
   name: string;
   college: string;
+  authProvider?: "email" | "google";
+  passwordConfigured?: boolean;
   createdAt: string;
 }
 
@@ -42,6 +44,7 @@ export interface OrganizerAccount {
   paymentId?: string;
   paidAt?: string;
   authProvider?: "email" | "google";
+  passwordConfigured?: boolean;
   createdAt: string;
 }
 

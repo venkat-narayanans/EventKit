@@ -119,8 +119,12 @@ export const LandingPage: React.FC = () => {
       setAuthError("Please fill in your institution, name, and email address.");
       return;
     }
-    if (signupPassword.length < 6) {
-      setAuthError("Password must be at least 6 characters.");
+    if (
+      signupPassword.length < 8 ||
+      !/[a-zA-Z]/.test(signupPassword) ||
+      !/[0-9]/.test(signupPassword)
+    ) {
+      setAuthError("Password must be at least 8 characters and include a letter and a number.");
       return;
     }
 
@@ -972,8 +976,8 @@ export const LandingPage: React.FC = () => {
                 <input
                   type="password"
                   required
-                  minLength={6}
-                  placeholder="Minimum 6 characters"
+                  minLength={8}
+                  placeholder="Min 8 chars, include letter & number"
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"

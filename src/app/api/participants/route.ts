@@ -7,6 +7,13 @@ import {
   registerServerParticipant,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
+import {
+  auditSecurityEvent,
+  getSessionCookieOptions,
+  maskEmail,
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+} from "@/lib/serverSecurity";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +39,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
+    auditSecurityEvent("participant_auth_csrf_blocked", { ip: getClientIp(request) });
     return NextResponse.json(
       { ok: false, error: "Invalid request origin." },
       { status: 403 }
@@ -68,15 +76,56 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
       }
       await flushServerWorkspaceToRemote();
-      return NextResponse.json(res);
+      auditSecurityEvent("participant_registered", { email: maskEmail(res.participant.email) });
+
+      const response = NextResponse.json(res);
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        signSessionToken({
+          userId: res.participant.id,
+          email: res.participant.email,
+          role: "participant",
+        }),
+        getSessionCookieOptions()
+      );
+      response.cookies.set("festra_auth_role", "participant", getSessionCookieOptions());
+      return response;
     }
 
     if (body.action === "login") {
+      const emailKey = (body.email || "").trim().toLowerCase();
+      const loginLimit = checkRateLimit(`login-part:${ip}:${emailKey}`, 8, 60_000);
+      if (!loginLimit.allowed) {
+        auditSecurityEvent("participant_login_locked", { ip, email: maskEmail(emailKey) });
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Too many failed login attempts. Please wait a minute before trying again.",
+          },
+          { status: 429, headers: { "Retry-After": String(loginLimit.retryAfterSeconds) } }
+        );
+      }
+
       const res = loginServerParticipant(body.email || "", body.password || "");
       if (!res.ok) {
+        auditSecurityEvent("participant_login_failed", { ip, email: maskEmail(emailKey) });
         return NextResponse.json({ ok: false, error: res.error }, { status: 401 });
       }
-      return NextResponse.json(res);
+      await flushServerWorkspaceToRemote();
+      auditSecurityEvent("participant_login_success", { email: maskEmail(res.participant.email) });
+
+      const response = NextResponse.json(res);
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        signSessionToken({
+          userId: res.participant.id,
+          email: res.participant.email,
+          role: "participant",
+        }),
+        getSessionCookieOptions()
+      );
+      response.cookies.set("festra_auth_role", "participant", getSessionCookieOptions());
+      return response;
     }
 
     return NextResponse.json(

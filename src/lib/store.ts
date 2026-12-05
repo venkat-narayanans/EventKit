@@ -83,7 +83,10 @@ function signOutSupabaseSession(): void {
     if (supabase) {
       void supabase.auth.signOut().catch(() => {});
     }
-    void fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
+    void fetch("/api/auth/session", {
+      method: "DELETE",
+      keepalive: true,
+    }).catch(() => {});
   } catch {
     // Non-fatal
   }
@@ -401,6 +404,8 @@ export const useStore = create<FestraStore>()(
           institution: institution.trim().slice(0, 160),
           plan,
           subscriptionStatus: "pending_payment",
+          authProvider: "email",
+          passwordConfigured: true,
           createdAt: new Date().toISOString(),
         };
         const { password: _pw, ...safeUser } = newAccount;
@@ -522,15 +527,6 @@ export const useStore = create<FestraStore>()(
               : a
           ),
         }));
-        syncOrganizerAuth({
-          action: "verifySubscription",
-          organizerId: user.id,
-          email: user.email,
-          plan: updatedPlan,
-          orderId,
-          paymentId,
-          paidAt: verifiedAt,
-        });
       },
       logout: () => {
         set({ currentUser: null, viewMode: "landing", selectedEventId: "" });

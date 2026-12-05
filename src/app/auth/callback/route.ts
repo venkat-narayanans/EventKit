@@ -6,6 +6,13 @@ import {
   upsertOAuthServerOrganizer,
   upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
+import {
+  auditSecurityEvent,
+  getSessionCookieOptions,
+  maskEmail,
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+} from "@/lib/serverSecurity";
 
 export const dynamic = "force-dynamic";
 
@@ -41,20 +48,27 @@ export async function GET(request: NextRequest) {
   const { data: userRes } = await supabase.auth.getUser();
   const user = userRes?.user;
 
+  let sessionToken: string | null = null;
+
   if (user?.email) {
     await ensureServerWorkspaceHydrated();
     const meta = (user.user_metadata || {}) as Record<string, string | undefined>;
     const fullName = meta.full_name || meta.name || user.email.split("@")[0];
 
     if (roleParam === "participant") {
-      upsertOAuthServerParticipant({
+      const ws = upsertOAuthServerParticipant({
         email: user.email,
         name: fullName,
         college: meta.institution || meta.college,
         supabaseUserId: user.id,
       });
+      sessionToken = signSessionToken({
+        userId: ws.participant.id,
+        email: ws.participant.email,
+        role: "participant",
+      });
     } else {
-      upsertOAuthServerOrganizer({
+      const org = upsertOAuthServerOrganizer({
         email: user.email,
         name: fullName,
         institution: meta.institution,
@@ -62,8 +76,17 @@ export async function GET(request: NextRequest) {
         supabaseUserId: user.id,
         authProvider: "google",
       });
+      sessionToken = signSessionToken({
+        userId: org.id,
+        email: org.email,
+        role: "organizer",
+      });
     }
     await flushServerWorkspaceToRemote();
+    auditSecurityEvent("google_oauth_callback", {
+      role: roleParam,
+      email: maskEmail(user.email),
+    });
   }
 
   const targetUrl = new URL("/", origin);
@@ -71,11 +94,10 @@ export async function GET(request: NextRequest) {
   targetUrl.searchParams.set("oauth", roleParam);
 
   const response = NextResponse.redirect(targetUrl);
-  response.cookies.set("festra_auth_role", roleParam, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  response.headers.set("Cache-Control", "no-store, max-age=0");
+  response.cookies.set("festra_auth_role", roleParam, getSessionCookieOptions());
+  if (sessionToken) {
+    response.cookies.set(SESSION_COOKIE_NAME, sessionToken, getSessionCookieOptions());
+  }
   return response;
 }

@@ -80,6 +80,7 @@ export const PaymentGateScreen: React.FC = () => {
     currentUser,
     updateAccountPlan,
     verifyAccountSubscription,
+    setOrganizerSession,
     logout,
     setViewMode,
   } = useStore();
@@ -111,7 +112,11 @@ export const PaymentGateScreen: React.FC = () => {
     const verifyRes = await fetch("/api/payments/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        organizerId: currentUser.id,
+        email: currentUser.email,
+      }),
     });
 
     const verifyJson = (await verifyRes.json()) as {
@@ -120,6 +125,7 @@ export const PaymentGateScreen: React.FC = () => {
       orderId?: string;
       paymentId?: string;
       verifiedAt?: string;
+      organizer?: Parameters<typeof setOrganizerSession>[0] | null;
       error?: string;
     };
 
@@ -133,6 +139,10 @@ export const PaymentGateScreen: React.FC = () => {
       paymentId: verifyJson.paymentId || payload.razorpayPaymentId || "",
       paidAt: verifyJson.verifiedAt,
     });
+
+    if (verifyJson.organizer) {
+      setOrganizerSession(verifyJson.organizer, undefined, true);
+    }
   };
 
   const handleStartCheckout = async () => {
@@ -438,7 +448,7 @@ export const PaymentGateScreen: React.FC = () => {
             </div>
 
             <p className="text-xs sm:text-sm text-slate-600">
-              <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> are not configured in this local environment. Authorize this server-signed test order to verify the end-to-end payment verification flow, or set live Razorpay keys in <code>.env.local</code> to open the hosted Razorpay Checkout modal.
+              Test checkout mode is enabled for verification. Authorize this server-signed test order to verify the end-to-end payment flow before connecting live Razorpay credentials.
             </p>
 
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">

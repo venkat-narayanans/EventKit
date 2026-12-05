@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { verifyRazorpaySignature } from "@/lib/payments";
+import { PlanTier, verifyRazorpaySignature } from "@/lib/payments";
+import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
+import {
+  ensureServerWorkspaceHydrated,
+  flushServerWorkspaceToRemote,
+  verifyServerOrganizerSubscription,
+} from "@/lib/serverStore";
 
 const MAX_WEBHOOK_BYTES = 262_144;
 
@@ -23,6 +29,7 @@ export async function POST(request: Request) {
   }
 
   if (!verifyRazorpaySignature(rawBody, signature, webhookSecret)) {
+    auditSecurityEvent("webhook_invalid_signature", {});
     return NextResponse.json(
       { ok: false, error: "Invalid webhook signature" },
       { status: 401 }
@@ -39,15 +46,42 @@ export async function POST(request: Request) {
             order_id?: string;
             amount?: number;
             status?: string;
+            notes?: {
+              email?: string;
+              plan?: PlanTier;
+              organizerId?: string;
+            };
           };
         };
       };
     };
 
+    const paymentEntity = event.payload?.payment?.entity;
+    const isPaidEvent =
+      event.event === "payment.captured" || event.event === "order.paid";
+    if (isPaidEvent && paymentEntity?.id && paymentEntity?.order_id) {
+      const notes = paymentEntity.notes || {};
+      if (notes.email || notes.organizerId) {
+        await ensureServerWorkspaceHydrated();
+        verifyServerOrganizerSubscription({
+          organizerId: notes.organizerId,
+          email: notes.email,
+          plan: notes.plan,
+          orderId: paymentEntity.order_id,
+          paymentId: paymentEntity.id,
+        });
+        await flushServerWorkspaceToRemote();
+        auditSecurityEvent("webhook_payment_captured", {
+          email: maskEmail(notes.email),
+          event: event.event,
+        });
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       receivedEvent: event.event || "unknown",
-      paymentId: event.payload?.payment?.entity?.id || null,
+      paymentId: paymentEntity?.id || null,
     });
   } catch {
     return NextResponse.json(

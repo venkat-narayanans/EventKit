@@ -1,18 +1,50 @@
 import { NextResponse } from "next/server";
 import {
+  completeServerOrganizerSetup,
   ensureServerWorkspaceHydrated,
   flushServerWorkspaceToRemote,
   loginServerOrganizer,
   registerServerOrganizer,
   updateServerOrganizerPlan,
-  verifyServerOrganizerSubscription,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
+import {
+  auditSecurityEvent,
+  getSessionCookieOptions,
+  maskEmail,
+  readVerifiedCookieSession,
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+} from "@/lib/serverSecurity";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+async function resolveAuthenticatedIdentity(): Promise<{
+  userId?: string;
+  email?: string;
+} | null> {
+  const cookieSession = readVerifiedCookieSession();
+  if (cookieSession?.role === "organizer") {
+    return { userId: cookieSession.userId, email: cookieSession.email };
+  }
+  try {
+    const supabase = createSupabaseServerClient();
+    if (supabase) {
+      const { data, error } = await supabase.auth.getUser();
+      if (!error && data.user?.email) {
+        return { email: data.user.email.toLowerCase() };
+      }
+    }
+  } catch {
+    // Non-cookie test context
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
+    auditSecurityEvent("organizer_auth_csrf_blocked", { ip: getClientIp(request) });
     return NextResponse.json(
       { ok: false, error: "Invalid request origin." },
       { status: 403 }
@@ -22,6 +54,7 @@ export async function POST(request: Request) {
   const ip = getClientIp(request);
   const rate = checkRateLimit(`organizer-auth:${ip}`, 30, 60_000);
   if (!rate.allowed) {
+    auditSecurityEvent("organizer_auth_rate_limited", { ip });
     return NextResponse.json(
       { ok: false, error: "Too many authentication attempts. Please wait a minute." },
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
@@ -39,9 +72,6 @@ export async function POST(request: Request) {
       name?: string;
       institution?: string;
       plan?: "single" | "pro" | "enterprise";
-      orderId?: string;
-      paymentId?: string;
-      paidAt?: string;
     };
 
     if (body.action === "register") {
@@ -57,24 +87,109 @@ export async function POST(request: Request) {
         return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
       }
       await flushServerWorkspaceToRemote();
-      return NextResponse.json(res);
+      auditSecurityEvent("organizer_registered", { email: maskEmail(res.organizer.email) });
+
+      const response = NextResponse.json(res);
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        signSessionToken({
+          userId: res.organizer.id,
+          email: res.organizer.email,
+          role: "organizer",
+        }),
+        getSessionCookieOptions()
+      );
+      response.cookies.set("festra_auth_role", "organizer", getSessionCookieOptions());
+      return response;
     }
 
     if (body.action === "login") {
+      const emailKey = (body.email || "").trim().toLowerCase();
+      const loginLimit = checkRateLimit(`login-org:${ip}:${emailKey}`, 8, 60_000);
+      if (!loginLimit.allowed) {
+        auditSecurityEvent("organizer_login_locked", { ip, email: maskEmail(emailKey) });
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Too many failed login attempts. Please wait a minute before trying again.",
+          },
+          { status: 429, headers: { "Retry-After": String(loginLimit.retryAfterSeconds) } }
+        );
+      }
+
       const res = loginServerOrganizer(body.email || "", body.password || "");
       if (!res.ok) {
+        auditSecurityEvent("organizer_login_failed", { ip, email: maskEmail(emailKey) });
         return NextResponse.json({ ok: false, error: res.error }, { status: 401 });
       }
-      return NextResponse.json(res);
+      await flushServerWorkspaceToRemote();
+      auditSecurityEvent("organizer_login_success", { email: maskEmail(res.organizer.email) });
+
+      const response = NextResponse.json(res);
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        signSessionToken({
+          userId: res.organizer.id,
+          email: res.organizer.email,
+          role: "organizer",
+        }),
+        getSessionCookieOptions()
+      );
+      response.cookies.set("festra_auth_role", "organizer", getSessionCookieOptions());
+      return response;
+    }
+
+    if (body.action === "completeSetup") {
+      const identity = await resolveAuthenticatedIdentity();
+      if (!identity?.email) {
+        return NextResponse.json(
+          { ok: false, error: "Authentication session expired. Please sign in again." },
+          { status: 401 }
+        );
+      }
+
+      const res = completeServerOrganizerSetup({
+        organizerId: identity.userId,
+        email: identity.email,
+        name: body.name || "",
+        institution: body.institution || "",
+        password: body.password || "",
+        plan: body.plan,
+      });
+      if (!res.ok) {
+        return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
+      }
+      await flushServerWorkspaceToRemote();
+      auditSecurityEvent("organizer_setup_completed", { email: maskEmail(res.organizer.email) });
+
+      const response = NextResponse.json(res);
+      response.cookies.set(
+        SESSION_COOKIE_NAME,
+        signSessionToken({
+          userId: res.organizer.id,
+          email: res.organizer.email,
+          role: "organizer",
+        }),
+        getSessionCookieOptions()
+      );
+      response.cookies.set("festra_auth_role", "organizer", getSessionCookieOptions());
+      return response;
     }
 
     if (body.action === "updatePlan") {
+      const identity = await resolveAuthenticatedIdentity();
+      if (!identity) {
+        return NextResponse.json(
+          { ok: false, error: "Unauthorized plan change." },
+          { status: 401 }
+        );
+      }
       if (!body.plan) {
         return NextResponse.json({ ok: false, error: "Missing plan." }, { status: 400 });
       }
       const updated = updateServerOrganizerPlan({
-        organizerId: body.organizerId,
-        email: body.email,
+        organizerId: identity.userId,
+        email: identity.email,
         plan: body.plan,
       });
       await flushServerWorkspaceToRemote();
@@ -82,22 +197,14 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "verifySubscription") {
-      if (!body.orderId || !body.paymentId) {
-        return NextResponse.json(
-          { ok: false, error: "Missing payment confirmation details." },
-          { status: 400 }
-        );
-      }
-      const updated = verifyServerOrganizerSubscription({
-        organizerId: body.organizerId,
-        email: body.email,
-        plan: body.plan,
-        orderId: body.orderId,
-        paymentId: body.paymentId,
-        paidAt: body.paidAt,
-      });
-      await flushServerWorkspaceToRemote();
-      return NextResponse.json({ ok: Boolean(updated), organizer: updated });
+      auditSecurityEvent("organizer_verify_spoof_blocked", { ip });
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Subscription verification must complete via /api/payments/verify with signed proof.",
+        },
+        { status: 403 }
+      );
     }
 
     return NextResponse.json(

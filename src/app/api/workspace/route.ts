@@ -16,6 +16,7 @@ import {
   upsertServerEvent,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
+import { isSafeHttpUrl } from "@/lib/serverSecurity";
 import {
   CertificateVerificationRecord,
   Event,
@@ -159,6 +160,16 @@ export async function POST(request: Request) {
         if (!body.submission?.id || !body.submission?.teamId) {
           return NextResponse.json(
             { ok: false, error: "Invalid milestone payload." },
+            { status: 400 }
+          );
+        }
+        if (
+          !isSafeHttpUrl(body.submission.githubRepoUrl) ||
+          !isSafeHttpUrl(body.submission.liveDemoUrl) ||
+          !isSafeHttpUrl(body.submission.presentationDeckUrl)
+        ) {
+          return NextResponse.json(
+            { ok: false, error: "Submission URLs must use http:// or https://." },
             { status: 400 }
           );
         }

@@ -230,8 +230,12 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
             <input
               type="password"
               required
-              minLength={6}
-              placeholder="Minimum 6 characters"
+              minLength={tab === "signup" ? 8 : 6}
+              placeholder={
+                tab === "signup"
+                  ? "Min 8 chars, include letter & number"
+                  : "Enter your password"
+              }
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
