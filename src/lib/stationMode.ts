@@ -1,0 +1,121 @@
+import type { StationRole } from "@/types";
+import { sha256Hex } from "./security";
+
+export type DashboardSectionId =
+  | "events"
+  | "scanner"
+  | "submissions"
+  | "judging"
+  | "leaderboard"
+  | "certificates"
+  | "compliance";
+
+export interface StationMeta {
+  id: StationRole;
+  label: string;
+  shortLabel: string;
+  allowedSections: DashboardSectionId[];
+  defaultSection: DashboardSectionId;
+  allowEventMutate: boolean;
+}
+
+export const STATION_MODES: Record<StationRole, StationMeta> = {
+  all: {
+    id: "all",
+    label: "Full Organizer",
+    shortLabel: "Full Access",
+    allowedSections: [
+      "events",
+      "scanner",
+      "submissions",
+      "judging",
+      "leaderboard",
+      "certificates",
+      "compliance",
+    ],
+    defaultSection: "events",
+    allowEventMutate: true,
+  },
+  scanner: {
+    id: "scanner",
+    label: "Gate Check-In Desk",
+    shortLabel: "Gate Desk",
+    allowedSections: ["scanner", "events"],
+    defaultSection: "scanner",
+    allowEventMutate: false,
+  },
+  events: {
+    id: "events",
+    label: "Events & Roster Desk",
+    shortLabel: "Event Desk",
+    allowedSections: ["events", "submissions"],
+    defaultSection: "events",
+    allowEventMutate: true,
+  },
+  judging: {
+    id: "judging",
+    label: "Judging & Submissions",
+    shortLabel: "Judging",
+    allowedSections: ["judging", "submissions", "leaderboard"],
+    defaultSection: "judging",
+    allowEventMutate: false,
+  },
+  certificates: {
+    id: "certificates",
+    label: "Cert Studio & Dossier",
+    shortLabel: "Cert Studio",
+    allowedSections: ["certificates", "leaderboard", "compliance"],
+    defaultSection: "certificates",
+    allowEventMutate: false,
+  },
+};
+
+const STATION_STORAGE_KEY = "festra-device-station-v1";
+
+export interface LocalDeviceStationState {
+  role: StationRole;
+  locked: boolean;
+  pinHash?: string;
+}
+
+const DEFAULT_STATION_STATE: LocalDeviceStationState = {
+  role: "all",
+  locked: false,
+};
+
+export function loadLocalStationState(): LocalDeviceStationState {
+  if (typeof window === "undefined") return DEFAULT_STATION_STATE;
+  try {
+    const raw = window.localStorage.getItem(STATION_STORAGE_KEY);
+    if (!raw) return DEFAULT_STATION_STATE;
+    const parsed = JSON.parse(raw) as Partial<LocalDeviceStationState>;
+    const role: StationRole =
+      parsed.role && parsed.role in STATION_MODES ? parsed.role : "all";
+    return {
+      role,
+      locked: Boolean(parsed.locked && parsed.pinHash),
+      pinHash: parsed.pinHash,
+    };
+  } catch {
+    return DEFAULT_STATION_STATE;
+  }
+}
+
+export function saveLocalStationState(next: LocalDeviceStationState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STATION_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent("festra-station-change", { detail: next }));
+  } catch {
+    // Ignore storage quota / private mode restrictions
+  }
+}
+
+export function hashStationPin(pin: string): string {
+  return sha256Hex(`festra-station:${pin.trim()}`);
+}
+
+export function verifyStationPin(pin: string, pinHash?: string): boolean {
+  if (!pin || !pinHash) return false;
+  return hashStationPin(pin) === pinHash;
+}

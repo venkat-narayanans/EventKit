@@ -9,6 +9,7 @@ import {
   fetchOrganizerWorkspaceFromServer,
 } from "@/lib/store";
 import { parseAppLocation, pushAppUrl } from "@/lib/navigation";
+import { loadLocalStationState, STATION_MODES } from "@/lib/stationMode";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
 import { LandingPage } from "@/components/landing/LandingPage";
@@ -173,7 +174,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     })();
   }, [currentUser, currentParticipant, setOrganizerSession, setParticipantSession, setViewMode]);
 
-  // Keep events, registrations & attendance synchronized across PC and mobile devices
+  // Keep events, registrations, judging & attendance synchronized live across concurrent devices
   useEffect(() => {
     if (viewMode === "portal") {
       void fetchPortalEventsFromServer();
@@ -185,17 +186,55 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       currentUser?.subscriptionStatus === "verified"
     ) {
       let active = true;
-      void (async () => {
-        await pushWorkspaceToServer();
+      const syncNow = async (includePush: boolean) => {
+        if (includePush) {
+          await pushWorkspaceToServer();
+        }
         if (active) {
           await fetchOrganizerWorkspaceFromServer(currentUser.id);
         }
-      })();
+      };
+
+      void syncNow(true);
+
+      const handleFocusOrVisible = () => {
+        if (document.visibilityState === "visible") {
+          void syncNow(false);
+        }
+      };
+      const intervalId = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+          void syncNow(false);
+        }
+      }, 8000);
+
+      window.addEventListener("focus", handleFocusOrVisible);
+      document.addEventListener("visibilitychange", handleFocusOrVisible);
       return () => {
         active = false;
+        window.clearInterval(intervalId);
+        window.removeEventListener("focus", handleFocusOrVisible);
+        document.removeEventListener("visibilitychange", handleFocusOrVisible);
       };
     }
   }, [viewMode, activeSection, currentUser?.id, currentUser?.subscriptionStatus]);
+
+  // Enforce per-device Station Mode allowed sections without affecting other devices
+  useEffect(() => {
+    if (viewMode !== "dashboard") return;
+    const enforceStation = () => {
+      const station = loadLocalStationState();
+      const meta = STATION_MODES[station.role];
+      if (!meta.allowedSections.includes(activeSection)) {
+        setActiveSection(meta.defaultSection);
+      }
+    };
+    enforceStation();
+    window.addEventListener("festra-station-change", enforceStation);
+    return () => {
+      window.removeEventListener("festra-station-change", enforceStation);
+    };
+  }, [viewMode, activeSection, setActiveSection]);
 
   // Keep browser URL synchronized after explicit login/signup/logout transitions
   useEffect(() => {

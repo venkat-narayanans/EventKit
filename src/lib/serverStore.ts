@@ -491,6 +491,59 @@ export function submitServerMilestone(
   });
 }
 
+export function upsertServerRubric(rubric: RubricDimension): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.rubrics.some((r) => r.id === rubric.id);
+  const nextRubrics = exists
+    ? current.rubrics.map((r) => (r.id === rubric.id ? { ...r, ...rubric } : r))
+    : [...current.rubrics, rubric];
+  return saveState({
+    ...current,
+    rubrics: nextRubrics,
+  });
+}
+
+export function deleteServerRubric(rubricId: string): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    rubrics: current.rubrics.filter((r) => r.id !== rubricId),
+  });
+}
+
+export function submitServerJudgeScore(score: JudgeScore): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const nextScores = [
+    score,
+    ...current.judgeScores.filter(
+      (s) =>
+        !(
+          s.eventId === score.eventId &&
+          s.teamId === score.teamId &&
+          s.judgeName === score.judgeName
+        ) && s.id !== score.id
+    ),
+  ];
+  return saveState({
+    ...current,
+    judgeScores: nextScores,
+  });
+}
+
+export function setServerLeaderboardFinalized(
+  eventId: string,
+  finalized: boolean
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    finalizedLeaderboards: {
+      ...current.finalizedLeaderboards,
+      [eventId]: finalized,
+    },
+  });
+}
+
 export function mergeClientWorkspace(payload: {
   events?: Event[];
   teams?: RegisteredTeam[];
@@ -508,8 +561,14 @@ export function mergeClientWorkspace(payload: {
   }
   for (const ev of payload.events || []) {
     if (!ev?.id || deletedSet.has(ev.id)) continue;
-    if (!eventMap.has(ev.id)) {
+    const existing = eventMap.get(ev.id);
+    if (!existing) {
       eventMap.set(ev.id, ev);
+    } else if (
+      ev.updatedAt &&
+      (!existing.updatedAt || ev.updatedAt > existing.updatedAt)
+    ) {
+      eventMap.set(ev.id, { ...existing, ...ev });
     }
   }
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   checkInServerTeamMembers,
   deleteServerEvent,
+  deleteServerRubric,
   ensureServerWorkspaceHydrated,
   flushServerWorkspaceToRemote,
   getOrganizerWorkspaceSnapshot,
@@ -9,19 +10,24 @@ import {
   lookupServerCertificateByCode,
   mergeClientWorkspace,
   registerServerTeam,
+  setServerLeaderboardFinalized,
+  submitServerJudgeScore,
   submitServerMilestone,
   toggleServerCheckIn,
   toggleServerMemberPresence,
   upsertServerCertificateIndex,
   upsertServerEvent,
+  upsertServerRubric,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import { isSafeHttpUrl } from "@/lib/serverSecurity";
 import {
   CertificateVerificationRecord,
   Event,
+  JudgeScore,
   MilestoneSubmission,
   RegisteredTeam,
+  RubricDimension,
 } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +91,10 @@ export async function POST(request: Request) {
       memberId?: string;
       presentMemberIds?: string[];
       submission?: MilestoneSubmission;
+      rubric?: RubricDimension;
+      rubricId?: string;
+      judgeScore?: JudgeScore;
+      finalized?: boolean;
       certificates?: CertificateVerificationRecord[];
       workspace?: Parameters<typeof mergeClientWorkspace>[0];
     };
@@ -174,6 +184,50 @@ export async function POST(request: Request) {
           );
         }
         submitServerMilestone(body.submission);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "upsertRubric": {
+        if (!body.rubric?.id || !body.rubric?.eventId || !body.rubric?.name) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid rubric payload." },
+            { status: 400 }
+          );
+        }
+        upsertServerRubric(body.rubric);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "deleteRubric": {
+        if (!body.rubricId) {
+          return NextResponse.json(
+            { ok: false, error: "Missing rubricId." },
+            { status: 400 }
+          );
+        }
+        deleteServerRubric(body.rubricId);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "submitJudgeScore": {
+        if (!body.judgeScore?.id || !body.judgeScore?.eventId || !body.judgeScore?.teamId) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid judge score payload." },
+            { status: 400 }
+          );
+        }
+        submitServerJudgeScore(body.judgeScore);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "finalizeLeaderboard": {
+        if (!body.eventId || typeof body.finalized !== "boolean") {
+          return NextResponse.json(
+            { ok: false, error: "Missing eventId or finalized flag." },
+            { status: 400 }
+          );
+        }
+        setServerLeaderboardFinalized(body.eventId, body.finalized);
         await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
       }

@@ -576,6 +576,7 @@ export const useStore = create<FestraStore>()(
           id: newId,
           ownerId: get().currentUser?.id,
           currentTeamsCount: 0,
+          updatedAt: new Date().toISOString(),
         };
         set((state) => ({
           events: [newEvent, ...state.events],
@@ -586,10 +587,11 @@ export const useStore = create<FestraStore>()(
       },
       updateEvent: (id, updates) => {
         let updatedEvent: Event | undefined;
+        const now = new Date().toISOString();
         set((state) => ({
           events: state.events.map((e) => {
             if (e.id !== id) return e;
-            updatedEvent = { ...e, ...updates };
+            updatedEvent = { ...e, ...updates, updatedAt: now };
             return updatedEvent;
           }),
         }));
@@ -604,10 +606,11 @@ export const useStore = create<FestraStore>()(
           order: idx + 1,
         }));
         let updatedEvent: Event | undefined;
+        const now = new Date().toISOString();
         set((state) => ({
           events: state.events.map((e) => {
             if (e.id !== eventId) return e;
-            updatedEvent = { ...e, phases: normalizedPhases };
+            updatedEvent = { ...e, phases: normalizedPhases, updatedAt: now };
             return updatedEvent;
           }),
         }));
@@ -764,19 +767,30 @@ export const useStore = create<FestraStore>()(
 
       rubrics: INITIAL_RUBRICS,
       addRubric: (rubricData) => {
+        const created: RubricDimension = { ...rubricData, id: `r-${Date.now()}` };
         set((state) => ({
-          rubrics: [...state.rubrics, { ...rubricData, id: `r-${Date.now()}` }],
+          rubrics: [...state.rubrics, created],
         }));
+        syncToServer({ action: "upsertRubric", rubric: created });
       },
       updateRubric: (id, updates) => {
+        let updatedRubric: RubricDimension | undefined;
         set((state) => ({
-          rubrics: state.rubrics.map((r) => (r.id === id ? { ...r, ...updates } : r)),
+          rubrics: state.rubrics.map((r) => {
+            if (r.id !== id) return r;
+            updatedRubric = { ...r, ...updates };
+            return updatedRubric;
+          }),
         }));
+        if (updatedRubric) {
+          syncToServer({ action: "upsertRubric", rubric: updatedRubric });
+        }
       },
       deleteRubric: (id) => {
         set((state) => ({
           rubrics: state.rubrics.filter((r) => r.id !== id),
         }));
+        syncToServer({ action: "deleteRubric", rubricId: id });
       },
 
       judgeScores: [],
@@ -792,6 +806,7 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           judgeScores: [newScore, ...state.judgeScores.filter((s) => s.teamId !== scoreData.teamId || s.judgeName !== scoreData.judgeName)],
         }));
+        syncToServer({ action: "submitJudgeScore", judgeScore: newScore });
       },
 
       finalizedLeaderboards: {},
@@ -802,6 +817,7 @@ export const useStore = create<FestraStore>()(
             [eventId]: finalized,
           },
         }));
+        syncToServer({ action: "finalizeLeaderboard", eventId, finalized });
       },
 
       certStudioView: "editor",
@@ -1047,7 +1063,19 @@ export const useStore = create<FestraStore>()(
             return Array.from(map.values());
           };
 
-          const mergedEvents = mergeById(data.events, state.events);
+          const eventMap = new Map<string, Event>();
+          for (const item of state.events) eventMap.set(item.id, item);
+          for (const srv of data.events || []) {
+            const loc = eventMap.get(srv.id);
+            if (
+              !loc ||
+              !loc.updatedAt ||
+              (srv.updatedAt && srv.updatedAt >= loc.updatedAt)
+            ) {
+              eventMap.set(srv.id, srv);
+            }
+          }
+          const mergedEvents = Array.from(eventMap.values());
           const mergedTeams = mergeById(data.teams, state.teams);
           const mergedSubs = mergeById(data.submissions, state.submissions);
           const mergedRubrics = mergeById(data.rubrics, state.rubrics);

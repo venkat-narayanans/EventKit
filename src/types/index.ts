@@ -9,6 +9,8 @@ export type EventCategory =
 
 export type EventStatus = "draft" | "registration_open" | "in_progress" | "judging" | "completed";
 
+export type StationRole = "all" | "scanner" | "judging" | "certificates" | "events";
+
 export interface EventPhase {
   id: string;
   order: number;
@@ -77,6 +79,7 @@ export interface Event {
   };
   rules: string[];
   phases?: EventPhase[];
+  updatedAt?: string;
 }
 
 export interface TeamMember {
