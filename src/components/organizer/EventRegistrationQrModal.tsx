@@ -93,7 +93,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
   // Build target URL (auto-swaps localhost -> Wi-Fi LAN IP so phones on same Wi-Fi can scan & open!)
   const origin = (() => {
-    if (typeof window === "undefined" || !window.location.origin) {
+    if (typeof window === "undefined" || !window.location?.origin || window.location.origin === "null") {
       return "http://localhost:3000";
     }
     const { protocol, hostname, port, origin: winOrigin } = window.location;
@@ -283,7 +283,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               </option>
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
-                  🎯 Specific Track: {ev.title} ({ev.category.replace("_", " ")})
+                  🎯 Specific Track: {ev.title || "Untitled Track"} ({(ev.category || "event").replace("_", " ")})
                 </option>
               ))}
             </select>
@@ -399,7 +399,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 border-t border-slate-100 pt-2 font-medium">
                     <div className="flex items-center gap-1.5 truncate">
                       <MapPin className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
-                      <span className="truncate">{selectedEvent.venue}</span>
+                      <span className="truncate">{selectedEvent.venue || "Main Campus"}</span>
                     </div>
                     <div className="flex items-center gap-1.5 truncate">
                       <Calendar className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
@@ -407,12 +407,12 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     </div>
                     <div className="flex items-center gap-1.5 truncate">
                       <Trophy className="h-3.5 w-3.5 text-amber-500 flex-shrink-0" />
-                      <span className="truncate">Prize: {selectedEvent.prizes.pool}</span>
+                      <span className="truncate">Prize: {selectedEvent.prizes?.pool || "Trophy & Certs"}</span>
                     </div>
                     <div className="flex items-center gap-1.5 truncate">
                       <CreditCard className="h-3.5 w-3.5 text-emerald-500 flex-shrink-0" />
                       <span className="truncate">
-                        {selectedEvent.isPaid ? `₹${selectedEvent.ticketPrice} / Squad` : "FREE Entry"}
+                        {selectedEvent.isPaid ? `₹${selectedEvent.ticketPrice || 0} / Squad` : "FREE Entry"}
                       </span>
                     </div>
                   </div>
@@ -553,7 +553,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 {/* Event Title Banner */}
                 <div className="space-y-1.5 pt-1">
                   <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
-                    {selectedEvent ? selectedEvent.category.replace("_", " ") : "COLLEGE FEST TRACKS"}
+                    {selectedEvent ? (selectedEvent.category || "event").replace("_", " ") : "COLLEGE FEST TRACKS"}
                   </span>
                   <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
                     {selectedEvent ? selectedEvent.title : "CAMPUS EVENTS & REGISTRATION"}
@@ -591,7 +591,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <div className="grid grid-cols-2 gap-3 text-left border-t border-b border-slate-100 py-4 text-xs">
                     <div className="space-y-0.5">
                       <div className="text-[9px] uppercase font-bold text-slate-400">Venue</div>
-                      <div className="font-semibold text-slate-800 truncate">{selectedEvent.venue}</div>
+                      <div className="font-semibold text-slate-800 truncate">{selectedEvent.venue || "Main Campus"}</div>
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-[9px] uppercase font-bold text-slate-400">Date</div>
@@ -599,7 +599,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-[9px] uppercase font-bold text-slate-400">Prizes</div>
-                      <div className="font-bold text-blue-600 text-sm">{selectedEvent.prizes.pool}</div>
+                      <div className="font-bold text-blue-600 text-sm">{selectedEvent.prizes?.pool || "Awards & Certs"}</div>
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-[9px] uppercase font-bold text-slate-400">Registration Fee</div>

@@ -13,18 +13,9 @@ import { loadLocalStationState, STATION_MODES } from "@/lib/stationMode";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
 import { LandingPage } from "@/components/landing/LandingPage";
+import { CreateEventModal } from "@/components/organizer/CreateEventModal";
+import { EventRegistrationQrModal } from "@/components/organizer/EventRegistrationQrModal";
 
-const CreateEventModal = dynamic(
-  () => import("@/components/organizer/CreateEventModal").then((m) => m.CreateEventModal),
-  { ssr: false }
-);
-const EventRegistrationQrModal = dynamic(
-  () =>
-    import("@/components/organizer/EventRegistrationQrModal").then(
-      (m) => m.EventRegistrationQrModal
-    ),
-  { ssr: false }
-);
 const EventsManager = dynamic(
   () => import("@/components/organizer/EventsManager").then((m) => m.EventsManager),
   { ssr: false }

@@ -17,6 +17,7 @@ export function middleware(request: NextRequest) {
     "font-src 'self' data:",
     "connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com https://api.razorpay.com https://lumberjack.razorpay.com",
     "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
