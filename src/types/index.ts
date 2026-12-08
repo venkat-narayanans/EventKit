@@ -188,7 +188,9 @@ export type CertificateBorderStyle =
   | "classic_double"
   | "modern_accent"
   | "ornate_corners"
-  | "minimal_line";
+  | "minimal_line"
+  | "ribbon_sidebar"
+  | "geometric_corners";
 
 export type CertificateBadgeStyle =
   | "gold_seal"
@@ -212,6 +214,8 @@ export interface CanvasElement {
   textTransform?: "none" | "uppercase" | "capitalize";
   letterSpacing?: number; // px
   textAlign?: "left" | "center" | "right";
+  backgroundPillColor?: string; // optional Canva-style badge pill behind text
+  textShadow?: boolean; // subtle drop shadow for depth on dark/photo canvases
   opacity?: number; // 0 to 1
   rotation?: number; // degrees
   enabled: boolean;

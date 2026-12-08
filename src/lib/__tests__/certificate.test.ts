@@ -4,6 +4,8 @@ import {
   calculateAutoFontSize,
   generateLinkedInCertificateUrl,
   CERTIFICATE_TEMPLATES,
+  CERTIFICATE_THEMES,
+  applyCertificateTheme,
   buildWinnerRecipientsFromLeaderboard,
   buildWinnerTemplateFromBase,
   buildMailtoLink,
@@ -454,5 +456,91 @@ Priya Nair`;
     expect(verifyData.certificate.templateSnapshot).toBeUndefined();
 
     resetServerWorkspace();
+  });
+
+  it("provides expanded Canva-grade templates, themes, gradient SVG export, and preserves logos on theme switch", () => {
+    expect(CERTIFICATE_TEMPLATES.length).toBeGreaterThanOrEqual(9);
+    expect(CERTIFICATE_THEMES.length).toBeGreaterThanOrEqual(8);
+
+    const summitTemplate = CERTIFICATE_TEMPLATES.find((t) => t.id === "lavender_summit");
+    expect(summitTemplate).toBeDefined();
+
+    const customLogo: CanvasElement = {
+      id: "el-custom-college-logo",
+      kind: "image",
+      type: "logo",
+      label: "College Crest",
+      text: "",
+      imageDataUrl: "data:image/png;base64,CUSTOM_CREST_PNG",
+      xPercent: 12,
+      yPercent: 16,
+      widthPercent: 12,
+      heightPercent: 14,
+      fontSize: 16,
+      fontFamily: "Inter, sans-serif",
+      color: "#2563eb",
+      fontWeight: "600",
+      enabled: true,
+    };
+
+    const baseConfig = {
+      ...summitTemplate!.config,
+      eventId: "event_theme_test",
+      elements: [
+        customLogo,
+        ...summitTemplate!.config.elements.map((e) =>
+          e.type === "name" ? { ...e, backgroundPillColor: "#eff6ff", textShadow: true } : e
+        ),
+      ],
+    };
+
+    const midnightTheme = CERTIFICATE_THEMES.find((t) => t.id === "midnight_gold")!;
+    const rethemed = applyCertificateTheme(baseConfig, midnightTheme, {
+      applyBorderStyle: true,
+    });
+
+    expect(rethemed.backgroundColor).toBe(midnightTheme.backgroundColor);
+    expect(rethemed.borderColor).toBe(midnightTheme.borderColor);
+    expect(rethemed.borderStyle).toBe("classic_double");
+    const preservedLogo = rethemed.elements.find((e) => e.id === "el-custom-college-logo");
+    expect(preservedLogo?.imageDataUrl).toBe("data:image/png;base64,CUSTOM_CREST_PNG");
+
+    const svgLinear = renderCertificateToSvg(
+      { ...summitTemplate!.config, eventId: "event_svg_linear" },
+      {
+        id: "r1",
+        name: "Ananya Verma",
+        email: "ananya@college.edu",
+        teamName: "Team Nova",
+        collegeName: "IIT Bombay",
+        awardRole: "1st Place Winner",
+        certificateCode: "FST-GRAD-001",
+        verificationHash: "0x1234",
+        issueDate: "December 8, 2026",
+        source: "registration",
+      },
+      "Summit Hack"
+    );
+    expect(svgLinear).toContain("<linearGradient");
+    expect(svgLinear).toContain('width="40"');
+
+    const svgRadial = renderCertificateToSvg(
+      rethemed,
+      {
+        id: "r2",
+        name: "Karthik Raja",
+        email: "karthik@college.edu",
+        teamName: "Team Apex",
+        collegeName: "NIT Trichy",
+        awardRole: "Best Innovation",
+        certificateCode: "FST-GRAD-002",
+        verificationHash: "0x5678",
+        issueDate: "December 8, 2026",
+        source: "registration",
+      },
+      "Summit Hack"
+    );
+    expect(svgRadial).toContain("<radialGradient");
+    expect(svgRadial).toContain('fill="#eff6ff"');
   });
 });

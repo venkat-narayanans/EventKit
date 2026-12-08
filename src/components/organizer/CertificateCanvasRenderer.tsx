@@ -356,6 +356,48 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
           />
         )}
 
+        {borderStyle === "ribbon_sidebar" && (
+          <>
+            <div
+              style={{ backgroundColor: borderColor }}
+              className="pointer-events-none absolute top-0 bottom-0 left-0 w-[40px]"
+            />
+            <div
+              style={{ backgroundColor: borderColor, opacity: 0.28 }}
+              className="pointer-events-none absolute top-0 bottom-0 left-[40px] w-[8px]"
+            />
+            <div
+              style={{ borderColor, opacity: 0.32 }}
+              className="pointer-events-none absolute top-[28px] right-[28px] bottom-[28px] left-[64px] border-[1.5px]"
+            />
+          </>
+        )}
+
+        {borderStyle === "geometric_corners" && (
+          <>
+            <div
+              style={{ borderColor, opacity: 0.35 }}
+              className="pointer-events-none absolute inset-[28px] border-[2px]"
+            />
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="pointer-events-none absolute inset-0 w-full h-full"
+            >
+              <polygon points="0,0 130,0 0,130" fill={borderColor} fillOpacity="0.88" />
+              <polygon points="0,0 78,0 0,78" fill={borderColor} />
+              <polygon
+                points={`${W},${H} ${W - 130},${H} ${W},${H - 130}`}
+                fill={borderColor}
+                fillOpacity="0.88"
+              />
+              <polygon
+                points={`${W},${H} ${W - 78},${H} ${W},${H - 78}`}
+                fill={borderColor}
+              />
+            </svg>
+          </>
+        )}
+
         {/* Editor Optional Grid Overlay */}
         {interactive && showGrid && (
           <div
@@ -576,6 +618,10 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                   letterSpacing: el.letterSpacing ? `${el.letterSpacing}px` : undefined,
                   textAlign: el.textAlign || "center",
                   lineHeight: 1.2,
+                  backgroundColor: el.backgroundPillColor || undefined,
+                  borderRadius: el.backgroundPillColor ? "9999px" : undefined,
+                  padding: el.backgroundPillColor ? "6px 22px" : undefined,
+                  textShadow: el.textShadow ? "0 3px 10px rgba(2, 6, 23, 0.35)" : undefined,
                 }}
                 className={`px-3 py-1 rounded-lg whitespace-nowrap ${
                   interactive ? (el.locked ? "cursor-not-allowed" : "cursor-move") : ""

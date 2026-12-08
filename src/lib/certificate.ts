@@ -3,6 +3,7 @@ import {
   CanvasElementKind,
   CertificateBatchType,
   CertificateConfig,
+  CertificateBorderStyle,
   CertificateRecipient,
   Event,
   GeneratedCertificate,
@@ -1717,7 +1718,897 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
       ],
     },
   },
+  {
+    id: "burgundy_diploma",
+    name: "Academic Crimson Diploma",
+    tagline: "Traditional university diploma look with crimson crest & serif type",
+    previewBg: "linear-gradient(135deg, #fffaf8 0%, #fef2f2 100%)",
+    previewAccent: "#991b1b",
+    config: {
+      templateId: "burgundy_diploma",
+      backgroundDataUrl: "",
+      backgroundColor: "#fffaf8",
+      backgroundGradient: "linear-gradient(135deg, #fffaf8 0%, #fef2f2 60%, #fde8e8 100%)",
+      borderStyle: "ornate_corners",
+      borderColor: "#991b1b",
+      accentColor: "#b45309",
+      width: CERT_CANVAS_WIDTH,
+      height: CERT_CANVAS_HEIGHT,
+      elements: [
+        {
+          id: "el-seal",
+          kind: "badge",
+          type: "seal",
+          label: "Excellence Gold Seal",
+          text: "",
+          xPercent: 86,
+          yPercent: 18,
+          fontSize: 16,
+          fontFamily: "Georgia, serif",
+          color: "#b45309",
+          fontWeight: "700",
+          widthPercent: 11,
+          heightPercent: 15,
+          badgeStyle: "gold_seal",
+          opacity: 1,
+          enabled: true,
+        },
+        {
+          id: "el-institution",
+          kind: "text",
+          type: "institution",
+          label: "University / Institution",
+          text: "SENATE OF ACADEMIC EXCELLENCE • CHENNAI",
+          xPercent: 50,
+          yPercent: 16,
+          fontSize: 17,
+          fontFamily: "Georgia, serif",
+          color: "#991b1b",
+          fontWeight: "700",
+          letterSpacing: 3,
+          textTransform: "uppercase",
+          enabled: true,
+        },
+        {
+          id: "el-title",
+          kind: "text",
+          type: "event",
+          label: "Certificate Title",
+          text: "Diploma of Honors",
+          xPercent: 50,
+          yPercent: 28,
+          fontSize: 56,
+          fontFamily: "'Times New Roman', Times, serif",
+          color: "#450a0a",
+          fontWeight: "700",
+          fontStyle: "italic",
+          enabled: true,
+        },
+        {
+          id: "el-name",
+          kind: "text",
+          type: "name",
+          label: "Participant Name",
+          text: "{{participant_name}}",
+          xPercent: 50,
+          yPercent: 48,
+          fontSize: 64,
+          fontFamily: "Georgia, serif",
+          color: "#1c1917",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-divider",
+          kind: "shape",
+          type: "divider",
+          label: "Crimson Gold Rule",
+          text: "",
+          xPercent: 50,
+          yPercent: 56,
+          fontSize: 12,
+          fontFamily: "Georgia, serif",
+          color: "#991b1b",
+          fontWeight: "400",
+          widthPercent: 38,
+          heightPercent: 0.4,
+          shapeType: "line",
+          opacity: 0.75,
+          enabled: true,
+        },
+        {
+          id: "el-role",
+          kind: "text",
+          type: "role",
+          label: "Achievement / Award",
+          text: "Awarded for Distinction in {{event_title}}",
+          xPercent: 50,
+          yPercent: 63,
+          fontSize: 22,
+          fontFamily: "Georgia, serif",
+          color: "#991b1b",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-meta",
+          kind: "text",
+          type: "custom_text",
+          label: "Citation Note",
+          text: "Conferred by the Academic Jury & Organizing Committee in recognition of outstanding scholarship.",
+          xPercent: 50,
+          yPercent: 70,
+          fontSize: 16,
+          fontFamily: "Georgia, serif",
+          color: "#57534e",
+          fontWeight: "500",
+          enabled: true,
+        },
+        {
+          id: "el-date",
+          kind: "text",
+          type: "date",
+          label: "Issue Date",
+          text: "Conferred {{issue_date}}",
+          xPercent: 20,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "Georgia, serif",
+          color: "#57534e",
+          fontWeight: "600",
+          enabled: true,
+        },
+        {
+          id: "el-qr",
+          kind: "qr",
+          type: "qr",
+          label: "Verification QR Badge",
+          text: "VERIFY: {{certificate_id}}",
+          xPercent: 50,
+          yPercent: 86,
+          fontSize: 12,
+          fontFamily: "monospace",
+          color: "#991b1b",
+          fontWeight: "700",
+          widthPercent: 22,
+          heightPercent: 10,
+          enabled: true,
+        },
+        {
+          id: "el-signatures",
+          kind: "text",
+          type: "signatures",
+          label: "Dean Signatures",
+          text: "Prof. R. Subramanian (Dean)  •  Dr. K. Ramanathan (HOD)",
+          xPercent: 80,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "Georgia, serif",
+          color: "#450a0a",
+          fontWeight: "600",
+          enabled: true,
+        },
+      ],
+    },
+  },
+  {
+    id: "lavender_summit",
+    name: "Tech Summit Ribbon",
+    tagline: "Canva-style vertical violet accent ribbon with crisp geometric typography",
+    previewBg: "linear-gradient(135deg, #faf5ff 0%, #eef2ff 100%)",
+    previewAccent: "#6d28d9",
+    config: {
+      templateId: "lavender_summit",
+      backgroundDataUrl: "",
+      backgroundColor: "#faf5ff",
+      backgroundGradient: "linear-gradient(135deg, #ffffff 0%, #f5f3ff 65%, #e0e7ff 100%)",
+      borderStyle: "ribbon_sidebar",
+      borderColor: "#6d28d9",
+      accentColor: "#4f46e5",
+      width: CERT_CANVAS_WIDTH,
+      height: CERT_CANVAS_HEIGHT,
+      elements: [
+        {
+          id: "el-seal",
+          kind: "badge",
+          type: "seal",
+          label: "Summit Verified Crest",
+          text: "",
+          xPercent: 86,
+          yPercent: 19,
+          fontSize: 16,
+          fontFamily: "Inter, sans-serif",
+          color: "#6d28d9",
+          fontWeight: "700",
+          widthPercent: 10,
+          heightPercent: 14,
+          badgeStyle: "verified_stamp",
+          opacity: 1,
+          enabled: true,
+        },
+        {
+          id: "el-institution",
+          kind: "text",
+          type: "institution",
+          label: "Host Organization",
+          text: "GLOBAL INNOVATION & TECH SUMMIT",
+          xPercent: 52,
+          yPercent: 16,
+          fontSize: 15,
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+          color: "#6d28d9",
+          fontWeight: "700",
+          letterSpacing: 3,
+          textTransform: "uppercase",
+          enabled: true,
+        },
+        {
+          id: "el-title",
+          kind: "text",
+          type: "event",
+          label: "Certificate Title",
+          text: "CERTIFICATE OF PARTICIPATION",
+          xPercent: 52,
+          yPercent: 27,
+          fontSize: 48,
+          fontFamily: "Inter, sans-serif",
+          color: "#1e1b4b",
+          fontWeight: "800",
+          letterSpacing: 1,
+          textTransform: "uppercase",
+          enabled: true,
+        },
+        {
+          id: "el-name",
+          kind: "text",
+          type: "name",
+          label: "Participant Name",
+          text: "{{participant_name}}",
+          xPercent: 52,
+          yPercent: 48,
+          fontSize: 64,
+          fontFamily: "Inter, sans-serif",
+          color: "#312e81",
+          fontWeight: "800",
+          enabled: true,
+        },
+        {
+          id: "el-divider",
+          kind: "shape",
+          type: "divider",
+          label: "Violet Pill Accent",
+          text: "",
+          xPercent: 52,
+          yPercent: 56,
+          fontSize: 12,
+          fontFamily: "Inter, sans-serif",
+          color: "#6d28d9",
+          fontWeight: "400",
+          widthPercent: 34,
+          heightPercent: 0.6,
+          shapeType: "pill",
+          opacity: 0.9,
+          enabled: true,
+        },
+        {
+          id: "el-role",
+          kind: "text",
+          type: "role",
+          label: "Achievement / Award",
+          text: "For Building & Presenting at {{event_title}}",
+          xPercent: 52,
+          yPercent: 63,
+          fontSize: 22,
+          fontFamily: "Inter, sans-serif",
+          color: "#4f46e5",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-meta",
+          kind: "text",
+          type: "custom_text",
+          label: "Description",
+          text: "Presented for rapid prototyping, product engineering, and live demo excellence.",
+          xPercent: 52,
+          yPercent: 70,
+          fontSize: 16,
+          fontFamily: "Inter, sans-serif",
+          color: "#475569",
+          fontWeight: "500",
+          enabled: true,
+        },
+        {
+          id: "el-date",
+          kind: "text",
+          type: "date",
+          label: "Issue Date",
+          text: "{{issue_date}}",
+          xPercent: 22,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+          color: "#475569",
+          fontWeight: "600",
+          enabled: true,
+        },
+        {
+          id: "el-qr",
+          kind: "qr",
+          type: "qr",
+          label: "Verification QR Badge",
+          text: "VERIFY: {{certificate_id}}",
+          xPercent: 52,
+          yPercent: 86,
+          fontSize: 12,
+          fontFamily: "monospace",
+          color: "#6d28d9",
+          fontWeight: "700",
+          widthPercent: 22,
+          heightPercent: 10,
+          enabled: true,
+        },
+        {
+          id: "el-signatures",
+          kind: "text",
+          type: "signatures",
+          label: "Summit Directors",
+          text: "Summit Chair  •  Lead Organizer",
+          xPercent: 82,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "Inter, sans-serif",
+          color: "#312e81",
+          fontWeight: "600",
+          enabled: true,
+        },
+      ],
+    },
+  },
+  {
+    id: "terracotta_studio",
+    name: "Designathon Warm Cream",
+    tagline: "Editorial cream paper with terracotta geometric corners & warm ink",
+    previewBg: "linear-gradient(135deg, #fffbeb 0%, #ffedd5 100%)",
+    previewAccent: "#c2410c",
+    config: {
+      templateId: "terracotta_studio",
+      backgroundDataUrl: "",
+      backgroundColor: "#fffbeb",
+      backgroundGradient: "linear-gradient(135deg, #fffdf7 0%, #fef3c7 55%, #ffedd5 100%)",
+      borderStyle: "geometric_corners",
+      borderColor: "#c2410c",
+      accentColor: "#ea580c",
+      width: CERT_CANVAS_WIDTH,
+      height: CERT_CANVAS_HEIGHT,
+      elements: [
+        {
+          id: "el-seal",
+          kind: "badge",
+          type: "seal",
+          label: "Creative Ribbon",
+          text: "",
+          xPercent: 86,
+          yPercent: 18,
+          fontSize: 16,
+          fontFamily: "Georgia, serif",
+          color: "#c2410c",
+          fontWeight: "700",
+          widthPercent: 10,
+          heightPercent: 14,
+          badgeStyle: "star_ribbon",
+          opacity: 1,
+          enabled: true,
+        },
+        {
+          id: "el-institution",
+          kind: "text",
+          type: "institution",
+          label: "Design Studio / Host",
+          text: "DESIGNATHON CREATIVE LAB • COHORT 2026",
+          xPercent: 50,
+          yPercent: 16,
+          fontSize: 16,
+          fontFamily: "Inter, sans-serif",
+          color: "#c2410c",
+          fontWeight: "700",
+          letterSpacing: 3,
+          textTransform: "uppercase",
+          enabled: true,
+        },
+        {
+          id: "el-title",
+          kind: "text",
+          type: "event",
+          label: "Certificate Title",
+          text: "Certificate of Merit",
+          xPercent: 50,
+          yPercent: 28,
+          fontSize: 56,
+          fontFamily: "Georgia, serif",
+          color: "#292524",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-name",
+          kind: "text",
+          type: "name",
+          label: "Participant Name",
+          text: "{{participant_name}}",
+          xPercent: 50,
+          yPercent: 48,
+          fontSize: 64,
+          fontFamily: "'Brush Script MT', 'Segoe Script', cursive",
+          color: "#7c2d12",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-divider",
+          kind: "shape",
+          type: "divider",
+          label: "Terracotta Accent Bar",
+          text: "",
+          xPercent: 50,
+          yPercent: 56,
+          fontSize: 12,
+          fontFamily: "Inter, sans-serif",
+          color: "#ea580c",
+          fontWeight: "400",
+          widthPercent: 32,
+          heightPercent: 0.5,
+          shapeType: "pill",
+          opacity: 0.85,
+          enabled: true,
+        },
+        {
+          id: "el-role",
+          kind: "text",
+          type: "role",
+          label: "Achievement / Award",
+          text: "Crafted Outstanding Experience for {{event_title}}",
+          xPercent: 50,
+          yPercent: 63,
+          fontSize: 22,
+          fontFamily: "Inter, sans-serif",
+          color: "#c2410c",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-meta",
+          kind: "text",
+          type: "custom_text",
+          label: "Citation Note",
+          text: "Honored for visual storytelling, user empathy, and craft execution.",
+          xPercent: 50,
+          yPercent: 70,
+          fontSize: 16,
+          fontFamily: "Inter, sans-serif",
+          color: "#57534e",
+          fontWeight: "500",
+          enabled: true,
+        },
+        {
+          id: "el-date",
+          kind: "text",
+          type: "date",
+          label: "Issue Date",
+          text: "Issued {{issue_date}}",
+          xPercent: 20,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "Inter, sans-serif",
+          color: "#78716c",
+          fontWeight: "600",
+          enabled: true,
+        },
+        {
+          id: "el-qr",
+          kind: "qr",
+          type: "qr",
+          label: "Verification QR Badge",
+          text: "VERIFY: {{certificate_id}}",
+          xPercent: 50,
+          yPercent: 86,
+          fontSize: 12,
+          fontFamily: "monospace",
+          color: "#c2410c",
+          fontWeight: "700",
+          widthPercent: 22,
+          heightPercent: 10,
+          enabled: true,
+        },
+        {
+          id: "el-signatures",
+          kind: "text",
+          type: "signatures",
+          label: "Creative Directors",
+          text: "Creative Jury  •  Program Director",
+          xPercent: 80,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "Inter, sans-serif",
+          color: "#292524",
+          fontWeight: "600",
+          enabled: true,
+        },
+      ],
+    },
+  },
+  {
+    id: "obsidian_gold",
+    name: "Noir & 24K Gold",
+    tagline: "Luxury black tie gala & winner credential framed in metallic gold",
+    previewBg: "linear-gradient(135deg, #090d16 0%, #1c1917 100%)",
+    previewAccent: "#f59e0b",
+    config: {
+      templateId: "obsidian_gold",
+      backgroundDataUrl: "",
+      backgroundColor: "#090d16",
+      backgroundGradient: "radial-gradient(circle at 50% 25%, #27272a 0%, #090d16 68%, #020617 100%)",
+      borderStyle: "classic_double",
+      borderColor: "#f59e0b",
+      accentColor: "#fbbf24",
+      width: CERT_CANVAS_WIDTH,
+      height: CERT_CANVAS_HEIGHT,
+      elements: [
+        {
+          id: "el-seal",
+          kind: "badge",
+          type: "seal",
+          label: "24K Gold Seal",
+          text: "",
+          xPercent: 86,
+          yPercent: 18,
+          fontSize: 16,
+          fontFamily: "Georgia, serif",
+          color: "#f59e0b",
+          fontWeight: "700",
+          widthPercent: 11,
+          heightPercent: 15,
+          badgeStyle: "gold_seal",
+          opacity: 1,
+          enabled: true,
+        },
+        {
+          id: "el-institution",
+          kind: "text",
+          type: "institution",
+          label: "Host Authority",
+          text: "FESTRA PRESTIGE LAUREATE • OFFICIAL AWARD",
+          xPercent: 50,
+          yPercent: 16,
+          fontSize: 16,
+          fontFamily: "Inter, sans-serif",
+          color: "#fbbf24",
+          fontWeight: "700",
+          letterSpacing: 3,
+          textTransform: "uppercase",
+          enabled: true,
+        },
+        {
+          id: "el-title",
+          kind: "text",
+          type: "event",
+          label: "Certificate Title",
+          text: "Certificate of Honor",
+          xPercent: 50,
+          yPercent: 28,
+          fontSize: 54,
+          fontFamily: "Georgia, serif",
+          color: "#ffffff",
+          fontWeight: "700",
+          textShadow: true,
+          enabled: true,
+        },
+        {
+          id: "el-name",
+          kind: "text",
+          type: "name",
+          label: "Participant Name",
+          text: "{{participant_name}}",
+          xPercent: 50,
+          yPercent: 48,
+          fontSize: 64,
+          fontFamily: "Georgia, serif",
+          color: "#fcd34d",
+          fontWeight: "700",
+          textShadow: true,
+          enabled: true,
+        },
+        {
+          id: "el-divider",
+          kind: "shape",
+          type: "divider",
+          label: "Gold Divider",
+          text: "",
+          xPercent: 50,
+          yPercent: 56,
+          fontSize: 12,
+          fontFamily: "Inter, sans-serif",
+          color: "#f59e0b",
+          fontWeight: "400",
+          widthPercent: 42,
+          heightPercent: 0.4,
+          shapeType: "line",
+          opacity: 0.9,
+          enabled: true,
+        },
+        {
+          id: "el-role",
+          kind: "text",
+          type: "role",
+          label: "Achievement / Award",
+          text: "Presented for Excellence in {{event_title}}",
+          xPercent: 50,
+          yPercent: 63,
+          fontSize: 22,
+          fontFamily: "Inter, sans-serif",
+          color: "#fde68a",
+          fontWeight: "700",
+          enabled: true,
+        },
+        {
+          id: "el-meta",
+          kind: "text",
+          type: "custom_text",
+          label: "Citation Note",
+          text: "Recorded on the immutable FESTRA credential registry with SHA-256 verification.",
+          xPercent: 50,
+          yPercent: 70,
+          fontSize: 16,
+          fontFamily: "Inter, sans-serif",
+          color: "#a1a1aa",
+          fontWeight: "500",
+          enabled: true,
+        },
+        {
+          id: "el-date",
+          kind: "text",
+          type: "date",
+          label: "Issue Date",
+          text: "Issued {{issue_date}}",
+          xPercent: 20,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "monospace",
+          color: "#a1a1aa",
+          fontWeight: "600",
+          enabled: true,
+        },
+        {
+          id: "el-qr",
+          kind: "qr",
+          type: "qr",
+          label: "Verification QR Badge",
+          text: "VERIFY: {{certificate_id}}",
+          xPercent: 50,
+          yPercent: 86,
+          fontSize: 12,
+          fontFamily: "monospace",
+          color: "#f59e0b",
+          fontWeight: "700",
+          widthPercent: 22,
+          heightPercent: 10,
+          enabled: true,
+        },
+        {
+          id: "el-signatures",
+          kind: "text",
+          type: "signatures",
+          label: "Faculty Signatures",
+          text: "Chief Judge  •  Faculty Convener",
+          xPercent: 80,
+          yPercent: 86,
+          fontSize: 14,
+          fontFamily: "Inter, sans-serif",
+          color: "#e4e4e7",
+          fontWeight: "600",
+          enabled: true,
+        },
+      ],
+    },
+  },
 ];
+
+/**
+ * Curated Canva-style "Styles" Themes (Color Palettes + Font Pairings).
+ * Applying a theme recolors & re-pairs typography cleanly while keeping user-edited copy, logos, and positions.
+ */
+export interface CertificateThemePreset {
+  id: string;
+  name: string;
+  tagline: string;
+  swatches: [string, string, string, string];
+  backgroundColor: string;
+  backgroundGradient: string;
+  borderColor: string;
+  accentColor: string;
+  headingColor: string;
+  nameColor: string;
+  mutedColor: string;
+  headingFont: string;
+  nameFont: string;
+  bodyFont: string;
+  recommendedBorderStyle?: CertificateBorderStyle;
+}
+
+export const CERTIFICATE_THEMES: CertificateThemePreset[] = [
+  {
+    id: "festra_cobalt",
+    name: "Festra Cobalt",
+    tagline: "Crisp blue editorial + high-impact display title",
+    swatches: ["#ffffff", "#2563eb", "#0f172a", "#1e3a8a"],
+    backgroundColor: "#ffffff",
+    backgroundGradient: "linear-gradient(135deg, #ffffff 0%, #f8fafc 55%, #eff6ff 100%)",
+    borderColor: "#2563eb",
+    accentColor: "#2563eb",
+    headingColor: "#0f172a",
+    nameColor: "#1e3a8a",
+    mutedColor: "#475569",
+    headingFont: "'FortniteFont', 'Burbank Big Condensed Black', sans-serif",
+    nameFont: "Georgia, serif",
+    bodyFont: "Inter, sans-serif",
+    recommendedBorderStyle: "modern_accent",
+  },
+  {
+    id: "midnight_gold",
+    name: "Midnight & Gold",
+    tagline: "Deep obsidian radial glow with metallic gold accents",
+    swatches: ["#090d16", "#f59e0b", "#fcd34d", "#a1a1aa"],
+    backgroundColor: "#090d16",
+    backgroundGradient: "radial-gradient(circle at 50% 28%, #27272a 0%, #090d16 68%, #020617 100%)",
+    borderColor: "#f59e0b",
+    accentColor: "#fbbf24",
+    headingColor: "#ffffff",
+    nameColor: "#fcd34d",
+    mutedColor: "#cbd5e1",
+    headingFont: "Georgia, serif",
+    nameFont: "Georgia, serif",
+    bodyFont: "Inter, sans-serif",
+    recommendedBorderStyle: "classic_double",
+  },
+  {
+    id: "royal_crimson",
+    name: "Academic Crimson",
+    tagline: "Warm ivory parchment paired with university burgundy",
+    swatches: ["#fffaf8", "#991b1b", "#450a0a", "#b45309"],
+    backgroundColor: "#fffaf8",
+    backgroundGradient: "linear-gradient(135deg, #fffaf8 0%, #fef2f2 60%, #fde8e8 100%)",
+    borderColor: "#991b1b",
+    accentColor: "#b45309",
+    headingColor: "#450a0a",
+    nameColor: "#1c1917",
+    mutedColor: "#57534e",
+    headingFont: "'Times New Roman', Times, serif",
+    nameFont: "Georgia, serif",
+    bodyFont: "Georgia, serif",
+    recommendedBorderStyle: "ornate_corners",
+  },
+  {
+    id: "emerald_sage",
+    name: "Botanical Sage",
+    tagline: "Calm sage mint paper with forest emerald framing",
+    swatches: ["#f4fbf7", "#047857", "#064e3b", "#475569"],
+    backgroundColor: "#f4fbf7",
+    backgroundGradient: "linear-gradient(135deg, #f4fbf7 0%, #ecfdf5 60%, #d1fae5 100%)",
+    borderColor: "#047857",
+    accentColor: "#059669",
+    headingColor: "#064e3b",
+    nameColor: "#065f46",
+    mutedColor: "#334155",
+    headingFont: "Georgia, serif",
+    nameFont: "Georgia, serif",
+    bodyFont: "Inter, sans-serif",
+    recommendedBorderStyle: "ornate_corners",
+  },
+  {
+    id: "lavender_summit",
+    name: "Summit Violet",
+    tagline: "Modern product summit gradient with indigo ink",
+    swatches: ["#faf5ff", "#6d28d9", "#1e1b4b", "#4f46e5"],
+    backgroundColor: "#faf5ff",
+    backgroundGradient: "linear-gradient(135deg, #ffffff 0%, #f5f3ff 65%, #e0e7ff 100%)",
+    borderColor: "#6d28d9",
+    accentColor: "#4f46e5",
+    headingColor: "#1e1b4b",
+    nameColor: "#312e81",
+    mutedColor: "#475569",
+    headingFont: "Inter, sans-serif",
+    nameFont: "Inter, sans-serif",
+    bodyFont: "Inter, sans-serif",
+    recommendedBorderStyle: "ribbon_sidebar",
+  },
+  {
+    id: "warm_terracotta",
+    name: "Studio Terracotta",
+    tagline: "Warm cream editorial paper with burnt terracotta contrast",
+    swatches: ["#fffbeb", "#c2410c", "#292524", "#ea580c"],
+    backgroundColor: "#fffbeb",
+    backgroundGradient: "linear-gradient(135deg, #fffdf7 0%, #fef3c7 55%, #ffedd5 100%)",
+    borderColor: "#c2410c",
+    accentColor: "#ea580c",
+    headingColor: "#292524",
+    nameColor: "#7c2d12",
+    mutedColor: "#57534e",
+    headingFont: "Georgia, serif",
+    nameFont: "'Brush Script MT', 'Segoe Script', cursive",
+    bodyFont: "Inter, sans-serif",
+    recommendedBorderStyle: "geometric_corners",
+  },
+  {
+    id: "swiss_noir",
+    name: "Swiss Monochrome",
+    tagline: "Architectural white & slate grid with sharp obsidian contrast",
+    swatches: ["#ffffff", "#0f172a", "#334155", "#64748b"],
+    backgroundColor: "#ffffff",
+    backgroundGradient: "linear-gradient(135deg, #ffffff 0%, #f8fafc 70%, #e2e8f0 100%)",
+    borderColor: "#0f172a",
+    accentColor: "#334155",
+    headingColor: "#0f172a",
+    nameColor: "#0f172a",
+    mutedColor: "#475569",
+    headingFont: "Inter, sans-serif",
+    nameFont: "Inter, sans-serif",
+    bodyFont: "ui-monospace, SFMono-Regular, Menlo, monospace",
+    recommendedBorderStyle: "minimal_line",
+  },
+  {
+    id: "ocean_teal",
+    name: "Oceanic Teal",
+    tagline: "Deep midnight cyan backdrop paired with luminous mint teal",
+    swatches: ["#042f2e", "#2dd4bf", "#f0fdfa", "#99f6e4"],
+    backgroundColor: "#042f2e",
+    backgroundGradient: "radial-gradient(circle at 25% 25%, #115e59 0%, #042f2e 60%, #020617 100%)",
+    borderColor: "#2dd4bf",
+    accentColor: "#2dd4bf",
+    headingColor: "#f0fdfa",
+    nameColor: "#99f6e4",
+    mutedColor: "#ccfbf1",
+    headingFont: "Inter, sans-serif",
+    nameFont: "Georgia, serif",
+    bodyFont: "Inter, sans-serif",
+    recommendedBorderStyle: "modern_accent",
+  },
+];
+
+export function applyCertificateTheme(
+  config: CertificateConfig,
+  theme: CertificateThemePreset,
+  options?: { keepBackgroundImage?: boolean; applyBorderStyle?: boolean }
+): CertificateConfig {
+  return {
+    ...config,
+    backgroundDataUrl: options?.keepBackgroundImage ? config.backgroundDataUrl : "",
+    backgroundColor: theme.backgroundColor,
+    backgroundGradient: theme.backgroundGradient,
+    borderColor: theme.borderColor,
+    accentColor: theme.accentColor,
+    borderStyle:
+      options?.applyBorderStyle && theme.recommendedBorderStyle
+        ? theme.recommendedBorderStyle
+        : config.borderStyle,
+    elements: config.elements.map((el) => {
+      const kind = getElementKind(el);
+      if (kind === "image") return { ...el };
+      if (kind === "badge" || kind === "shape" || kind === "qr") {
+        return { ...el, color: theme.accentColor };
+      }
+      if (el.type === "event") {
+        return { ...el, color: theme.headingColor, fontFamily: theme.headingFont };
+      }
+      if (el.type === "name") {
+        return { ...el, color: theme.nameColor, fontFamily: theme.nameFont };
+      }
+      if (el.type === "institution" || el.type === "role") {
+        return { ...el, color: theme.accentColor, fontFamily: theme.bodyFont };
+      }
+      return { ...el, color: theme.mutedColor, fontFamily: theme.bodyFont };
+    }),
+  };
+}
 
 function escapeXml(unsafe: string): string {
   return unsafe
@@ -1726,6 +2617,108 @@ function escapeXml(unsafe: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
+}
+
+function parseCssGradientToSvgDefs(
+  gradient: string,
+  id: string
+): { defs: string; fill: string } | null {
+  const trimmed = gradient.trim();
+  const stopRegex = /(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))\s*(\d+(?:\.\d+)?%)?/g;
+
+  if (/^linear-gradient\(/i.test(trimmed)) {
+    const inner = trimmed.slice(trimmed.indexOf("(") + 1, trimmed.lastIndexOf(")"));
+    const angleMatch = inner.match(/^(\d+(?:\.\d+)?)deg\s*,/i);
+    const angleDeg = angleMatch ? Number(angleMatch[1]) : 135;
+    const rad = ((angleDeg - 90) * Math.PI) / 180;
+    const x1 = (50 - Math.cos(rad) * 50).toFixed(1);
+    const y1 = (50 - Math.sin(rad) * 50).toFixed(1);
+    const x2 = (50 + Math.cos(rad) * 50).toFixed(1);
+    const y2 = (50 + Math.sin(rad) * 50).toFixed(1);
+
+    const stopsRaw = angleMatch ? inner.slice(angleMatch[0].length) : inner;
+    const matches = Array.from(stopsRaw.matchAll(stopRegex));
+    if (matches.length < 2) return null;
+
+    const stopsXml = matches
+      .map((m, idx) => {
+        const offset = m[2] || `${Math.round((idx / (matches.length - 1)) * 100)}%`;
+        return `<stop offset="${offset}" stop-color="${escapeXml(m[1])}"/>`;
+      })
+      .join("");
+
+    return {
+      defs: `<defs><linearGradient id="${id}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stopsXml}</linearGradient></defs>`,
+      fill: `url(#${id})`,
+    };
+  }
+
+  if (/^radial-gradient\(/i.test(trimmed)) {
+    const inner = trimmed.slice(trimmed.indexOf("(") + 1, trimmed.lastIndexOf(")"));
+    const posMatch = inner.match(/at\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/i);
+    const cx = posMatch ? posMatch[1] : "50";
+    const cy = posMatch ? posMatch[2] : "50";
+    const commaIdx = inner.indexOf(",");
+    const stopsRaw = commaIdx >= 0 ? inner.slice(commaIdx + 1) : inner;
+    const matches = Array.from(stopsRaw.matchAll(stopRegex));
+    if (matches.length < 2) return null;
+
+    const stopsXml = matches
+      .map((m, idx) => {
+        const offset = m[2] || `${Math.round((idx / (matches.length - 1)) * 100)}%`;
+        return `<stop offset="${offset}" stop-color="${escapeXml(m[1])}"/>`;
+      })
+      .join("");
+
+    return {
+      defs: `<defs><radialGradient id="${id}" cx="${cx}%" cy="${cy}%" r="75%">${stopsXml}</radialGradient></defs>`,
+      fill: `url(#${id})`,
+    };
+  }
+
+  return null;
+}
+
+function buildSvgBackgroundAndExtendedBorderMarkup(
+  config: CertificateConfig,
+  W: number,
+  H: number,
+  bgColor: string,
+  borderStyle: string,
+  borderColor: string
+): string {
+  let baseLayer = "";
+  if (config.backgroundDataUrl) {
+    baseLayer = `<image href="${config.backgroundDataUrl}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`;
+  } else if (config.backgroundGradient) {
+    const parsed = parseCssGradientToSvgDefs(config.backgroundGradient, "cert-bg-grad");
+    if (parsed) {
+      baseLayer = `${parsed.defs}<rect width="${W}" height="${H}" fill="${parsed.fill}"/>`;
+    } else {
+      baseLayer = `<rect width="${W}" height="${H}" fill="${bgColor}"/>`;
+    }
+  } else {
+    baseLayer = `<rect width="${W}" height="${H}" fill="${bgColor}"/>`;
+  }
+
+  let extendedBorder = "";
+  if (borderStyle === "ribbon_sidebar") {
+    extendedBorder = `
+      <rect x="0" y="0" width="40" height="${H}" fill="${borderColor}"/>
+      <rect x="40" y="0" width="8" height="${H}" fill="${borderColor}" fill-opacity="0.28"/>
+      <rect x="64" y="28" width="${W - 92}" height="${H - 56}" fill="none" stroke="${borderColor}" stroke-width="1.5" stroke-opacity="0.32"/>
+    `;
+  } else if (borderStyle === "geometric_corners") {
+    extendedBorder = `
+      <rect x="28" y="28" width="${W - 56}" height="${H - 56}" fill="none" stroke="${borderColor}" stroke-width="2" stroke-opacity="0.35"/>
+      <polygon points="0,0 130,0 0,130" fill="${borderColor}" fill-opacity="0.88"/>
+      <polygon points="0,0 78,0 0,78" fill="${borderColor}"/>
+      <polygon points="${W},${H} ${W - 130},${H} ${W},${H - 130}" fill="${borderColor}" fill-opacity="0.88"/>
+      <polygon points="${W},${H} ${W - 78},${H} ${W},${H - 78}" fill="${borderColor}"/>
+    `;
+  }
+
+  return `${baseLayer}${extendedBorder}`;
 }
 
 /**
@@ -1770,9 +2763,14 @@ export function renderCertificateToSvg(
     `;
   }
 
-  const bgMarkup = config.backgroundDataUrl
-    ? `<image href="${config.backgroundDataUrl}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>`
-    : `<rect width="${W}" height="${H}" fill="${bgColor}"/>`;
+  const bgMarkup = buildSvgBackgroundAndExtendedBorderMarkup(
+    config,
+    W,
+    H,
+    bgColor,
+    borderStyle,
+    borderColor
+  );
 
   const elementsMarkup = config.elements
     .filter((el) => el.enabled)
@@ -1852,7 +2850,18 @@ export function renderCertificateToSvg(
       const anchor =
         el.textAlign === "left" ? "start" : el.textAlign === "right" ? "end" : "middle";
 
-      return `<text x="${cx}" y="${cy}" font-family="${escapeXml(el.fontFamily)}" font-size="${computedSize}" font-weight="${el.fontWeight}" font-style="${el.fontStyle || "normal"}" letter-spacing="${el.letterSpacing || 0}" fill="${el.color}" opacity="${opacity}" text-anchor="${anchor}" dominant-baseline="middle"${transformAttr}>${escapeXml(displayText)}</text>`;
+      const pillBg = el.backgroundPillColor
+        ? (() => {
+            const estW = Math.max(computedSize * 3, displayText.length * computedSize * 0.56 + 40);
+            const pillH = computedSize * 1.65;
+            const rxPos = anchor === "middle" ? cx - estW / 2 : anchor === "end" ? cx - estW : cx - 16;
+            return `<rect x="${rxPos}" y="${cy - pillH / 2}" width="${estW}" height="${pillH}" rx="${Math.round(pillH / 2)}" fill="${escapeXml(el.backgroundPillColor)}" opacity="${opacity}"${transformAttr}/>`;
+          })()
+        : "";
+      const shadowText = el.textShadow
+        ? `<text x="${cx + 2}" y="${cy + 3}" font-family="${escapeXml(el.fontFamily)}" font-size="${computedSize}" font-weight="${el.fontWeight}" font-style="${el.fontStyle || "normal"}" letter-spacing="${el.letterSpacing || 0}" fill="#020617" opacity="${(opacity * 0.32).toFixed(2)}" text-anchor="${anchor}" dominant-baseline="middle"${transformAttr}>${escapeXml(displayText)}</text>`
+        : "";
+      return `${pillBg}${shadowText}<text x="${cx}" y="${cy}" font-family="${escapeXml(el.fontFamily)}" font-size="${computedSize}" font-weight="${el.fontWeight}" font-style="${el.fontStyle || "normal"}" letter-spacing="${el.letterSpacing || 0}" fill="${el.color}" opacity="${opacity}" text-anchor="${anchor}" dominant-baseline="middle"${transformAttr}>${escapeXml(displayText)}</text>`;
     })
     .join("\n  ");
 
