@@ -68,11 +68,21 @@ export const LandingPage: React.FC = () => {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const err = params.get("auth_error");
+    const hashParams = new URLSearchParams(
+      window.location.hash.startsWith("#") ? window.location.hash.slice(1) : ""
+    );
+    const err =
+      params.get("auth_error") ||
+      params.get("error_description") ||
+      params.get("error") ||
+      hashParams.get("error_description") ||
+      hashParams.get("error");
     if (err) {
       setAuthError(err);
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete("auth_error");
+      cleanUrl.searchParams.delete("error_description");
+      cleanUrl.searchParams.delete("error");
       window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
       const authEl = document.getElementById("auth");
       if (authEl) authEl.scrollIntoView({ behavior: "smooth", block: "center" });

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   completeServerOrganizerSetup,
   getServerWorkspace,
@@ -8,6 +8,7 @@ import {
 } from "../serverStore";
 import { POST as organizerAuthPost } from "@/app/api/auth/organizer/route";
 import { DELETE as sessionDelete } from "@/app/api/auth/session/route";
+import { GET as warmupGet } from "@/app/api/auth/warmup/route";
 import { POST as checkoutPost } from "@/app/api/payments/checkout/route";
 import { POST as verifyPost } from "@/app/api/payments/verify/route";
 import { POST as workspacePost } from "@/app/api/workspace/route";
@@ -287,5 +288,42 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
       })
     );
     expect(forgedLogout.status).toBe(403);
+  });
+
+  it("wakes hibernating Supabase Auth cleanly in /api/auth/warmup before OAuth redirect", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon_key");
+
+    let callCount = 0;
+    vi.stubGlobal("fetch", async () => {
+      callCount++;
+      if (callCount === 1) {
+        return new Response("<!DOCTYPE html>526 Invalid SSL", { status: 526 });
+      }
+      return new Response(JSON.stringify({ external: { google: true } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    try {
+      const res = await warmupGet();
+      const data = await res.json();
+      expect(res.status).toBe(200);
+      expect(data.ok).toBe(true);
+      expect(data.googleEnabled).toBe(true);
+      expect(data.attempts).toBe(2);
+
+      // Persistent 526 returns structured JSON 503 so client shows inline retry instead of raw Cloudflare HTML
+      vi.stubGlobal("fetch", async () => new Response("526", { status: 526 }));
+      const sleepingRes = await warmupGet();
+      const sleepingData = await sleepingRes.json();
+      expect(sleepingRes.status).toBe(503);
+      expect(sleepingData.waking).toBe(true);
+      expect(sleepingData.error).toContain("waking up");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });

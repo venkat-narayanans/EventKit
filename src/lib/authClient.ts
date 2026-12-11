@@ -21,19 +21,45 @@ export async function startGoogleOAuth(
     ? `app.festra.campus://auth/callback?role=${encodeURIComponent(role)}&plan=${encodeURIComponent(plan)}`
     : `${window.location.origin}/auth/callback?role=${encodeURIComponent(role)}&plan=${encodeURIComponent(plan)}`;
 
+  // Pre-warm Supabase GoTrue before navigating away so idle hibernation (e.g. Cloudflare 526)
+  // wakes cleanly and never dumps the user onto a raw Cloudflare HTML error page.
+  try {
+    const warmRes = await fetch("/api/auth/warmup", { cache: "no-store" });
+    if (!warmRes.ok) {
+      const warmData = (await warmRes.json().catch(() => null)) as {
+        error?: string;
+        waking?: boolean;
+      } | null;
+      if (warmRes.status === 400 || warmData?.waking) {
+        return {
+          ok: false,
+          error:
+            warmData?.error ||
+            "Google Sign-In service is waking up. Please try again in a few seconds.",
+        };
+      }
+    }
+  } catch {
+    // Proceed cleanly if warmup endpoint itself wasn't reachable (e.g. standalone tests)
+  }
+
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo,
-      skipBrowserRedirect: nativeApp,
+      skipBrowserRedirect: true,
       queryParams: {
         prompt: "select_account",
       },
     },
   });
 
-  if (nativeApp && !error && data?.url) {
-    await openExternalUrlNatively(data.url);
+  if (!error && data?.url) {
+    if (nativeApp) {
+      await openExternalUrlNatively(data.url);
+    } else {
+      window.location.assign(data.url);
+    }
     return { ok: true };
   }
 
