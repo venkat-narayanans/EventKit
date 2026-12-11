@@ -36,7 +36,7 @@ describe("Production SEO, Structured Data & Contact Validation", () => {
 
     const app = buildSoftwareAppSchema();
     expect(app["@type"]).toBe("SoftwareApplication");
-    expect(app.offers.priceCurrency).toBe("INR");
+    expect(app.offers.price).toBe("0");
 
     const breadcrumbs = buildBreadcrumbSchema([
       { label: "Home", href: "/" },

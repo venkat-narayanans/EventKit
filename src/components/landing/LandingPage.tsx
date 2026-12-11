@@ -51,7 +51,6 @@ export const LandingPage: React.FC = () => {
   // Auth Section State ("signup" | "login") & Role ("organizer" | "participant")
   const [authRole, setAuthRole] = useState<"organizer" | "participant">("organizer");
   const [authTab, setAuthTab] = useState<"signup" | "login">("signup");
-  const [selectedPlan, setSelectedPlan] = useState<"single" | "pro" | "enterprise">("pro");
   const [isParticipantAuthLoading, setIsParticipantAuthLoading] = useState(false);
   const [isGoogleAuthLoading, setIsGoogleAuthLoading] = useState(false);
 
@@ -84,7 +83,7 @@ export const LandingPage: React.FC = () => {
     setAuthError(null);
     setIsGoogleAuthLoading(true);
     try {
-      const res = await startGoogleOAuth(authRole, selectedPlan);
+      const res = await startGoogleOAuth(authRole, "pro");
       if (!res.ok) {
         setAuthError(res.error || "Could not start Google Sign-In.");
       }
@@ -93,10 +92,9 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const goToAuth = (tab: "signup" | "login", plan?: "single" | "pro" | "enterprise") => {
+  const goToAuth = (tab: "signup" | "login") => {
     setAuthTab(tab);
     setAuthError(null);
-    if (plan) setSelectedPlan(plan);
     setIsMobileMenuOpen(false);
     const el = document.getElementById("auth");
     if (el) {
@@ -104,9 +102,9 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const scrollToPricing = () => {
+  const scrollToShowcase = () => {
     setIsMobileMenuOpen(false);
-    const el = document.getElementById("pricing");
+    const el = document.getElementById("showcase");
     if (el) {
       el.scrollIntoView({ behavior: "smooth" });
     }
@@ -176,7 +174,7 @@ export const LandingPage: React.FC = () => {
           password: signupPassword,
           name: signupName,
           institution: signupOrg,
-          plan: selectedPlan,
+          plan: "pro",
         }),
       });
       const data = await res.json();
@@ -198,7 +196,7 @@ export const LandingPage: React.FC = () => {
         password: signupPassword,
         name: signupName,
         institution: signupOrg,
-        plan: selectedPlan,
+        plan: "pro",
       });
       if (!localRes.ok) {
         setAuthError(localRes.error || "Could not create account.");
@@ -350,12 +348,6 @@ export const LandingPage: React.FC = () => {
               Live Demo
             </a>
             <a
-              href="#pricing"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
-            >
-              Pricing
-            </a>
-            <a
               href="#faq"
               className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
             >
@@ -444,13 +436,6 @@ export const LandingPage: React.FC = () => {
                 Live Demo
               </a>
               <a
-                href="#pricing"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
-              >
-                Pricing
-              </a>
-              <a
                 href="#faq"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
@@ -509,10 +494,10 @@ export const LandingPage: React.FC = () => {
           </button>
 
           <button
-            onClick={scrollToPricing}
+            onClick={scrollToShowcase}
             className="rounded-xl border border-slate-300 bg-white px-6 sm:px-7 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition shadow-sm"
           >
-            View Plans &amp; Pricing
+            Explore Live Demo
           </button>
         </div>
 
@@ -545,7 +530,7 @@ export const LandingPage: React.FC = () => {
               QR Passes &amp; Gate Check-In
             </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Generate printable A4 QR standees, verify payment UTRs, and scan squads at the door in under a second.
+              Generate printable A4 QR standees, manage live registration booths, and scan squads at the door in under a second.
             </p>
           </div>
 
@@ -607,158 +592,7 @@ export const LandingPage: React.FC = () => {
         />
       </section>
 
-      {/* 5. TRANSPARENT INSTITUTIONAL PRICING */}
-      <section id="pricing" className="px-4 py-14 max-w-6xl mx-auto space-y-10">
-        <div className="text-center space-y-2 max-w-xl mx-auto">
-          <span className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-            Pricing
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
-            Simple, Campus-Friendly Plans
-          </h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            No hidden per-student fees. Pay per fest or license your institution.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-          {/* Plan 1: Single Event Pass */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-7 space-y-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div className="space-y-4">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Single Event Pass
-                </div>
-                <div className="mt-2 flex items-baseline gap-1">
-                  <span className="font-extrabold text-4xl tracking-tight text-slate-950 tabular-nums">₹2,999</span>
-                  <span className="text-xs font-medium text-slate-500">/ event</span>
-                </div>
-                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                  Ideal for standalone department hackathons, coding sprints, or paper symposiums.
-                </p>
-              </div>
-              <ul className="space-y-2.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>1 Event Track (up to 150 squads)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Printable A4 Notice Board QR Poster</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Digital Admit Passes &amp; Gate Scanner</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Custom Canva Certificate Studio</span>
-                </li>
-              </ul>
-            </div>
-            <button
-              onClick={() => goToAuth("signup", "single")}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 hover:border-slate-400 transition"
-            >
-              Get Single Event Pass
-            </button>
-          </div>
-
-          {/* Plan 2: Campus Pro (Most Popular) */}
-          <div className="rounded-3xl border-2 border-blue-600 bg-white p-7 space-y-6 flex flex-col justify-between shadow-xl shadow-blue-600/10 relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-blue-600 text-white font-bold text-[11px] uppercase px-4 py-1 rounded-bl-xl tracking-wider">
-              Most Popular
-            </div>
-            <div className="space-y-4">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                  Campus Pro
-                </div>
-                <div className="mt-2 flex items-baseline gap-1">
-                  <span className="font-extrabold text-4xl tracking-tight text-slate-950 tabular-nums">₹9,999</span>
-                  <span className="text-xs font-medium text-slate-500">/ semester</span>
-                </div>
-                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                  Complete workspace for annual college tech fests, IEEE branches, and technical councils.
-                </p>
-              </div>
-              <ul className="space-y-2.5 text-xs text-slate-700 pt-2 border-t border-blue-100">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span><strong>Unlimited</strong> Event Tracks &amp; Squads</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Git Commit Radar &amp; 3-Stage Checkpoints</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Gaussian Z-Score Fair Judging Engine</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>1-Click Bulk Winner Certs &amp; Email Dispatch</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Automated NAAC 3.3.2 &amp; 5.3.3 IQAC Dossier</span>
-                </li>
-              </ul>
-            </div>
-            <button
-              onClick={() => goToAuth("signup", "pro")}
-              className="w-full rounded-xl bg-blue-600 py-3 text-xs font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 flex items-center justify-center gap-1.5"
-            >
-              <span>Create Account &amp; Subscribe</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {/* Plan 3: University Enterprise */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-7 space-y-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
-            <div className="space-y-4">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  University License
-                </div>
-                <div className="mt-2 flex items-baseline gap-1">
-                  <span className="font-extrabold text-4xl tracking-tight text-slate-950">Custom</span>
-                  <span className="text-xs font-medium text-slate-500">/ year</span>
-                </div>
-                <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                  Multi-campus &amp; multi-department deployment with dedicated IQAC compliance onboarding.
-                </p>
-              </div>
-              <ul className="space-y-2.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Everything in Campus Pro</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Unlimited Faculty &amp; Judge Seats</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Custom College Domain &amp; Branding</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>Dedicated Fest-Day Priority Support</span>
-                </li>
-              </ul>
-            </div>
-            <button
-              onClick={() => goToAuth("signup", "enterprise")}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100 hover:border-slate-400 transition"
-            >
-              Request Institutional License
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 6. CREATE ACCOUNT & LOG IN */}
+      {/* 5. CREATE ACCOUNT & LOG IN */}
       <section id="auth" className="px-4 py-14 max-w-xl mx-auto">
         <div className="rounded-3xl border border-blue-200 bg-white p-6 sm:p-8 shadow-xl shadow-blue-500/5 space-y-6">
           {/* Section Header */}
@@ -1141,11 +975,6 @@ export const LandingPage: React.FC = () => {
                   <Link href="/verify/LOOKUP" className="hover:text-blue-600 transition">
                     Verify Certificate
                   </Link>
-                </li>
-                <li>
-                  <a href="#pricing" className="hover:text-blue-600 transition">
-                    Campus Pricing
-                  </a>
                 </li>
                 <li>
                   <Link href="/contact" className="hover:text-blue-600 transition">

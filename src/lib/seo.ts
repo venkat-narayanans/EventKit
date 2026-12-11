@@ -43,11 +43,9 @@ export function buildSoftwareAppSchema() {
     url: SITE_URL,
     description: SITE_DESCRIPTION,
     offers: {
-      "@type": "AggregateOffer",
+      "@type": "Offer",
       priceCurrency: "INR",
-      lowPrice: "2999",
-      highPrice: "24999",
-      offerCount: "3",
+      price: "0",
     },
   };
 }

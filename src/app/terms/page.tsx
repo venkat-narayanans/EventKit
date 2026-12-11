@@ -52,9 +52,9 @@ export default function TermsPage() {
           </div>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">1. Institutional &amp; Organizer Licenses</h2>
+            <h2 className="text-base font-bold text-slate-900">1. Institutional &amp; Organizer Access</h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Single Event Passes apply to one published event track, while Campus Pro and University Licenses grant unlimited tracks for the licensed institution during the active semester or annual billing cycle.
+              Verified college organizers and student committees may create event tracks, manage participant rosters, collect GitHub project submissions, and issue verified credentials inside their authorized campus workspace.
             </p>
           </section>
 

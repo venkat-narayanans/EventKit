@@ -279,9 +279,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           <div className="hidden lg:flex items-center gap-2 rounded-full apple-glass-pill px-3.5 py-1 text-xs text-slate-700 max-w-xs truncate">
             <Building2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
             <span className="font-semibold truncate">{currentUser.institution}</span>
-            <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-700 shrink-0">
-              {currentUser.plan}
-            </span>
           </div>
         )}
 

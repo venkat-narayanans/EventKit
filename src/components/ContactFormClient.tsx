@@ -7,7 +7,7 @@ export const ContactFormClient: React.FC = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [institution, setInstitution] = useState("");
-  const [subject, setSubject] = useState("Institutional License / Campus Pro Inquiry");
+  const [subject, setSubject] = useState("Institutional Campus Onboarding");
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -138,8 +138,8 @@ export const ContactFormClient: React.FC = () => {
             onChange={(e) => setSubject(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
           >
-            <option value="Institutional License / Campus Pro Inquiry">
-              Institutional License / Campus Pro Inquiry
+            <option value="Institutional Campus Onboarding">
+              Institutional Campus Onboarding
             </option>
             <option value="Technical Support & Fest Onboarding">
               Technical Support &amp; Fest Onboarding

@@ -5,7 +5,7 @@ import { ArrowLeft, Search, ShieldQuestion } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Page Not Found",
-  description: "The requested FESTRA page could not be located. Return to home or explore features and pricing.",
+  description: "The requested FESTRA page could not be located. Return to home or explore campus event features.",
   robots: { index: false, follow: true },
 };
 
@@ -23,8 +23,8 @@ export default function NotFoundPage() {
             </span>
           </Link>
           <div className="flex items-center gap-3 text-xs font-semibold">
-            <Link href="/#pricing" className="text-slate-600 hover:text-blue-600 transition">
-              Pricing
+            <Link href="/#features" className="text-slate-600 hover:text-blue-600 transition">
+              Features
             </Link>
             <Link href="/contact" className="text-slate-600 hover:text-blue-600 transition">
               Contact

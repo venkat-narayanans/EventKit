@@ -27,8 +27,8 @@ export default function ContactPage() {
             </span>
           </Link>
           <div className="flex items-center gap-4 text-xs font-semibold text-slate-600">
-            <Link href="/#pricing" className="hover:text-blue-600 transition">
-              Pricing
+            <Link href="/#features" className="hover:text-blue-600 transition">
+              Features
             </Link>
             <Link href="/privacy" className="hover:text-blue-600 transition">
               Privacy
@@ -68,9 +68,9 @@ export default function ContactPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-start gap-3">
                 <Building2 className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-slate-900">Campus Licenses</div>
+                  <div className="font-bold text-slate-900">Campus Onboarding</div>
                   <div className="text-slate-500 mt-0.5">
-                    Volume pricing for universities, IEEE student chapters, and technical councils.
+                    Workspace setup for universities, IEEE student chapters, and technical councils.
                   </div>
                 </div>
               </div>

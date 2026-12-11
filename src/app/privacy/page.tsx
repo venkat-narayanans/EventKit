@@ -71,9 +71,9 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">3. Payments &amp; Security</h2>
+            <h2 className="text-base font-bold text-slate-900">3. Cryptography &amp; Access Security</h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Plan payments and entry fee checkouts are processed through PCI-DSS compliant payment partners (such as Razorpay). FESTRA never stores raw credit card numbers or banking PINs on its servers. Ticket QR codes use cryptographic signatures to verify gate entry without exposing private contact details.
+              Account passwords use scrypt hashing with timing-safe verification and HttpOnly signed session cookies. Ticket QR codes use cryptographic signatures to verify gate entry without exposing private contact details.
             </p>
           </section>
 

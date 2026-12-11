@@ -60,7 +60,7 @@ const nextConfig = {
       },
       {
         source: "/pricing",
-        destination: "/#pricing",
+        destination: "/#features",
         statusCode: 301,
       },
     ];
