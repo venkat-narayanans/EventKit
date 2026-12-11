@@ -768,7 +768,7 @@ export const LandingPage: React.FC = () => {
             </h2>
             <p className="text-xs text-slate-500">
               {authTab === "signup"
-                ? "Set up your institution account and select your plan to begin."
+                ? "Set up your institution account and start organizing events right away."
                 : "Welcome back. Enter your credentials to access your events."}
             </p>
           </div>
@@ -893,25 +893,16 @@ export const LandingPage: React.FC = () => {
           {authTab === "signup" && (
             <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
               {authRole === "organizer" && (
-                <div className="rounded-xl border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 flex items-center justify-between">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 flex items-center justify-between">
                   <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 block">
-                      Selected Plan
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
+                      Early Access Mode
                     </span>
                     <span className="font-bold text-slate-900">
-                      {selectedPlan === "single"
-                        ? "Single Event Pass — ₹2,999 / event"
-                        : selectedPlan === "enterprise"
-                        ? "University License — ₹24,999 / year"
-                        : "Campus Pro — ₹9,999 / semester"}
+                      Full Organizer Workspace — Unlocked Free for Testing
                     </span>
                   </div>
-                  <a
-                    href="#pricing"
-                    className="text-[11px] font-bold text-blue-600 hover:underline"
-                  >
-                    Change
-                  </a>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 </div>
               )}
 

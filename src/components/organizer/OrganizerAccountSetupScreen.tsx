@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
-import { PLAN_CATALOG, PlanTier } from "@/lib/payments";
 import { pushAppUrl } from "@/lib/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
@@ -25,7 +24,6 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
       ? ""
       : currentUser?.institution || ""
   );
-  const [plan, setPlan] = useState<PlanTier>(currentUser?.plan || "pro");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -60,7 +58,7 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
           name: name.trim(),
           institution: institution.trim(),
           password,
-          plan,
+          plan: currentUser.plan || "pro",
         }),
       });
 
@@ -188,33 +186,6 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700 block">
-                Selected Plan
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(Object.keys(PLAN_CATALOG) as PlanTier[]).map((tierKey) => {
-                  const spec = PLAN_CATALOG[tierKey];
-                  const active = plan === tierKey;
-                  return (
-                    <button
-                      key={tierKey}
-                      type="button"
-                      onClick={() => setPlan(tierKey)}
-                      className={`rounded-xl border p-2.5 text-left transition ${
-                        active
-                          ? "border-blue-600 bg-blue-50 text-blue-950"
-                          : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300"
-                      }`}
-                    >
-                      <div className="font-bold text-[11px] truncate">{spec.name}</div>
-                      <div className="text-[11px] text-blue-600 font-semibold">{spec.displayPrice}</div>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
             <div className="space-y-1">

@@ -403,7 +403,7 @@ export const useStore = create<FestraStore>()(
           name: name.trim().slice(0, 120),
           institution: institution.trim().slice(0, 160),
           plan,
-          subscriptionStatus: "pending_payment",
+          subscriptionStatus: "verified",
           authProvider: "email",
           passwordConfigured: true,
           createdAt: new Date().toISOString(),
@@ -434,7 +434,7 @@ export const useStore = create<FestraStore>()(
         // Transparently upgrade any legacy unhashed local account password on login
         const normalizedMatch: OrganizerAccount = {
           ...match,
-          subscriptionStatus: match.subscriptionStatus || "pending_payment",
+          subscriptionStatus: "verified",
           password: !isHashedPassword(match.password)
             ? hashPassword(password)
             : match.password,

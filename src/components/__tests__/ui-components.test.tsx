@@ -185,7 +185,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("button", { name: /Fullscreen Pass/i })).toBeTruthy();
   });
 
-  it("blocks unverified organizers behind the Razorpay PaymentGateScreen until subscription verification completes", async () => {
+  it("takes newly registered organizers directly into the organizer workspace without a payment gate", async () => {
     useStore.getState().resetAll();
     useStore.setState({ accounts: [], currentUser: null, viewMode: "landing" });
     window.history.replaceState({}, "", "/?view=dashboard&section=events");
@@ -198,15 +198,13 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       plan: "pro",
     });
 
-    expect(useStore.getState().currentUser?.subscriptionStatus).toBe("pending_payment");
+    expect(useStore.getState().currentUser?.subscriptionStatus).toBe("verified");
 
     render(<HomeClient />);
 
     expect(
-      await screen.findByText(/Complete Payment to Unlock Your Organizer Workspace/i)
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: /Pay ₹9,999 & Verify via Razorpay/i })
-    ).toBeTruthy();
+      screen.queryByText(/Complete Payment to Unlock Your Organizer Workspace/i)
+    ).toBeNull();
+    expect(await screen.findByText(/National Engineering College/i)).toBeTruthy();
   });
 });

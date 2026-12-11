@@ -39,7 +39,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
     expect(regRes.status).toBe(200);
     expect(regData.ok).toBe(true);
     expect(regData.organizer.email).toBe("lead@college.edu");
-    expect(regData.organizer.subscriptionStatus).toBe("pending_payment");
+    expect(regData.organizer.subscriptionStatus).toBe("verified");
     expect(regData.organizer.passwordConfigured).toBe(true);
 
     // Ensure raw password is hashed with scrypt and never stored plaintext

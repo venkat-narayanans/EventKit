@@ -48,13 +48,6 @@ const StudentPortal = dynamic(
   () => import("@/components/portal/StudentPortal").then((m) => m.StudentPortal),
   { ssr: false }
 );
-const PaymentGateScreen = dynamic(
-  () =>
-    import("@/components/organizer/PaymentGateScreen").then(
-      (m) => m.PaymentGateScreen
-    ),
-  { ssr: false }
-);
 const OrganizerAccountSetupScreen = dynamic(
   () =>
     import("@/components/organizer/OrganizerAccountSetupScreen").then(
@@ -172,10 +165,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       return;
     }
 
-    if (
-      viewMode === "dashboard" &&
-      currentUser?.subscriptionStatus === "verified"
-    ) {
+    if (viewMode === "dashboard" && currentUser) {
       let active = true;
       const syncNow = async (includePush: boolean) => {
         if (includePush) {
@@ -208,7 +198,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         document.removeEventListener("visibilitychange", handleFocusOrVisible);
       };
     }
-  }, [viewMode, activeSection, currentUser?.id, currentUser?.subscriptionStatus]);
+  }, [viewMode, activeSection, currentUser?.id]);
 
   // Enforce per-device Station Mode allowed sections without affecting other devices
   useEffect(() => {
@@ -289,14 +279,6 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     currentUser.passwordConfigured === false
   ) {
     return <OrganizerAccountSetupScreen />;
-  }
-
-  if (
-    viewMode === "dashboard" &&
-    currentUser &&
-    currentUser.subscriptionStatus !== "verified"
-  ) {
-    return <PaymentGateScreen />;
   }
 
   return (
