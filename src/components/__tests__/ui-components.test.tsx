@@ -119,7 +119,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     // Visiting bare / resets viewMode back to landing cleanly
     await waitFor(() => {
-      expect(screen.getByText(/Without the Chaos\./i)).toBeTruthy();
+      expect(screen.getByText(/Campus hackathons, run from one desk\./i)).toBeTruthy();
     });
   });
 

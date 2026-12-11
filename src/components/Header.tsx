@@ -161,18 +161,18 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
 
   if (viewMode === "portal") {
     return (
-      <header className="sticky top-0 z-40 w-full apple-glass transition-all duration-200">
+      <header className="sticky top-0 z-40 w-full apple-glass transition-colors duration-200">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           <button
             type="button"
             onClick={navigatePortalCatalog}
-            className="flex items-center gap-2 cursor-pointer group shrink-0"
+            className="flex items-center gap-2 cursor-pointer group shrink-0 rounded-lg"
             title="All Events Catalog"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-fortnite text-lg shadow-sm transition-transform group-hover:scale-105">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-fortnite text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-xl sm:text-2xl tracking-wide text-slate-900 uppercase">
+            <span className="font-fortnite text-xl sm:text-2xl tracking-wide text-slate-900">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </button>
@@ -209,7 +209,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
   }
 
   return (
-    <header className="sticky top-0 z-40 w-full apple-glass transition-all duration-200">
+    <header className="sticky top-0 z-40 w-full apple-glass transition-colors duration-200">
       {/* Top Application Bar */}
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-6">
         {/* Left: Brand & Organizer Event Context */}
@@ -220,12 +220,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               setActiveSection("events");
               pushAppUrl({ view: "dashboard", section: "events", eventId: selectedEventId || undefined });
             }}
-            className="flex items-center gap-2 cursor-pointer group shrink-0"
+            className="flex items-center gap-2 cursor-pointer group shrink-0 rounded-lg"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-fortnite text-lg shadow-[0_2px_8px_rgba(37,99,235,0.3),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform duration-200 group-hover:scale-105">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-fortnite text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
+            <span className="font-fortnite text-2xl tracking-wide text-slate-900">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </button>
@@ -247,7 +247,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
                   });
                 }}
                 disabled={myEvents.length === 0}
-                className="appearance-none rounded-full apple-glass-pill px-3 py-1.5 pr-7 text-xs font-semibold text-slate-800 hover:border-slate-300 focus:outline-none cursor-pointer max-w-[130px] sm:max-w-[190px] lg:max-w-[230px] truncate transition shadow-xs disabled:opacity-60 disabled:cursor-default"
+                aria-label="Select Event Track"
+                className="appearance-none rounded-full apple-glass-pill px-3 py-1.5 pr-7 text-xs font-semibold text-slate-800 hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer max-w-[130px] sm:max-w-[190px] lg:max-w-[230px] truncate transition-colors shadow-xs disabled:opacity-60 disabled:cursor-default"
               >
                 {myEvents.length === 0 ? (
                   <option value="">No events yet</option>
@@ -293,7 +294,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               disabled={station.locked}
               onChange={(e) => handleStationChange(e.target.value as StationRole)}
               title="Restrict this device to a single task station without affecting other organizers"
-              className="bg-transparent text-[11px] font-semibold text-slate-700 focus:outline-none cursor-pointer max-w-[100px] sm:max-w-[140px] truncate disabled:opacity-70"
+              className="bg-transparent text-[11px] font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 rounded cursor-pointer max-w-[100px] sm:max-w-[140px] truncate disabled:opacity-70"
             >
               {(Object.keys(STATION_MODES) as StationRole[]).map((roleKey) => (
                 <option key={roleKey} value={roleKey}>
@@ -369,13 +370,17 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               </span>
             </div>
             <div className="flex items-center gap-2">
+              <label htmlFor="station-pin-input" className="sr-only">
+                Station PIN
+              </label>
               <input
+                id="station-pin-input"
                 type="password"
                 autoFocus
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
                 placeholder="4+ digit PIN"
-                className="w-28 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="w-28 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus-visible:outline-2 focus-visible:outline-blue-600"
               />
               <button
                 type="submit"
@@ -418,9 +423,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
                     eventId: selectedEventId || undefined,
                   });
                 }}
-                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition min-h-[32px] ${
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors min-h-[32px] ${
                   isActive
-                    ? "bg-gradient-to-b from-blue-600 to-blue-700 text-white shadow-[0_2px_8px_rgba(37,99,235,0.3),inset_0_1px_0_rgba(255,255,255,0.3)] font-semibold"
+                    ? "bg-blue-600 text-white shadow-sm font-semibold"
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-900/[0.04]"
                 }`}
               >

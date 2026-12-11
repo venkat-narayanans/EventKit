@@ -55,3 +55,6 @@ ios/App/CapApp-SPM/symlinks/
 *.jks
 *.keystore
 *.mobileprovision
+
+# Unslop working wiring cache
+.unslop-anything/wiring.json

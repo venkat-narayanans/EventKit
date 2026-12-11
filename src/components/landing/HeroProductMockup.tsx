@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   FileCheck2,
   Clock,
-  Sparkles,
   ExternalLink,
   ChevronRight,
   TrendingUp,
@@ -29,16 +28,15 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
   return (
     <div className="relative mx-auto w-full max-w-5xl text-left select-none">
       {/* Outer Browser / macOS Style App Window */}
-      <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-blue-950/10">
+      <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200 bg-white shadow-sm">
         {/* Window Chrome Title Bar */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2">
-            <div className="h-3 w-3 rounded-full bg-rose-400/80 border border-rose-500/30" />
-            <div className="h-3 w-3 rounded-full bg-amber-400/80 border border-amber-500/30" />
-            <div className="h-3 w-3 rounded-full bg-emerald-400/80 border border-emerald-500/30" />
-            <div className="hidden sm:flex items-center gap-2 ml-3 pl-3 border-l border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              <span className="h-2 w-2 rounded-full bg-blue-600" />
-              <span>FESTRA WORKSPACE</span>
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <span className="h-5 w-5 rounded-md bg-blue-600 text-white font-fortnite text-xs inline-flex items-center justify-center">
+                F
+              </span>
+              <span>Festra Workspace</span>
             </div>
           </div>
 
@@ -63,7 +61,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               onClick={() => setActiveTab("overview")}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
                 activeTab === "overview"
-                  ? "bg-blue-600 text-white shadow-sm shadow-blue-500/25"
+                  ? "bg-blue-600 text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -72,9 +70,9 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
             </button>
             <button
               onClick={() => setActiveTab("roster")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
                 activeTab === "roster"
-                  ? "bg-blue-600 text-white shadow-sm shadow-blue-500/25"
+                  ? "bg-blue-600 text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -83,9 +81,9 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
             </button>
             <button
               onClick={() => setActiveTab("judging")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
                 activeTab === "judging"
-                  ? "bg-blue-600 text-white shadow-sm shadow-blue-500/25"
+                  ? "bg-blue-600 text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
@@ -374,7 +372,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               {/* Bottom One-Click Certificate & NAAC Banner */}
               <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100">
                 <span className="flex items-center gap-1.5 text-blue-700 font-medium">
-                  <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                  <Award className="h-3.5 w-3.5 text-blue-600" />
                   Winner certificates &amp; NAAC reports linked to leaderboard
                 </span>
                 <button

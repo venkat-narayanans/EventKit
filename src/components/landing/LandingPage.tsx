@@ -330,17 +330,19 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           {/* Logo */}
           <div className="flex items-center gap-3">
-            <div
+            <button
+              type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              className="flex items-center gap-2.5 cursor-pointer group"
+              aria-label="Scroll to top"
+              className="flex items-center gap-2.5 cursor-pointer rounded-lg"
             >
-              <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-fortnite text-xl shadow-[0_2px_8px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.4)] transition-transform duration-200 group-hover:scale-105">
+              <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-[10px] bg-blue-600 flex items-center justify-center text-white font-fortnite text-xl shadow-sm">
                 F
               </div>
-              <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
+              <span className="font-fortnite text-2xl tracking-wide text-slate-900">
                 FESTRA<span className="text-blue-600">.</span>
               </span>
-            </div>
+            </button>
           </div>
 
           {/* Desktop Navigation Links - Apple Title Case with Frosted Hover */}
@@ -365,7 +367,7 @@ export const LandingPage: React.FC = () => {
             </a>
           </nav>
 
-          {/* Header Action Buttons - Apple Frosted & Vibrant Blue Pills */}
+          {/* Header Action Buttons */}
           <div className="hidden sm:flex items-center gap-2 shrink-0 whitespace-nowrap">
             {currentUser ? (
               <>
@@ -374,14 +376,14 @@ export const LandingPage: React.FC = () => {
                     setViewMode("dashboard");
                     pushAppUrl({ view: "dashboard", section: "events" });
                   }}
-                  className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 px-4 py-1.5 text-[13px] font-medium text-white shadow-sm transition-colors flex items-center gap-1.5 group whitespace-nowrap"
                 >
                   <span>Dashboard ({currentUser.name})</span>
                   <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
                 </button>
                 <button
                   onClick={logout}
-                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50/80 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150 whitespace-nowrap"
+                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50/80 transition-colors whitespace-nowrap"
                 >
                   Log Out
                 </button>
@@ -390,13 +392,13 @@ export const LandingPage: React.FC = () => {
               <>
                 <button
                   onClick={() => goToAuth("login")}
-                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.95)] active:scale-95 transition-all duration-150 whitespace-nowrap"
+                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 transition-colors whitespace-nowrap"
                 >
                   Log In
                 </button>
                 <button
                   onClick={() => goToAuth("signup")}
-                  className="rounded-full bg-gradient-to-b from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 px-4 py-1.5 text-[13px] font-medium text-white shadow-[0_2px_10px_rgba(37,99,235,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] hover:shadow-[0_4px_16px_rgba(37,99,235,0.42)] active:scale-95 transition-all duration-150 flex items-center gap-1.5 group whitespace-nowrap"
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 px-4 py-1.5 text-[13px] font-medium text-white shadow-sm transition-colors flex items-center gap-1.5 group whitespace-nowrap"
                 >
                   <span>Create Account</span>
                   <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
@@ -462,7 +464,7 @@ export const LandingPage: React.FC = () => {
               </button>
               <button
                 onClick={() => goToAuth("signup")}
-                className="w-full py-2.5 rounded-full bg-gradient-to-b from-blue-600 to-blue-700 text-[13px] font-medium text-white text-center shadow-[0_2px_8px_rgba(37,99,235,0.3)] active:scale-98 transition"
+                className="w-full py-2.5 rounded-full bg-blue-600 text-[13px] font-medium text-white text-center shadow-sm transition-colors"
               >
                 Create Account
               </button>
@@ -472,32 +474,22 @@ export const LandingPage: React.FC = () => {
       </header>
 
       {/* 2. HERO SECTION */}
-      <section className="relative px-4 pt-24 sm:pt-28 pb-12 sm:pb-16 max-w-5xl mx-auto text-center space-y-6 overflow-hidden">
-        {/* Subtle Ambient Radial Glow */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-blue-50/60 rounded-full blur-3xl pointer-events-none -z-10" />
-
-        {/* Eyebrow Category Pill */}
-        <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/90 px-3.5 py-1 text-xs font-semibold text-blue-700 shadow-xs">
-          <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
-          <span>Campus Hackathons &amp; Technical Fests</span>
-        </div>
-
-        {/* Clean High-Contrast Display Headline */}
+      <section className="relative px-4 pt-24 sm:pt-28 pb-12 sm:pb-16 max-w-5xl mx-auto text-center space-y-5">
+        {/* Direct High-Contrast Headline */}
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-950 leading-[1.08] max-w-3xl mx-auto">
-          Campus Hackathons,{" "}
-          <span className="text-blue-600">Without the Chaos.</span>
+          Campus hackathons, run from one desk.
         </h1>
 
         {/* Concise 1-Line Value Proposition */}
         <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
-          QR check-ins, Git milestone audits, fair Z-score judging, bulk certificates, and NAAC reports—unified in one workspace.
+          QR gate check-ins, Git commit audits, Z-score judging, bulk certificates, and NAAC dossiers in one workspace.
         </p>
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
           <button
             onClick={() => goToAuth("signup")}
-            className="rounded-xl bg-blue-600 px-6 sm:px-7 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-lg shadow-blue-600/25 flex items-center gap-2"
+            className="rounded-xl bg-blue-600 px-6 sm:px-7 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2 min-h-[44px]"
           >
             <span>Get Started — Create Account</span>
             <ArrowRight className="h-4 w-4" />
@@ -505,7 +497,7 @@ export const LandingPage: React.FC = () => {
 
           <button
             onClick={scrollToShowcase}
-            className="rounded-xl border border-slate-300 bg-white px-6 sm:px-7 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition shadow-sm"
+            className="rounded-xl border border-slate-300 bg-white px-6 sm:px-7 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors shadow-sm min-h-[44px]"
           >
             Explore Live Demo
           </button>
@@ -517,64 +509,61 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 3. CORE PLATFORM PILLARS (MINIMAL, ZERO REPETITION) */}
+      {/* 3. CORE PLATFORM PILLARS */}
       <section id="features" className="px-4 py-14 max-w-6xl mx-auto space-y-8">
-        <div className="text-center space-y-2 max-w-xl mx-auto">
-          <span className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-            Built For Campus Councils
-          </span>
+        <div className="max-w-2xl space-y-2">
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
-            Everything Your Fest Needs
+            Four connected workflows for fest teams
           </h2>
           <p className="text-sm text-slate-600">
-            Replace fragmented forms, spreadsheets, and last-minute certificate formatting with four connected tools.
+            Replace fragmented forms, spreadsheets, and last-minute certificate formatting.
           </p>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs hover:border-blue-300 hover:shadow-md transition">
-            <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <QrCode className="h-5 w-5" />
+          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-blue-600 bg-white p-6 space-y-2.5">
+            <div className="flex items-center gap-2 text-blue-700">
+              <QrCode className="h-4 w-4 shrink-0" />
+              <h3 className="text-base font-bold text-slate-900">
+                QR Passes &amp; Gate Check-In
+              </h3>
             </div>
-            <h3 className="text-base font-bold text-slate-900">
-              QR Passes &amp; Gate Check-In
-            </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Generate printable A4 QR standees, manage live registration booths, and scan squads at the door in under a second.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs hover:border-blue-300 hover:shadow-md transition">
-            <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <GitBranch className="h-5 w-5" />
+          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-slate-900 bg-white p-6 space-y-2.5">
+            <div className="flex items-center gap-2 text-slate-800">
+              <GitBranch className="h-4 w-4 shrink-0" />
+              <h3 className="text-base font-bold text-slate-900">
+                Git Milestone Auditing
+              </h3>
             </div>
-            <h3 className="text-base font-bold text-slate-900">
-              Git Milestone Auditing
-            </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Track commit velocity across Abstract, Prototype, and Code Freeze checkpoints to block pre-built code dumps.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs hover:border-blue-300 hover:shadow-md transition">
-            <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <FileCheck2 className="h-5 w-5" />
+          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-slate-900 bg-white p-6 space-y-2.5">
+            <div className="flex items-center gap-2 text-slate-800">
+              <FileCheck2 className="h-4 w-4 shrink-0" />
+              <h3 className="text-base font-bold text-slate-900">
+                Fair Z-Score Judging
+              </h3>
             </div>
-            <h3 className="text-base font-bold text-slate-900">
-              Fair Z-Score Judging
-            </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Normalize harsh and lenient judge panels mathematically so leaderboard rankings reflect true project merit.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs hover:border-blue-300 hover:shadow-md transition">
-            <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Award className="h-5 w-5" />
+          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-blue-600 bg-white p-6 space-y-2.5">
+            <div className="flex items-center gap-2 text-blue-700">
+              <Award className="h-4 w-4 shrink-0" />
+              <h3 className="text-base font-bold text-slate-900">
+                Certificates &amp; NAAC Reports
+              </h3>
             </div>
-            <h3 className="text-base font-bold text-slate-900">
-              Certificates &amp; NAAC Reports
-            </h3>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Batch-issue custom certificates from Canva/Figma art and export IQAC-compliant PDF reports in one click.
             </p>
@@ -584,12 +573,9 @@ export const LandingPage: React.FC = () => {
 
       {/* 4. INTERACTIVE LIVE PRODUCT SHOWCASE */}
       <section id="showcase" className="px-4 py-14 max-w-6xl mx-auto space-y-6">
-        <div className="text-center space-y-2 max-w-xl mx-auto">
-          <span className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-            Interactive Tour
-          </span>
+        <div className="max-w-2xl space-y-2">
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
-            Explore Each Workflow
+            Explore each workflow
           </h2>
           <p className="text-sm text-slate-600">
             Switch tabs to try the QR pass viewer, Git audit terminal, Z-score slider, certificate studio, and NAAC summary.
@@ -604,7 +590,7 @@ export const LandingPage: React.FC = () => {
 
       {/* 5. CREATE ACCOUNT & LOG IN */}
       <section id="auth" className="px-4 py-14 max-w-xl mx-auto">
-        <div className="rounded-3xl border border-blue-200 bg-white p-6 sm:p-8 shadow-xl shadow-blue-500/5 space-y-6">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
           {/* Section Header */}
           <div className="text-center space-y-1">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
@@ -613,7 +599,7 @@ export const LandingPage: React.FC = () => {
             <p className="text-xs text-slate-500">
               {authTab === "signup"
                 ? "Set up your institution account and start organizing events right away."
-                : "Welcome back. Enter your credentials to access your events."}
+                : "Enter your credentials to access your events and participant rosters."}
             </p>
           </div>
 
@@ -726,8 +712,8 @@ export const LandingPage: React.FC = () => {
             />
             <div className="relative flex items-center py-1">
               <div className="flex-grow border-t border-slate-200" />
-              <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                or with email
+              <span className="mx-3 shrink-0 text-[11px] font-medium text-slate-500">
+                Or continue with email
               </span>
               <div className="flex-grow border-t border-slate-200" />
             </div>
@@ -736,37 +722,24 @@ export const LandingPage: React.FC = () => {
           {/* TAB 1: CREATE ACCOUNT */}
           {authTab === "signup" && (
             <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
-              {authRole === "organizer" && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 flex items-center justify-between">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
-                      Early Access Mode
-                    </span>
-                    <span className="font-bold text-slate-900">
-                      Full Organizer Workspace — Unlocked Free for Testing
-                    </span>
-                  </div>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                </div>
-              )}
-
               <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                <label htmlFor="signup-org" className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Building className="h-3.5 w-3.5 text-blue-600" />
                   <span>College / Institution / Organization</span>
                 </label>
                 <input
+                  id="signup-org"
                   type="text"
                   required
                   placeholder="e.g. National Institute of Technology"
                   value={signupOrg}
                   onChange={(e) => setSignupOrg(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                <label htmlFor="signup-name" className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <User className="h-3.5 w-3.5 text-blue-600" />
                   <span>
                     {authRole === "participant"
@@ -775,17 +748,18 @@ export const LandingPage: React.FC = () => {
                   </span>
                 </label>
                 <input
+                  id="signup-name"
                   type="text"
                   required
                   placeholder={authRole === "participant" ? "Full Name" : "e.g. Priya Nair"}
                   value={signupName}
                   onChange={(e) => setSignupName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                <label htmlFor="signup-email" className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-blue-600" />
                   <span>
                     {authRole === "participant"
@@ -794,35 +768,37 @@ export const LandingPage: React.FC = () => {
                   </span>
                 </label>
                 <input
+                  id="signup-email"
                   type="email"
                   required
                   placeholder="coordinator@college.edu"
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                <label htmlFor="signup-password" className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-blue-600" />
                   <span>Password</span>
                 </label>
                 <input
+                  id="signup-password"
                   type="password"
                   required
                   minLength={8}
                   placeholder="Min 8 chars, include letter & number"
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isParticipantAuthLoading}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2 disabled:opacity-60"
+                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm mt-2 disabled:opacity-60"
               >
                 {authRole === "participant"
                   ? "Create Free Participant Account"
@@ -835,40 +811,42 @@ export const LandingPage: React.FC = () => {
           {authTab === "login" && (
             <form onSubmit={handleLogin} className="space-y-4 text-xs">
               <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                <label htmlFor="login-email" className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-blue-600" />
                   <span>Email Address</span>
                 </label>
                 <input
+                  id="login-email"
                   type="email"
                   required
                   placeholder="you@college.edu"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-slate-700 font-semibold flex items-center gap-1.5">
+                <label htmlFor="login-password" className="text-slate-700 font-semibold flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-blue-600" />
                   <span>Password</span>
                 </label>
                 <input
+                  id="login-password"
                   type="password"
                   required
                   minLength={6}
                   placeholder="Enter your password"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isParticipantAuthLoading}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 mt-2 disabled:opacity-60"
+                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm mt-2 disabled:opacity-60"
               >
                 {authRole === "participant"
                   ? "Log In as Participant"
@@ -881,10 +859,7 @@ export const LandingPage: React.FC = () => {
 
       {/* 7. FAQ ACCORDION */}
       <section id="faq" className="px-4 py-14 max-w-3xl mx-auto space-y-8">
-        <div className="text-center space-y-2">
-          <span className="inline-block text-xs font-semibold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-            FAQ
-          </span>
+        <div className="space-y-2">
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
             Common Questions
           </h2>
@@ -942,13 +917,13 @@ export const LandingPage: React.FC = () => {
                 Campus hackathon &amp; technical fest operations—from QR gate check-in to NAAC accreditation. Built for student councils and faculty coordinators.
               </p>
               <div className="text-[11px] font-medium text-slate-500">
-                Trusted by college technical councils &amp; IQAC cells
+                Built for college technical councils &amp; IQAC coordinators
               </div>
             </div>
 
             {/* Links column 1 */}
             <div className="md:col-span-2 space-y-2.5">
-              <div className="font-bold uppercase tracking-wider text-slate-900 text-[11px]">
+              <div className="font-semibold text-slate-900 text-xs">
                 Product
               </div>
               <ul className="space-y-1.5 text-slate-600">
@@ -977,7 +952,7 @@ export const LandingPage: React.FC = () => {
 
             {/* Links column 2 */}
             <div className="md:col-span-2 space-y-2.5">
-              <div className="font-bold uppercase tracking-wider text-slate-900 text-[11px]">
+              <div className="font-semibold text-slate-900 text-xs">
                 Resources &amp; Legal
               </div>
               <ul className="space-y-1.5 text-slate-600">
@@ -1006,7 +981,7 @@ export const LandingPage: React.FC = () => {
 
             {/* Links column 3 */}
             <div className="md:col-span-3 space-y-2.5">
-              <div className="font-bold uppercase tracking-wider text-slate-900 text-[11px]">
+              <div className="font-semibold text-slate-900 text-xs">
                 Campus Access
               </div>
               <p className="text-slate-600 leading-relaxed text-[11px]">
@@ -1015,9 +990,9 @@ export const LandingPage: React.FC = () => {
               <div className="pt-1 flex items-center gap-2">
                 <button
                   onClick={() => goToAuth("signup")}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors"
                 >
-                  Create Account →
+                  Create Account
                 </button>
                 <button
                   onClick={() => goToAuth("login")}
