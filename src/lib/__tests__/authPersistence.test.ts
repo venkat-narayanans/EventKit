@@ -9,6 +9,7 @@ import {
 import { POST as organizerAuthPost } from "@/app/api/auth/organizer/route";
 import { DELETE as sessionDelete } from "@/app/api/auth/session/route";
 import { GET as warmupGet } from "@/app/api/auth/warmup/route";
+import { GET as healthGet } from "@/app/api/health/route";
 import { POST as checkoutPost } from "@/app/api/payments/checkout/route";
 import { POST as verifyPost } from "@/app/api/payments/verify/route";
 import { POST as workspacePost } from "@/app/api/workspace/route";
@@ -321,6 +322,34 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
       expect(sleepingRes.status).toBe(503);
       expect(sleepingData.waking).toBe(true);
       expect(sleepingData.error).toContain("waking up");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("pings Supabase auth and DB status via /api/health?keepalive=1 without caching across forced probes", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon_key");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service_key");
+
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ external: { google: true } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    try {
+      const res = await healthGet(
+        new Request("https://eventkit-psi.vercel.app/api/health?keepalive=1")
+      );
+      const data = await res.json();
+      expect(res.status).toBe(200);
+      expect(data.ok).toBe(true);
+      expect(data.supabase.authOk).toBe(true);
+      expect(data.supabase.authStatus).toBe(200);
+      expect(data.supabase.dbOk).toBe(true);
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();

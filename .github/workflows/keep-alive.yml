@@ -1,31 +1,39 @@
-name: Supabase Keep-Alive & Database Health Check
+name: Vercel & Supabase Keep-Alive Check
 
 on:
   schedule:
-    # Runs every Monday and Thursday at 06:00 UTC
-    # Automatically resets the 7-day inactivity timer on Supabase Free Tier at zero cost
-    - cron: '0 6 * * 1,4'
-  workflow_dispatch: # Allows manual ping from the GitHub Actions tab anytime
+    # Runs every 6 hours (00:00, 06:00, 12:00, 18:00 UTC) so neither Vercel serverless
+    # functions nor Supabase Auth/Postgres enter multi-day inactivity hibernation.
+    - cron: "0 */6 * * *"
+  workflow_dispatch: # Allows manual trigger anytime from GitHub Actions
 
 jobs:
-  ping-supabase:
+  keepalive:
+    name: Keep Vercel & Supabase Active
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase REST API Health Endpoint
+      - name: Ping Vercel Health + Supabase Auth/DB Keep-Alive
         run: |
-          if [ -z "${{ secrets.SUPABASE_URL }}" ] || [ -z "${{ secrets.SUPABASE_ANON_KEY }}" ]; then
-            echo "Secrets not yet configured; skipping remote ping."
-            exit 0
+          SITE_URL="${{ vars.SITE_URL || 'https://eventkit-psi.vercel.app' }}"
+          echo "Pinging $SITE_URL/api/health?keepalive=1 ..."
+          HEALTH_STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" --retry 3 --retry-delay 3 "$SITE_URL/api/health?keepalive=1")
+          cat /tmp/health.json
+          echo ""
+          echo "Health HTTP status: $HEALTH_STATUS"
+          if [ "$HEALTH_STATUS" -ne 200 ]; then
+            echo "Health endpoint failed!"
+            exit 1
           fi
-          
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/?limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}")
-          
-          echo "Supabase Response Status Code: $STATUS"
-          if [ "$STATUS" -eq 200 ] || [ "$STATUS" -eq 404 ]; then
-            echo "✓ Successfully pinged Supabase! Inactivity timer reset."
-          else
-            echo "Ping received status code: $STATUS"
+
+      - name: Warm Up Google OAuth / Supabase GoTrue Settings
+        run: |
+          SITE_URL="${{ vars.SITE_URL || 'https://eventkit-psi.vercel.app' }}"
+          echo "Pinging $SITE_URL/api/auth/warmup ..."
+          WARM_STATUS=$(curl -sS -o /tmp/warmup.json -w "%{http_code}" --retry 3 --retry-delay 3 "$SITE_URL/api/auth/warmup")
+          cat /tmp/warmup.json
+          echo ""
+          echo "Warmup HTTP status: $WARM_STATUS"
+          if [ "$WARM_STATUS" -ne 200 ]; then
+            echo "Supabase GoTrue warmup failed!"
+            exit 1
           fi
