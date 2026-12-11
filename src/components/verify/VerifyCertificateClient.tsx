@@ -8,6 +8,7 @@ import { CERTIFICATE_TEMPLATES } from "@/lib/certificate";
 import { CertificateVerificationRecord, GeneratedCertificate } from "@/types";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CertificateCanvasRenderer } from "@/components/organizer/CertificateCanvasRenderer";
+import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   renderCertificateToPngDataUrl,
   renderCertificateToSvg,
@@ -118,12 +119,12 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
         matchedCert.eventTitle,
         2
       );
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `${matchedCert.recipient.certificateCode}_${matchedCert.recipient.name.replace(/\s+/g, "_")}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      await saveOrShareGeneratedFile({
+        filename: `${matchedCert.recipient.certificateCode}_${matchedCert.recipient.name.replace(/\s+/g, "_")}.png`,
+        dataUrl,
+        mimeType: "image/png",
+        shareTitle: `${matchedCert.recipient.name} — Verified FESTRA Certificate`,
+      });
     } finally {
       setIsDownloading(false);
     }
@@ -136,15 +137,12 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
       matchedCert.recipient,
       matchedCert.eventTitle
     );
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${matchedCert.recipient.certificateCode}.svg`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    void saveOrShareGeneratedFile({
+      filename: `${matchedCert.recipient.certificateCode}.svg`,
+      textContent: svg,
+      mimeType: "image/svg+xml;charset=utf-8",
+      shareTitle: `${matchedCert.recipient.name} — Verified FESTRA Certificate (SVG)`,
+    });
   };
 
   return (

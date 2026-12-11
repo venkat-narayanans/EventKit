@@ -10,6 +10,7 @@ import {
 } from "@/lib/store";
 import { parseAppLocation, pushAppUrl } from "@/lib/navigation";
 import { loadLocalStationState, STATION_MODES } from "@/lib/stationMode";
+import { initNativeShellListeners } from "@/lib/mobileNative";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
 import { LandingPage } from "@/components/landing/LandingPage";
@@ -101,8 +102,10 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
   useEffect(() => {
     applyBrowserUrl();
+    const cleanupNative = initNativeShellListeners();
     window.addEventListener("popstate", applyBrowserUrl);
     return () => {
+      cleanupNative();
       window.removeEventListener("popstate", applyBrowserUrl);
     };
   }, [applyBrowserUrl]);

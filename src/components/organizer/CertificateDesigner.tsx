@@ -23,6 +23,7 @@ import {
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import { CertificateGallery } from "./CertificateGallery";
 import { compressImageFile } from "@/lib/media";
+import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   AlignCenter,
   AlignLeft,
@@ -519,19 +520,16 @@ export const CertificateDesigner: React.FC = () => {
     setSelectedElementId(newId);
   };
 
-  // Sample Download Handlers
+  // Sample Download / Native Share Handlers
   const handleDownloadSampleSvg = () => {
     const svg = renderCertificateToSvg(certConfig, previewRecipient, eventTitle);
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
     const safeName = (previewRecipient?.name || "Sample").replace(/[^a-zA-Z0-9]+/g, "_");
-    link.href = url;
-    link.download = `Sample_Certificate_${safeName}.svg`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    void saveOrShareGeneratedFile({
+      filename: `Sample_Certificate_${safeName}.svg`,
+      textContent: svg,
+      mimeType: "image/svg+xml;charset=utf-8",
+      shareTitle: "FESTRA Certificate (SVG)",
+    });
   };
 
   const handleDownloadSamplePng = async () => {
@@ -542,13 +540,13 @@ export const CertificateDesigner: React.FC = () => {
         eventTitle,
         2
       );
-      const link = document.createElement("a");
       const safeName = (previewRecipient?.name || "Sample").replace(/[^a-zA-Z0-9]+/g, "_");
-      link.href = dataUrl;
-      link.download = `Sample_Certificate_${safeName}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await saveOrShareGeneratedFile({
+        filename: `Sample_Certificate_${safeName}.png`,
+        dataUrl,
+        mimeType: "image/png",
+        shareTitle: "FESTRA Certificate (PNG)",
+      });
     } catch {
       handleDownloadSampleSvg();
     }

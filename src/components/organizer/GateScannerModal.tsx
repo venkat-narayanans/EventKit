@@ -6,7 +6,13 @@ import {
   evaluateGateScan,
   GateScanResult,
 } from "@/lib/qr";
-import { decodeQrFromVideoFrame } from "@/lib/qrScanner";
+import { decodeQrFromImageDataUrl, decodeQrFromVideoFrame } from "@/lib/qrScanner";
+import {
+  captureQrImageWithNativeCamera,
+  ensureNativeCameraPermission,
+  isNativeMobileApp,
+  triggerScanHaptic,
+} from "@/lib/mobileNative";
 import {
   Camera,
   CheckCircle2,
@@ -93,6 +99,11 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
     );
     if (result.status === "success") {
       checkInTeamMembers(result.teamId);
+      void triggerScanHaptic("success");
+    } else if (result.status === "already_checked_in") {
+      void triggerScanHaptic("warning");
+    } else {
+      void triggerScanHaptic("error");
     }
     setOutcome(result);
   };
@@ -106,11 +117,30 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
 
   const handleStartCamera = async () => {
     setCameraError(null);
+    if (isNativeMobileApp()) {
+      const granted = await ensureNativeCameraPermission();
+      if (!granted) {
+        setCameraError("Camera permission denied. Enable Camera access in device Settings.");
+        return;
+      }
+    }
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices ||
       !navigator.mediaDevices.getUserMedia
     ) {
+      if (isNativeMobileApp()) {
+        const photoDataUrl = await captureQrImageWithNativeCamera();
+        if (photoDataUrl) {
+          const decoded = await decodeQrFromImageDataUrl(photoDataUrl);
+          if (decoded) {
+            processTicketScan(decoded);
+            return;
+          }
+          setCameraError("No QR code found in captured photo. Try holding closer.");
+          return;
+        }
+      }
       setCameraError(
         "Live camera stream requires HTTPS or localhost. Enter the Admit Token below."
       );

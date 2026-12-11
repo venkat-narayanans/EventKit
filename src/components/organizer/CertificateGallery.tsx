@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CertificateBatchType, GeneratedCertificate, RegisteredTeam } from "@/types";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
+import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   buildMailtoLink,
   buildTeamLeadCertificateBatches,
@@ -305,15 +306,12 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       c.emailSentAt ? "Sent" : "Pending",
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `FESTRA_${activeTab}_email_dispatch_${activeList.length}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    void saveOrShareGeneratedFile({
+      filename: `FESTRA_${activeTab}_email_dispatch_${activeList.length}.csv`,
+      textContent: csv,
+      mimeType: "text/csv;charset=utf-8;",
+      shareTitle: "FESTRA Certificate Dispatch CSV",
+    });
   };
 
   const handleDownloadSvg = (cert: GeneratedCertificate) => {
@@ -322,16 +320,13 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       cert.recipient,
       cert.eventTitle
     );
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
     const safeName = cert.recipient.name.replace(/[^a-zA-Z0-9]+/g, "_");
-    link.href = url;
-    link.download = `${cert.recipient.certificateCode}_${safeName}.svg`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    void saveOrShareGeneratedFile({
+      filename: `${cert.recipient.certificateCode}_${safeName}.svg`,
+      textContent: svg,
+      mimeType: "image/svg+xml;charset=utf-8",
+      shareTitle: `${cert.recipient.name} — Certificate SVG`,
+    });
   };
 
   const handleDownloadPng = async (cert: GeneratedCertificate) => {
@@ -343,13 +338,13 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
         cert.eventTitle,
         2
       );
-      const link = document.createElement("a");
       const safeName = cert.recipient.name.replace(/[^a-zA-Z0-9]+/g, "_");
-      link.href = dataUrl;
-      link.download = `${cert.recipient.certificateCode}_${safeName}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      await saveOrShareGeneratedFile({
+        filename: `${cert.recipient.certificateCode}_${safeName}.png`,
+        dataUrl,
+        mimeType: "image/png",
+        shareTitle: `${cert.recipient.name} — Certificate PNG`,
+      });
     } catch {
       handleDownloadSvg(cert);
     } finally {

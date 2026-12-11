@@ -1,4 +1,5 @@
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "./supabase/client";
+import { isNativeMobileApp, openExternalUrlNatively } from "./mobileNative";
 
 export async function startGoogleOAuth(
   role: "organizer" | "participant",
@@ -15,19 +16,26 @@ export async function startGoogleOAuth(
     };
   }
 
-  const redirectTo = `${window.location.origin}/auth/callback?role=${encodeURIComponent(
-    role
-  )}&plan=${encodeURIComponent(plan)}`;
+  const nativeApp = isNativeMobileApp();
+  const redirectTo = nativeApp
+    ? `app.festra.campus://auth/callback?role=${encodeURIComponent(role)}&plan=${encodeURIComponent(plan)}`
+    : `${window.location.origin}/auth/callback?role=${encodeURIComponent(role)}&plan=${encodeURIComponent(plan)}`;
 
-  const { error } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo,
+      skipBrowserRedirect: nativeApp,
       queryParams: {
         prompt: "select_account",
       },
     },
   });
+
+  if (nativeApp && !error && data?.url) {
+    await openExternalUrlNatively(data.url);
+    return { ok: true };
+  }
 
   if (error) {
     const msg = error.message || "Google Sign-In failed.";

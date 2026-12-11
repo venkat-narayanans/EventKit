@@ -41,3 +41,17 @@ public/fonts/fortnite/
 
 # Local cross-device server persistence
 .festra-server-store.json
+
+# Mobile native build artifacts (keep Capacitor source projects tracked)
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+ios/App/CapApp-SPM/symlinks/
+*.jks
+*.keystore
+*.mobileprovision

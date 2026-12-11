@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import QRCode from "qrcode";
+import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   useStore,
   getOrganizerEvents,
@@ -180,37 +181,34 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
     }
   };
 
-  // Download PNG handler
+  // Download / Native Share PNG handler
   const handleDownloadPng = () => {
     if (!qrDataUrl) return;
-    const a = document.createElement("a");
     const filename =
       selectedTarget === "all"
         ? "festra-all-events-registration-qr.png"
         : `festra-qr-${selectedEvent?.id || "event"}.png`;
-    a.href = qrDataUrl;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    void saveOrShareGeneratedFile({
+      filename,
+      dataUrl: qrDataUrl,
+      mimeType: "image/png",
+      shareTitle: "FESTRA Event Registration QR",
+    });
   };
 
-  // Download SVG handler
+  // Download / Native Share SVG handler
   const handleDownloadSvg = () => {
     if (!qrSvg) return;
-    const blob = new Blob([qrSvg], { type: "image/svg+xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
     const filename =
       selectedTarget === "all"
         ? "festra-all-events-registration-qr.svg"
         : `festra-qr-${selectedEvent?.id || "event"}.svg`;
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    void saveOrShareGeneratedFile({
+      filename,
+      textContent: qrSvg,
+      mimeType: "image/svg+xml",
+      shareTitle: "FESTRA Event Registration QR (SVG)",
+    });
   };
 
   // Direct print handler for A4 poster

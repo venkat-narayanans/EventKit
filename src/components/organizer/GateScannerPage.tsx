@@ -5,7 +5,17 @@ import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/st
 import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
 import { LiquidStatOrb } from "./LiquidStatOrb";
-import { decodeQrFromImageFile, decodeQrFromVideoFrame } from "@/lib/qrScanner";
+import {
+  decodeQrFromImageDataUrl,
+  decodeQrFromImageFile,
+  decodeQrFromVideoFrame,
+} from "@/lib/qrScanner";
+import {
+  captureQrImageWithNativeCamera,
+  ensureNativeCameraPermission,
+  isNativeMobileApp,
+  triggerScanHaptic,
+} from "@/lib/mobileNative";
 import {
   AlertTriangle,
   ArrowRight,
@@ -118,8 +128,12 @@ export const GateScannerPage: React.FC = () => {
         // Automatically mark squad AND every member of the team Present in the Name List
         checkInTeamMembers(result.teamId);
         setInspectedTeamId(result.teamId);
+        void triggerScanHaptic("success");
       } else if (result.status === "already_checked_in") {
         setInspectedTeamId(result.teamId);
+        void triggerScanHaptic("warning");
+      } else {
+        void triggerScanHaptic("error");
       }
 
       setOutcome(result);
@@ -135,11 +149,34 @@ export const GateScannerPage: React.FC = () => {
 
   const handleStartCamera = async () => {
     setCameraError(null);
+
+    if (isNativeMobileApp()) {
+      const granted = await ensureNativeCameraPermission();
+      if (!granted) {
+        setCameraError(
+          "Camera permission was denied. Enable Camera access in device Settings or enter the Admit Token manually."
+        );
+        return;
+      }
+    }
+
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices ||
       !navigator.mediaDevices.getUserMedia
     ) {
+      if (isNativeMobileApp()) {
+        const photoDataUrl = await captureQrImageWithNativeCamera();
+        if (photoDataUrl) {
+          const decoded = await decodeQrFromImageDataUrl(photoDataUrl);
+          if (decoded) {
+            processScanRef.current(decoded);
+            return;
+          }
+          setCameraError("No QR code detected in captured photo. Try again closer to the pass.");
+          return;
+        }
+      }
       setCameraError(
         "Live camera stream requires HTTPS or localhost. Use 'Take / Upload QR Photo' or enter the Admit Token below."
       );
