@@ -25,6 +25,16 @@ import { CertificateGallery } from "./CertificateGallery";
 import { compressImageFile } from "@/lib/media";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarRadioGroup,
+  MenubarRadioItem,
+  MenubarSeparator,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
+import {
   AlignCenter,
   AlignLeft,
   AlignRight,
@@ -690,80 +700,71 @@ export const CertificateDesigner: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Mode Switcher: Design Sample vs Generated Gallery */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs">
-            <button
-              onClick={() => setStudioView("editor")}
-              className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                studioView === "editor"
-                  ? "bg-white text-blue-950 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              1. Design Sample
-            </button>
-            <button
-              onClick={() => setStudioView("gallery")}
-              className={`rounded-lg px-3 py-1.5 font-semibold transition flex items-center gap-1.5 ${
-                studioView === "gallery"
-                  ? "bg-white text-blue-950 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>2. Generated Gallery</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                  eventGeneratedCerts.length > 0
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-200 text-slate-500"
-                }`}
-              >
-                {eventGeneratedCerts.length}
+        <Menubar className="self-start xl:self-auto">
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Eye className="h-3.5 w-3.5 text-blue-600" />
+              <span>
+                {studioView === "editor"
+                  ? "Design Sample"
+                  : `Generated Gallery (${eventGeneratedCerts.length})`}
               </span>
-            </button>
-          </div>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarRadioGroup
+                value={studioView}
+                onValueChange={(val) => setStudioView(val as "editor" | "gallery")}
+              >
+                <MenubarRadioItem value="editor">1. Design Sample</MenubarRadioItem>
+                <MenubarRadioItem value="gallery">
+                  2. Generated Gallery ({eventGeneratedCerts.length})
+                </MenubarRadioItem>
+              </MenubarRadioGroup>
+            </MenubarContent>
+          </MenubarMenu>
 
-          {/* Roster Button */}
-          <button
-            onClick={() => setIsRosterModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-bold text-blue-900 hover:bg-blue-50 transition shadow-sm min-h-[38px]"
-          >
-            <Users className="h-3.5 w-3.5 text-blue-600" />
-            <span>Roster ({allRecipients.length})</span>
-          </button>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Users className="h-3.5 w-3.5 text-blue-600" />
+              <span>Roster ({allRecipients.length})</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={() => setIsRosterModalOpen(true)}>
+                <Users className="h-4 w-4 text-blue-600" />
+                <span>Manage Roster & CSV ({allRecipients.length})</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
 
-          {/* HERO 1-CLICK PARTICIPATION BULK GENERATE BUTTON */}
-          <button
-            onClick={handleGenerateAllCertificates}
-            disabled={isGenerating}
-            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/20 min-h-[38px] disabled:opacity-70"
-          >
-            <Wand2 className="h-4 w-4" />
-            <span>
-              {isGenerating
-                ? "Generating..."
-                : `Generate Participation (${allRecipients.length})`}
-            </span>
-          </button>
-
-          {/* WINNER CERTIFICATES FROM FINALIZED LEADERBOARD BUTTON */}
-          <button
-            onClick={handleGenerateWinnerCertificates}
-            className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition shadow-sm min-h-[38px] ${
-              isLeaderboardFinalized
-                ? "bg-amber-500 text-slate-950 hover:bg-amber-400"
-                : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-            }`}
-          >
-            <Trophy className="h-4 w-4" />
-            <span>
-              {isLeaderboardFinalized
-                ? "Generate Winners"
-                : "Finalize Leaderboard → Winners"}
-            </span>
-          </button>
-        </div>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Wand2 className="h-3.5 w-3.5 text-blue-600" />
+              <span>{isGenerating ? "Generating..." : "Generate"}</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem
+                disabled={isGenerating}
+                onSelect={handleGenerateAllCertificates}
+              >
+                <Wand2 className="h-4 w-4 text-blue-600" />
+                <span>
+                  {isGenerating
+                    ? "Generating..."
+                    : `Generate Participation (${allRecipients.length})`}
+                </span>
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onSelect={handleGenerateWinnerCertificates}>
+                <Trophy className="h-4 w-4 text-amber-500" />
+                <span>
+                  {isLeaderboardFinalized
+                    ? "Generate Winners"
+                    : "Finalize Leaderboard → Winners"}
+                </span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
       </div>
 
       {/* VIEW 2: GENERATED CERTIFICATES GALLERY PAGE */}

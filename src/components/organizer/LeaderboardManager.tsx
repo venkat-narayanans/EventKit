@@ -15,6 +15,16 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { Count } from "@/kit";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarRadioGroup,
+  MenubarRadioItem,
+  MenubarSeparator,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 
 export const LeaderboardManager: React.FC = () => {
   const {
@@ -130,39 +140,50 @@ export const LeaderboardManager: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Toggle Raw vs Normalized */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs">
-            <button
-              onClick={() => setShowNormalized(true)}
-              className={`rounded-lg px-2.5 sm:px-3 py-1.5 font-medium transition ${
-                showNormalized
-                  ? "bg-white text-blue-950 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Fair Normalized
-            </button>
-            <button
-              onClick={() => setShowNormalized(false)}
-              className={`rounded-lg px-2.5 sm:px-3 py-1.5 font-medium transition ${
-                !showNormalized
-                  ? "bg-white text-blue-950 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Raw Average
-            </button>
-          </div>
+        <Menubar>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
+              <span>Scoring View</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarRadioGroup
+                value={showNormalized ? "normalized" : "raw"}
+                onValueChange={(val) => setShowNormalized(val === "normalized")}
+              >
+                <MenubarRadioItem value="normalized">Fair Normalized</MenubarRadioItem>
+                <MenubarRadioItem value="raw">Raw Average</MenubarRadioItem>
+              </MenubarRadioGroup>
+            </MenubarContent>
+          </MenubarMenu>
 
-          <button
-            onClick={handleConfetti}
-            className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 text-xs sm:text-sm font-bold text-blue-900 hover:bg-blue-50 transition shadow-sm min-h-[34px]"
-          >
-            <Sparkles className="h-4 w-4 text-amber-500" />
-            <span>Celebrate</span>
-          </button>
-        </div>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+              <span>Actions</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={handleConfetti}>
+                <Sparkles className="h-4 w-4 text-amber-500" />
+                <span>Celebrate Standings</span>
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onSelect={handleFinalize}>
+                <Lock className="h-4 w-4 text-blue-600" />
+                <span>{isFinalized ? "Lock Verified" : "Finalize Top 3 Winners"}</span>
+              </MenubarItem>
+              <MenubarItem onSelect={handleGenerateWinnerCerts}>
+                <Award className="h-4 w-4 text-emerald-600" />
+                <span>Generate Winner Certificates</span>
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onSelect={() => setActiveSection("certificates")}>
+                <ArrowRight className="h-4 w-4 text-slate-500" />
+                <span>Open Cert Studio</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
       </div>
 
       {/* FINALIZE LEADERBOARD & 1-CLICK WINNER CERTIFICATES BANNER */}

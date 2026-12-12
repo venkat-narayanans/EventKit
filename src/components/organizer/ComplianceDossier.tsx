@@ -13,9 +13,17 @@ import {
   Printer,
   ShieldCheck,
 } from "lucide-react";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarSeparator,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 
 export const ComplianceDossier: React.FC = () => {
-  const { events, teams, judgeScores, selectedEventId, currentUser } = useStore();
+  const { events, teams, judgeScores, selectedEventId, currentUser, setActiveSection } = useStore();
 
   const myEvents = getOrganizerEvents(events, currentUser?.id);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
@@ -51,13 +59,25 @@ export const ComplianceDossier: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={handlePrint}
-          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
-        >
-          <Printer className="h-4 w-4" />
-          <span>Print / Export PDF</span>
-        </button>
+        <Menubar className="self-start sm:self-auto">
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Printer className="h-3.5 w-3.5 text-blue-600" />
+              <span>Export</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={handlePrint}>
+                <Printer className="h-4 w-4 text-blue-600" />
+                <span>Print / Export PDF</span>
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onSelect={() => setActiveSection("certificates")}>
+                <Award className="h-4 w-4 text-emerald-600" />
+                <span>Open Cert Studio</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
       </div>
 
       {/* Official Formatted Institutional Report Sheet */}

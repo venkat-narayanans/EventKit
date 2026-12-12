@@ -13,6 +13,20 @@ const config: Config = {
         canvas: "#08080a", // Luma deep black canvas
         card: "#111114",   // Luma elevated card
         border: "rgba(255, 255, 255, 0.08)",
+        background: "#ffffff",
+        foreground: "#0f172a",
+        popover: {
+          DEFAULT: "#ffffff",
+          foreground: "#0f172a",
+        },
+        accent: {
+          DEFAULT: "#f1f5f9",
+          foreground: "#0f172a",
+        },
+        muted: {
+          DEFAULT: "#f1f5f9",
+          foreground: "#64748b",
+        },
         devfolio: {
           blue: "#3770ff", // Devfolio signature blue
           dark: "#0f172a",

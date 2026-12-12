@@ -15,6 +15,13 @@ import {
   Sparkles,
   ArrowRight,
 } from "lucide-react";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 
 export const JudgingRubricsStudio: React.FC = () => {
   const {
@@ -126,13 +133,28 @@ export const JudgingRubricsStudio: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setActiveSection("leaderboard")}
-          className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-900 hover:bg-blue-50 transition shadow-sm self-start sm:self-auto"
-        >
-          <Trophy className="h-4 w-4 text-amber-500" />
-          <span>Live Leaderboard</span>
-        </button>
+        <Menubar className="self-start sm:self-auto">
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Trophy className="h-3.5 w-3.5 text-amber-500" />
+              <span>Studio Views</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={() => setActiveSection("leaderboard")}>
+                <Trophy className="h-4 w-4 text-amber-500" />
+                <span>Live Leaderboard</span>
+              </MenubarItem>
+              <MenubarItem onSelect={() => setActiveSection("submissions")}>
+                <FileCheck2 className="h-4 w-4 text-blue-600" />
+                <span>Phase Submissions</span>
+              </MenubarItem>
+              <MenubarItem onSelect={() => setActiveSection("certificates")}>
+                <Sparkles className="h-4 w-4 text-emerald-600" />
+                <span>Cert Studio</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
       </div>
 
       {/* Mobile Tab Switcher */}

@@ -9,6 +9,15 @@ import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
 import { LiquidStatOrb } from "./LiquidStatOrb";
 import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarSeparator,
+  MenubarShortcut,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
+import {
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -162,36 +171,67 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => {
-                setActiveSection("scanner");
-                pushAppUrl({ view: "dashboard", section: "scanner" });
-              }}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
-            >
-              <ScanLine className="h-4 w-4" />
-              <span>Gate Scanner</span>
-            </button>
+          <Menubar>
+            <MenubarMenu>
+              <MenubarTrigger>
+                <Plus className="h-3.5 w-3.5 text-blue-600" />
+                <span>Event</span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                <MenubarItem onSelect={onOpenCreate}>
+                  <Plus className="h-4 w-4 text-blue-600" />
+                  <span>Create Event</span>
+                  <MenubarShortcut>New</MenubarShortcut>
+                </MenubarItem>
+                {onOpenQrModal && (
+                  <>
+                    <MenubarSeparator />
+                    <MenubarItem onSelect={() => onOpenQrModal()}>
+                      <QrCode className="h-4 w-4 text-blue-600" />
+                      <span>Registration QR & Standee</span>
+                    </MenubarItem>
+                  </>
+                )}
+              </MenubarContent>
+            </MenubarMenu>
 
-            {onOpenQrModal && (
-              <button
-                onClick={() => onOpenQrModal()}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition min-h-[38px]"
-              >
-                <QrCode className="h-4 w-4" />
-                <span>Registration QR</span>
-              </button>
-            )}
-
-            <button
-              onClick={onOpenCreate}
-              className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition min-h-[38px] shadow-sm shadow-blue-500/20"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Create Event</span>
-            </button>
-          </div>
+            <MenubarMenu>
+              <MenubarTrigger>
+                <ScanLine className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Operations</span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                <MenubarItem
+                  onSelect={() => {
+                    setActiveSection("scanner");
+                    pushAppUrl({ view: "dashboard", section: "scanner" });
+                  }}
+                >
+                  <ScanLine className="h-4 w-4 text-emerald-600" />
+                  <span>Gate Scanner</span>
+                </MenubarItem>
+                <MenubarItem
+                  onSelect={() => {
+                    setActiveSection("submissions");
+                    pushAppUrl({ view: "dashboard", section: "submissions" });
+                  }}
+                >
+                  <Users className="h-4 w-4 text-blue-600" />
+                  <span>Submissions</span>
+                </MenubarItem>
+                <MenubarSeparator />
+                <MenubarItem
+                  onSelect={() => {
+                    setActiveSection("certificates");
+                    pushAppUrl({ view: "dashboard", section: "certificates" });
+                  }}
+                >
+                  <Trophy className="h-4 w-4 text-amber-500" />
+                  <span>Cert Studio</span>
+                </MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
+          </Menubar>
         </div>
 
         {/* Empty State */}
@@ -407,50 +447,99 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setIsOnSpotModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-indigo-700 hover:bg-indigo-100 hover:border-indigo-300 transition min-h-[38px]"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>On-Spot Register</span>
-          </button>
+        <Menubar className="self-start sm:self-auto">
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Pencil className="h-3.5 w-3.5 text-blue-600" />
+              <span>Event</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={() => onEditEvent(openedEvent)}>
+                <Pencil className="h-4 w-4 text-blue-600" />
+                <span>Edit Event Details</span>
+              </MenubarItem>
+              <MenubarItem onSelect={onOpenCreate}>
+                <Plus className="h-4 w-4 text-slate-600" />
+                <span>Create New Event</span>
+              </MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem onSelect={handleBackToEvents}>
+                <ArrowLeft className="h-4 w-4 text-slate-500" />
+                <span>Back to Events List</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
 
-          <button
-            onClick={() => {
-              setSelectedEventId(openedEvent.id);
-              setActiveSection("scanner");
-              pushAppUrl({
-                view: "dashboard",
-                section: "scanner",
-                eventId: openedEvent.id,
-              });
-            }}
-            className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition min-h-[38px]"
-          >
-            <ScanLine className="h-4 w-4" />
-            <span>Gate Scanner</span>
-          </button>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <UserPlus className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Roster & QR</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={() => setIsOnSpotModalOpen(true)}>
+                <UserPlus className="h-4 w-4 text-indigo-600" />
+                <span>On-Spot Register</span>
+              </MenubarItem>
+              {onOpenQrModal && (
+                <MenubarItem onSelect={() => onOpenQrModal(openedEvent.id)}>
+                  <QrCode className="h-4 w-4 text-blue-600" />
+                  <span>Event QR Pass</span>
+                </MenubarItem>
+              )}
+            </MenubarContent>
+          </MenubarMenu>
 
-          {onOpenQrModal && (
-            <button
-              onClick={() => onOpenQrModal(openedEvent.id)}
-              className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition min-h-[38px]"
-            >
-              <QrCode className="h-4 w-4" />
-              <span>Event QR Pass</span>
-            </button>
-          )}
-
-          <button
-            onClick={() => onEditEvent(openedEvent)}
-            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition min-h-[38px] shadow-sm shadow-blue-500/20"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            <span>Edit Event</span>
-          </button>
-        </div>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <ScanLine className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Operations</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem
+                onSelect={() => {
+                  setSelectedEventId(openedEvent.id);
+                  setActiveSection("scanner");
+                  pushAppUrl({
+                    view: "dashboard",
+                    section: "scanner",
+                    eventId: openedEvent.id,
+                  });
+                }}
+              >
+                <ScanLine className="h-4 w-4 text-emerald-600" />
+                <span>Gate Scanner</span>
+              </MenubarItem>
+              <MenubarItem
+                onSelect={() => {
+                  setSelectedEventId(openedEvent.id);
+                  setActiveSection("submissions");
+                  pushAppUrl({
+                    view: "dashboard",
+                    section: "submissions",
+                    eventId: openedEvent.id,
+                  });
+                }}
+              >
+                <Users className="h-4 w-4 text-blue-600" />
+                <span>Phase Submissions</span>
+              </MenubarItem>
+              <MenubarItem
+                onSelect={() => {
+                  setSelectedEventId(openedEvent.id);
+                  setActiveSection("certificates");
+                  pushAppUrl({
+                    view: "dashboard",
+                    section: "certificates",
+                    eventId: openedEvent.id,
+                  });
+                }}
+              >
+                <Trophy className="h-4 w-4 text-amber-500" />
+                <span>Cert Studio</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
       </div>
 
       {/* EVENT-SPECIFIC ANALYTICS LIQUID ORBS */}

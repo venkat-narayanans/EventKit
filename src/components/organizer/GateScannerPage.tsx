@@ -34,6 +34,15 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
+import {
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarRadioGroup,
+  MenubarRadioItem,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 
 export const GateScannerPage: React.FC = () => {
   const {
@@ -305,43 +314,60 @@ export const GateScannerPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={scopeEventId}
-              onChange={(e) => {
-                const next = e.target.value;
-                setScopeEventId(next);
-                if (next !== "all") setSelectedEventId(next);
-              }}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
-            >
-              <option value="all">All My Events ({myTeams.length} squads)</option>
-              {myEvents.map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title}
-                </option>
-              ))}
-            </select>
+          <Menubar>
+            <MenubarMenu>
+              <MenubarTrigger>
+                <Ticket className="h-3.5 w-3.5 text-blue-600" />
+                <span>
+                  {scopeEventId === "all"
+                    ? `All Events (${myTeams.length})`
+                    : myEvents.find((ev) => ev.id === scopeEventId)?.title || "Event Scope"}
+                </span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                <MenubarRadioGroup
+                  value={scopeEventId}
+                  onValueChange={(next) => {
+                    setScopeEventId(next);
+                    if (next !== "all") setSelectedEventId(next);
+                  }}
+                >
+                  <MenubarRadioItem value="all">
+                    All My Events ({myTeams.length} squads)
+                  </MenubarRadioItem>
+                  {myEvents.map((ev) => (
+                    <MenubarRadioItem key={ev.id} value={ev.id}>
+                      {ev.title}
+                    </MenubarRadioItem>
+                  ))}
+                </MenubarRadioGroup>
+              </MenubarContent>
+            </MenubarMenu>
 
-            <button
-              type="button"
-              onClick={() => {
-                const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
-                if (targetEvent) setSelectedEventId(targetEvent);
-                setActiveSection("events");
-                pushAppUrl({
-                  view: "dashboard",
-                  section: "events",
-                  eventId: targetEvent,
-                });
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100 transition"
-            >
-              <Users className="h-4 w-4" />
-              <span>Open Name List</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+            <MenubarMenu>
+              <MenubarTrigger>
+                <Users className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Actions</span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                <MenubarItem
+                  onSelect={() => {
+                    const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
+                    if (targetEvent) setSelectedEventId(targetEvent);
+                    setActiveSection("events");
+                    pushAppUrl({
+                      view: "dashboard",
+                      section: "events",
+                      eventId: targetEvent,
+                    });
+                  }}
+                >
+                  <Users className="h-4 w-4 text-blue-600" />
+                  <span>Open Name List</span>
+                </MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
+          </Menubar>
         </div>
 
         {/* Live Attendance Liquid Orbs */}

@@ -20,6 +20,14 @@ import {
   ListChecks,
 } from "lucide-react";
 import { Window, Code, Badge } from "@/kit";
+import {
+  Menubar,
+  MenubarCheckboxItem,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarTrigger,
+} from "@/components/ui/menubar";
 
 export const SubmissionsManager: React.FC = () => {
   const { submissions, submitMilestone, teams, selectedEventId, events, currentUser } = useStore();
@@ -140,28 +148,35 @@ export const SubmissionsManager: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPhaseManager((prev) => !prev)}
-            className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition min-h-[36px] ${
-              showPhaseManager
-                ? "border-blue-600 bg-blue-50 text-blue-800"
-                : "border-blue-200 bg-white text-blue-800 hover:bg-blue-50"
-            }`}
-          >
-            <ListChecks className="h-4 w-4" />
-            <span>Manage Phases ({eventPhases.length})</span>
-          </button>
+        <Menubar>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <ListChecks className="h-3.5 w-3.5 text-blue-600" />
+              <span>Phases ({eventPhases.length})</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarCheckboxItem
+                checked={showPhaseManager}
+                onCheckedChange={(checked) => setShowPhaseManager(Boolean(checked))}
+              >
+                Show Phase Manager
+              </MenubarCheckboxItem>
+            </MenubarContent>
+          </MenubarMenu>
 
-          <button
-            onClick={() => setIsFormOpen(!isFormOpen)}
-            className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
-          >
-            <Plus className="h-4 w-4" />
-            <span>{isFormOpen ? "Close Form" : "Record Submission"}</span>
-          </button>
-        </div>
+          <MenubarMenu>
+            <MenubarTrigger>
+              <Plus className="h-3.5 w-3.5 text-blue-600" />
+              <span>Submissions</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={() => setIsFormOpen(!isFormOpen)}>
+                <Plus className="h-4 w-4 text-blue-600" />
+                <span>{isFormOpen ? "Close Submission Form" : "Record Submission"}</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
       </div>
 
       {/* Dynamic Event Phases Manager Panel */}

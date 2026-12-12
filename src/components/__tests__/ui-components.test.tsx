@@ -10,6 +10,7 @@ import { StudentPortal } from "@/components/portal/StudentPortal";
 import { HomeClient } from "@/components/HomeClient";
 import Demo from "@/components/ui/astryx-side-nav-section-utils/demo";
 import LiquidGlassExpandableSidebarDemo from "@/components/ui/liquid-glass-expandable-sidebar-utils/demo";
+import MenubarDemo from "@/components/ui/menubar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
@@ -287,5 +288,27 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(window.location.search).toBe("?view=dashboard&section=events");
     expect(await screen.findByText(/YOUR CREATED EVENTS \(1\)/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Back to Events/i })).toBeNull();
+  });
+
+  it("renders shadcn MenubarDemo and EventsManager Menubar triggers cleanly", () => {
+    render(<MenubarDemo />);
+    expect(screen.getByRole("menubar")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "File" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Edit" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "View" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Profiles" })).toBeTruthy();
+
+    cleanup();
+
+    render(
+      <EventsManager
+        onOpenCreate={() => {}}
+        onEditEvent={() => {}}
+        onOpenQrModal={() => {}}
+      />
+    );
+    expect(screen.getByRole("menubar")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Event" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Operations" })).toBeTruthy();
   });
 });
