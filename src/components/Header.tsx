@@ -406,8 +406,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
         </div>
       )}
 
-      {/* Subnav (for Organizer Studio) with clean horizontal touch scroll */}
-      <div className="border-t border-black/[0.06] bg-white/50 backdrop-blur-xl px-3 sm:px-6">
+      {/* Mobile Subnav (for Organizer Studio) — desktop uses OrganizerSideNav */}
+      <div className="md:hidden border-t border-black/[0.06] bg-white/50 backdrop-blur-xl px-3 sm:px-6">
         <nav className="mx-auto flex max-w-7xl gap-1.5 overflow-x-auto py-2 no-scrollbar">
           {sections.map((sec) => {
             const Icon = sec.icon;

@@ -1,0 +1,11 @@
+.astryx-demo {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 1.5rem;
+}
+
+.astryx-demo-content[data-centered] {
+  width: 100%;
+  margin-inline: auto;
+}

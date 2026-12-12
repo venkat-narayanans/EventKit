@@ -8,6 +8,8 @@ import { EventRegistrationQrModal } from "@/components/organizer/EventRegistrati
 import { GateScannerPage } from "@/components/organizer/GateScannerPage";
 import { StudentPortal } from "@/components/portal/StudentPortal";
 import { HomeClient } from "@/components/HomeClient";
+import Demo from "@/components/ui/astryx-side-nav-section-utils/demo";
+import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
 vi.mock("qrcode", () => ({
@@ -206,5 +208,29 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       screen.queryByText(/Complete Payment to Unlock Your Organizer Workspace/i)
     ).toBeNull();
     expect(await screen.findByText(/National Engineering College/i)).toBeTruthy();
+  });
+
+  it("renders astryx SideNav Demo cleanly in React 18 with sections and selected state", () => {
+    render(<Demo />);
+
+    expect(screen.getByText("Overview")).toBeTruthy();
+    expect(screen.getByText("Account")).toBeTruthy();
+
+    const dashboardLink = screen.getByRole("link", { name: "Dashboard" });
+    expect(dashboardLink.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
+  });
+
+  it("renders OrganizerSideNav groups and switches active organizer section on click", () => {
+    useStore.setState({ activeSection: "events" });
+    render(<OrganizerSideNav />);
+
+    expect(screen.getByText("Operations")).toBeTruthy();
+    expect(screen.getByText("Judging & Credentials")).toBeTruthy();
+    expect(screen.getByText("Institutional")).toBeTruthy();
+
+    const certBtn = screen.getByRole("button", { name: "Cert Studio" });
+    fireEvent.click(certBtn);
+    expect(useStore.getState().activeSection).toBe("certificates");
   });
 });

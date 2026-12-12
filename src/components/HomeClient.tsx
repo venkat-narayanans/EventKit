@@ -13,6 +13,7 @@ import { loadLocalStationState, STATION_MODES } from "@/lib/stationMode";
 import { initNativeShellListeners } from "@/lib/mobileNative";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
+import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { CreateEventModal } from "@/components/organizer/CreateEventModal";
 import { EventRegistrationQrModal } from "@/components/organizer/EventRegistrationQrModal";
@@ -295,21 +296,24 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         {viewMode === "portal" ? (
           <StudentPortal />
         ) : (
-          <>
-            {activeSection === "events" && (
-              <EventsManager
-                onOpenCreate={openCreateEvent}
-                onEditEvent={openEditEvent}
-                onOpenQrModal={openQrModal}
-              />
-            )}
-            {activeSection === "scanner" && <GateScannerPage />}
-            {activeSection === "submissions" && <SubmissionsManager />}
-            {activeSection === "judging" && <JudgingRubricsStudio />}
-            {activeSection === "leaderboard" && <LeaderboardManager />}
-            {activeSection === "certificates" && <CertificateDesigner />}
-            {activeSection === "compliance" && <ComplianceDossier />}
-          </>
+          <div className="flex flex-col md:flex-row md:items-start gap-6">
+            <OrganizerSideNav />
+            <div className="min-w-0 flex-1">
+              {activeSection === "events" && (
+                <EventsManager
+                  onOpenCreate={openCreateEvent}
+                  onEditEvent={openEditEvent}
+                  onOpenQrModal={openQrModal}
+                />
+              )}
+              {activeSection === "scanner" && <GateScannerPage />}
+              {activeSection === "submissions" && <SubmissionsManager />}
+              {activeSection === "judging" && <JudgingRubricsStudio />}
+              {activeSection === "leaderboard" && <LeaderboardManager />}
+              {activeSection === "certificates" && <CertificateDesigner />}
+              {activeSection === "compliance" && <ComplianceDossier />}
+            </div>
+          </div>
         )}
       </main>
 
