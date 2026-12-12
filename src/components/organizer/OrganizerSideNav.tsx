@@ -1,5 +1,6 @@
 "use client";
 
+import "@fontsource-variable/manrope";
 import React, { useEffect, useMemo, useState, type MouseEvent } from "react";
 import {
   Award,
@@ -116,8 +117,10 @@ export const OrganizerSideNav: React.FC = () => {
   return (
     <aside
       aria-label="Organizer workspace navigation"
-      className="hidden md:block shrink-0 sticky top-20 self-start [--gn-sidebar-inset:108px]">
+      className="hidden md:block shrink-0 sticky top-20 z-30 self-start [--gn-sidebar-inset:90px]">
       <LiquidGlassExpandableSidebar
+        className="[&_.gn-sidebar-surface]:[--gn-scrim:42%]"
+        style={{ fontFamily: '"Manrope Variable", Manrope, system-ui, sans-serif' }}
         groups={groups}
         activeId={activeSection}
         brand="Festra Studio"
@@ -137,14 +140,13 @@ export const OrganizerSideNav: React.FC = () => {
         theme="light"
         accent="#2563eb"
         glass={{
-          blur: 14,
-          opacity: 0.72,
+          blur: 2,
+          opacity: 0.08,
           saturation: 1.35,
-          tint: "#ffffff",
-          edge: 0.9,
-          distortion: 14,
+          edge: 0.88,
+          distortion: 24,
         }}
-        selectionLight={0.85}
+        selectionLight={0.95}
         onNavigate={handleNavigate}
       />
     </aside>

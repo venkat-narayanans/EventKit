@@ -113,7 +113,7 @@ const navigationStyles = `
   border-radius: inherit;
   pointer-events: none;
 }
-.gn-sidebar > :not(.gn-sidebar-surface) { position: relative; }
+.gn-sidebar > :not(.gn-sidebar-surface):not(.gn-sidebar-floating-tooltip) { position: relative; }
 .gn-sidebar[data-expanded="false"] { inline-size: 68px; padding-inline: 8px; border-radius: 32px; }
 .gn-sidebar :is(button, input, a) { min-block-size: 44px; }
 .gn-sidebar :is(button, a) { min-inline-size: 44px; touch-action: manipulation; }
@@ -284,17 +284,38 @@ const navigationStyles = `
 .gn-sidebar[data-expanded="false"] .gn-sidebar-row a[data-selected="true"]::after { position: absolute; inset-inline-end: 5px; }
 .gn-sidebar[data-expanded="false"] .gn-sidebar-label {
   display: none;
-  position: absolute;
-  inset-inline-start: calc(100% + 8px);
-  z-index: 2;
-  inline-size: max-content;
-  max-inline-size: 144px;
-  padding: 6px 9px;
-  background: var(--gn-card);
-  border-radius: 7px;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--gn-shadow) 18%, transparent);
 }
-.gn-sidebar[data-expanded="false"] a:is(:hover, :focus-visible) .gn-sidebar-label { display: block; }
+.gn-sidebar-floating-tooltip {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  transform: translateY(-50%);
+  inline-size: max-content;
+  max-inline-size: 210px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: .8125rem;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--gn-ink);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--gn-edge-light) 18%, transparent), transparent 48%),
+    color-mix(in srgb, var(--gn-card) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+  backdrop-filter: blur(14px) saturate(1.55);
+  border: 1px solid color-mix(in srgb, var(--gn-edge-light) 78%, var(--gn-line));
+  box-shadow:
+    inset 0 1px 1px color-mix(in srgb, var(--gn-edge-light) 92%, transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--gn-edge-light) 45%, transparent),
+    0 12px 28px -8px color-mix(in srgb, var(--gn-shadow) 26%, transparent);
+}
+.gn-sidebar-floating-tooltip small {
+  display: block;
+  margin-top: 2px;
+  font-size: .6875rem;
+  font-weight: 500;
+  color: var(--gn-muted);
+}
 
 @media (forced-colors: active) {
   .gn-sidebar a { color: LinkText; }
@@ -611,6 +632,12 @@ function LiquidGlassExpandableSidebar({
   const [localExpanded, setLocalExpanded] = useState(defaultExpanded);
   const [search, setSearch] = useState("");
   const [closedGroups, setClosedGroups] = useState<Set<string>>(() => new Set());
+  const [floatingTooltip, setFloatingTooltip] = useState<{
+    label: string;
+    detail?: string;
+    top: number;
+    left: number;
+  } | null>(null);
   const expanded = controlled ?? localExpanded;
   const query = expanded ? search.trim().toLowerCase() : "";
   const root = useRef<HTMLElement>(null);
@@ -651,6 +678,29 @@ function LiquidGlassExpandableSidebar({
   const navigate = (item: GlassNavItem, event: MouseEvent<HTMLAnchorElement>) => {
     if (isPlainNavigation(event)) onNavigate?.(item, event);
   };
+
+  const showFloatingTooltip = (
+    el: HTMLElement,
+    label: string,
+    detail?: string,
+  ) => {
+    if (expanded) return;
+    const rect = el.getBoundingClientRect();
+    setFloatingTooltip({
+      label,
+      detail,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 10,
+    });
+  };
+  const hideFloatingTooltip = () => {
+    setFloatingTooltip(null);
+  };
+
+  useEffect(() => {
+    if (!expanded) return;
+    setFloatingTooltip(null);
+  }, [expanded]);
 
   useEffect(() => {
     if (expanded) return;
@@ -761,6 +811,10 @@ function LiquidGlassExpandableSidebar({
                         <a href={item.href} data-selected={current || !!currentBranch}
                           aria-label={item.badge ? `${item.label}, ${item.badge}` : item.label}
                           aria-current={current ? "page" : currentBranch ? "location" : undefined}
+                          onMouseEnter={event => showFloatingTooltip(event.currentTarget, item.label, item.badge)}
+                          onMouseLeave={hideFloatingTooltip}
+                          onFocus={event => showFloatingTooltip(event.currentTarget, item.label, item.badge)}
+                          onBlur={hideFloatingTooltip}
                           onClick={event => navigate(item, event)}>
                           <span className="gn-sidebar-icon" aria-hidden="true">{item.icon}</span>
                           <span className="gn-sidebar-label" aria-hidden="true">{item.label}</span>
@@ -800,6 +854,10 @@ function LiquidGlassExpandableSidebar({
         {account && (
           <a className="gn-sidebar-account" href={account.href} aria-label={expanded ? undefined : account.name}
             aria-current={currentAccount ? "page" : undefined}
+            onMouseEnter={event => showFloatingTooltip(event.currentTarget, account.name, account.detail)}
+            onMouseLeave={hideFloatingTooltip}
+            onFocus={event => showFloatingTooltip(event.currentTarget, account.name, account.detail)}
+            onBlur={hideFloatingTooltip}
             onClick={event => { if (account.id) navigate({ id: account.id, label: account.name, href: account.href, icon: null }, event); }}>
             <span className="gn-sidebar-avatar" aria-hidden="true">{account.initials}</span>
             <span className="gn-sidebar-label" aria-hidden={!expanded || undefined}><strong>{account.name}</strong>{" "}<small>{account.detail}</small></span>
@@ -807,6 +865,15 @@ function LiquidGlassExpandableSidebar({
           </a>
         )}
       </nav>
+      {!expanded && floatingTooltip && (
+        <div
+          role="tooltip"
+          className="gn-sidebar-floating-tooltip"
+          style={{ top: `${floatingTooltip.top}px`, left: `${floatingTooltip.left}px` }}>
+          <span>{floatingTooltip.label}</span>
+          {floatingTooltip.detail && <small>{floatingTooltip.detail}</small>}
+        </div>
+      )}
     </NavigationGlass>
   );
 }

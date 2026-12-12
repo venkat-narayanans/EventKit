@@ -286,7 +286,12 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div
+      className="min-h-screen bg-[#f4f7fb] text-slate-900 flex flex-col font-sans"
+      style={{
+        backgroundImage:
+          "radial-gradient(620px 420px at 6% 18%, rgba(37, 99, 235, 0.13), transparent 70%), radial-gradient(480px 380px at 12% 72%, rgba(99, 102, 241, 0.11), transparent 72%), radial-gradient(560px 400px at 90% 10%, rgba(14, 165, 233, 0.09), transparent 70%)",
+      }}>
       <Header
         onOpenCreateEvent={openCreateEvent}
         onOpenQrModal={() => openQrModal()}

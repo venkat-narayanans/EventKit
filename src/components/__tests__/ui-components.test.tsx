@@ -251,5 +251,13 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     const toggleBtn = screen.getByRole("button", { name: "Collapse navigation" });
     fireEvent.click(toggleBtn);
     expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
+
+    // Hovering a collapsed icon link must show its floating Liquid Glass word tooltip
+    const collapsedCertLink = screen.getByRole("link", { name: "Cert Studio" });
+    fireEvent.mouseEnter(collapsedCertLink);
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip.textContent).toContain("Cert Studio");
+    fireEvent.mouseLeave(collapsedCertLink);
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });
