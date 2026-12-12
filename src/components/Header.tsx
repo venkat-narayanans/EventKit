@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
     pushAppUrl({
       view: "dashboard",
       section: targetSec,
-      eventId: selectedEventId || undefined,
+      eventId: targetSec === "events" ? undefined : selectedEventId || undefined,
     });
   };
 
@@ -218,7 +218,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             type="button"
             onClick={() => {
               setActiveSection("events");
-              pushAppUrl({ view: "dashboard", section: "events", eventId: selectedEventId || undefined });
+              pushAppUrl({ view: "dashboard", section: "events" });
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new Event("festra-events-reset"));
+              }
             }}
             className="flex items-center gap-2 cursor-pointer group shrink-0 rounded-lg"
           >
@@ -420,8 +423,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
                   pushAppUrl({
                     view: "dashboard",
                     section: sec.id,
-                    eventId: selectedEventId || undefined,
+                    eventId: sec.id === "events" ? undefined : selectedEventId || undefined,
                   });
+                  if (sec.id === "events" && typeof window !== "undefined") {
+                    window.dispatchEvent(new Event("festra-events-reset"));
+                  }
                 }}
                 className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors min-h-[32px] ${
                   isActive

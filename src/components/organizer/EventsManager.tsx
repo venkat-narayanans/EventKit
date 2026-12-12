@@ -103,8 +103,17 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
   useEffect(() => {
     syncOpenedEventFromUrl();
+    const handleReset = () => {
+      setOpenedEventId(null);
+      setSelectedTeamId(null);
+      setSearchTerm("");
+    };
     window.addEventListener("popstate", syncOpenedEventFromUrl);
-    return () => window.removeEventListener("popstate", syncOpenedEventFromUrl);
+    window.addEventListener("festra-events-reset", handleReset);
+    return () => {
+      window.removeEventListener("popstate", syncOpenedEventFromUrl);
+      window.removeEventListener("festra-events-reset", handleReset);
+    };
   }, [syncOpenedEventFromUrl]);
 
   const handleOpenEvent = (eventId: string) => {

@@ -267,4 +267,25 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.mouseLeave(collapsedCertLink);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
+
+  it("keeps Events & Roster on the event cards list when returning from another section", async () => {
+    useStore.setState({ viewMode: "dashboard", activeSection: "events", selectedEventId: createdEventId });
+    window.history.replaceState({}, "", "/?view=dashboard&section=events");
+
+    render(<HomeClient />);
+
+    expect(await screen.findByText(/YOUR CREATED EVENTS \(1\)/i)).toBeTruthy();
+
+    // Navigate away to Gate Scanner via sidebar
+    fireEvent.click(screen.getByRole("link", { name: "Gate Scanner" }));
+    expect(useStore.getState().activeSection).toBe("scanner");
+    expect(window.location.search).toContain("section=scanner");
+
+    // Navigate back to Events & Roster via sidebar
+    fireEvent.click(screen.getByRole("link", { name: "Events & Roster" }));
+    expect(useStore.getState().activeSection).toBe("events");
+    expect(window.location.search).toBe("?view=dashboard&section=events");
+    expect(await screen.findByText(/YOUR CREATED EVENTS \(1\)/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Back to Events/i })).toBeNull();
+  });
 });

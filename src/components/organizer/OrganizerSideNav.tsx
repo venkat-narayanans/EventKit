@@ -108,8 +108,11 @@ export const OrganizerSideNav: React.FC = () => {
     pushAppUrl({
       view: "dashboard",
       section: sectionId,
-      eventId: selectedEventId || undefined,
+      eventId: sectionId === "events" ? undefined : selectedEventId || undefined,
     });
+    if (sectionId === "events" && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("festra-events-reset"));
+    }
   };
 
   return (
