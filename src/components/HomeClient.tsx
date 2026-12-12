@@ -202,7 +202,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         document.removeEventListener("visibilitychange", handleFocusOrVisible);
       };
     }
-  }, [viewMode, activeSection, currentUser?.id]);
+  }, [viewMode, currentUser?.id]);
 
   // Enforce per-device Station Mode allowed sections without affecting other devices
   useEffect(() => {

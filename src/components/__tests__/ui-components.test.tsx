@@ -245,8 +245,15 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.queryByRole("link", { name: "Gate Scanner" })).toBeNull();
 
     const certLink = screen.getByRole("link", { name: "Cert Studio" });
+    expect(certLink.getAttribute("href")).toBe("#certificates");
     fireEvent.click(certLink);
     expect(useStore.getState().activeSection).toBe("certificates");
+
+    // Clicking the bottom account link must prevent default document navigation
+    const accountLink = screen.getByRole("link", { name: /Dr\. Sundar/i });
+    const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    accountLink.dispatchEvent(clickEvent);
+    expect(clickEvent.defaultPrevented).toBe(true);
 
     const toggleBtn = screen.getByRole("button", { name: "Collapse navigation" });
     fireEvent.click(toggleBtn);

@@ -74,10 +74,10 @@ export const OrganizerSideNav: React.FC = () => {
     const syncStation = () => setStation(loadLocalStationState());
     syncStation();
     window.addEventListener("storage", syncStation);
-    window.addEventListener("festra:station-changed", syncStation);
+    window.addEventListener("festra-station-change", syncStation);
     return () => {
       window.removeEventListener("storage", syncStation);
-      window.removeEventListener("festra:station-changed", syncStation);
+      window.removeEventListener("festra-station-change", syncStation);
     };
   }, []);
 
@@ -91,9 +91,7 @@ export const OrganizerSideNav: React.FC = () => {
           id: item.id,
           label: item.label,
           icon: item.icon,
-          href: `/?view=dashboard&section=${item.id}${
-            selectedEventId ? `&event=${encodeURIComponent(selectedEventId)}` : ""
-          }`,
+          href: `#${item.id}`,
         }));
 
       return {
@@ -101,7 +99,7 @@ export const OrganizerSideNav: React.FC = () => {
         items: visibleItems,
       };
     }).filter((group) => group.items.length > 0);
-  }, [stationMeta.allowedSections, selectedEventId]);
+  }, [stationMeta.allowedSections]);
 
   const handleNavigate = (item: GlassNavItem, event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -134,7 +132,7 @@ export const OrganizerSideNav: React.FC = () => {
           name: currentUser?.name || "Organizer",
           detail: stationMeta.label,
           initials: getInitials(currentUser?.name),
-          href: `/?view=dashboard&section=${stationMeta.defaultSection}`,
+          href: `#${stationMeta.defaultSection}`,
         }}
         defaultExpanded={true}
         theme="light"

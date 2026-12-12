@@ -676,7 +676,12 @@ function LiquidGlassExpandableSidebar({
     });
   };
   const navigate = (item: GlassNavItem, event: MouseEvent<HTMLAnchorElement>) => {
-    if (isPlainNavigation(event)) onNavigate?.(item, event);
+    if (isPlainNavigation(event)) {
+      if (onNavigate) {
+        event.preventDefault();
+        onNavigate(item, event);
+      }
+    }
   };
 
   const showFloatingTooltip = (
@@ -858,7 +863,14 @@ function LiquidGlassExpandableSidebar({
             onMouseLeave={hideFloatingTooltip}
             onFocus={event => showFloatingTooltip(event.currentTarget, account.name, account.detail)}
             onBlur={hideFloatingTooltip}
-            onClick={event => { if (account.id) navigate({ id: account.id, label: account.name, href: account.href, icon: null }, event); }}>
+            onClick={event => {
+              if (onNavigate && isPlainNavigation(event)) {
+                event.preventDefault();
+                if (account.id) {
+                  onNavigate({ id: account.id, label: account.name, href: account.href, icon: null }, event);
+                }
+              }
+            }}>
             <span className="gn-sidebar-avatar" aria-hidden="true">{account.initials}</span>
             <span className="gn-sidebar-label" aria-hidden={!expanded || undefined}><strong>{account.name}</strong>{" "}<small>{account.detail}</small></span>
             {expanded && <ChevronRight aria-hidden="true" />}
