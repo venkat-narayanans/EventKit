@@ -194,43 +194,6 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 )}
               </MenubarContent>
             </MenubarMenu>
-
-            <MenubarMenu>
-              <MenubarTrigger>
-                <ScanLine className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Operations</span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                <MenubarItem
-                  onSelect={() => {
-                    setActiveSection("scanner");
-                    pushAppUrl({ view: "dashboard", section: "scanner" });
-                  }}
-                >
-                  <ScanLine className="h-4 w-4 text-emerald-600" />
-                  <span>Gate Scanner</span>
-                </MenubarItem>
-                <MenubarItem
-                  onSelect={() => {
-                    setActiveSection("submissions");
-                    pushAppUrl({ view: "dashboard", section: "submissions" });
-                  }}
-                >
-                  <Users className="h-4 w-4 text-blue-600" />
-                  <span>Submissions</span>
-                </MenubarItem>
-                <MenubarSeparator />
-                <MenubarItem
-                  onSelect={() => {
-                    setActiveSection("certificates");
-                    pushAppUrl({ view: "dashboard", section: "certificates" });
-                  }}
-                >
-                  <Trophy className="h-4 w-4 text-amber-500" />
-                  <span>Cert Studio</span>
-                </MenubarItem>
-              </MenubarContent>
-            </MenubarMenu>
           </Menubar>
         </div>
 
@@ -486,57 +449,6 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   <span>Event QR Pass</span>
                 </MenubarItem>
               )}
-            </MenubarContent>
-          </MenubarMenu>
-
-          <MenubarMenu>
-            <MenubarTrigger>
-              <ScanLine className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Operations</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem
-                onSelect={() => {
-                  setSelectedEventId(openedEvent.id);
-                  setActiveSection("scanner");
-                  pushAppUrl({
-                    view: "dashboard",
-                    section: "scanner",
-                    eventId: openedEvent.id,
-                  });
-                }}
-              >
-                <ScanLine className="h-4 w-4 text-emerald-600" />
-                <span>Gate Scanner</span>
-              </MenubarItem>
-              <MenubarItem
-                onSelect={() => {
-                  setSelectedEventId(openedEvent.id);
-                  setActiveSection("submissions");
-                  pushAppUrl({
-                    view: "dashboard",
-                    section: "submissions",
-                    eventId: openedEvent.id,
-                  });
-                }}
-              >
-                <Users className="h-4 w-4 text-blue-600" />
-                <span>Phase Submissions</span>
-              </MenubarItem>
-              <MenubarItem
-                onSelect={() => {
-                  setSelectedEventId(openedEvent.id);
-                  setActiveSection("certificates");
-                  pushAppUrl({
-                    view: "dashboard",
-                    section: "certificates",
-                    eventId: openedEvent.id,
-                  });
-                }}
-              >
-                <Trophy className="h-4 w-4 text-amber-500" />
-                <span>Cert Studio</span>
-              </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>

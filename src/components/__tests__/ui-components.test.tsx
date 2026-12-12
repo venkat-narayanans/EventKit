@@ -309,6 +309,6 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     );
     expect(screen.getByRole("menubar")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Event" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Operations" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Operations" })).toBeNull();
   });
 });
