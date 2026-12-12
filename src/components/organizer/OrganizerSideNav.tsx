@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState, type MouseEvent } from "react";
 import {
   Award,
   FileCheck2,
@@ -17,40 +17,53 @@ import {
   STATION_MODES,
   type DashboardSectionId,
 } from "@/lib/stationMode";
-import {
-  SideNav,
-  SideNavItem,
-  SideNavSection,
-} from "@/components/ui/astryx-side-nav-section";
+import LiquidGlassExpandableSidebar, {
+  type GlassNavGroup,
+  type GlassNavItem,
+} from "@/components/ui/liquid-glass-expandable-sidebar";
 
-interface NavGroupItem {
-  id: DashboardSectionId;
+interface NavGroupConfig {
   label: string;
-  icon: React.ComponentType<React.SVGProps<SVGSVGElement> & { className?: string }>;
+  items: Array<{
+    id: DashboardSectionId;
+    label: string;
+    icon: React.ReactNode;
+  }>;
 }
 
-const NAV_GROUPS: Array<{ title: string; items: NavGroupItem[] }> = [
+const NAV_GROUPS: NavGroupConfig[] = [
   {
-    title: "Operations",
+    label: "Operations",
     items: [
-      { id: "events", label: "Events & Roster", icon: Layers },
-      { id: "scanner", label: "Gate Scanner", icon: ScanLine },
-      { id: "submissions", label: "Submissions", icon: GitBranch },
+      { id: "events", label: "Events & Roster", icon: <Layers /> },
+      { id: "scanner", label: "Gate Scanner", icon: <ScanLine /> },
+      { id: "submissions", label: "Submissions", icon: <GitBranch /> },
     ],
   },
   {
-    title: "Judging & Credentials",
+    label: "Judging & Credentials",
     items: [
-      { id: "judging", label: "Rubrics & Judging", icon: FileCheck2 },
-      { id: "leaderboard", label: "Leaderboard", icon: Trophy },
-      { id: "certificates", label: "Cert Studio", icon: Award },
+      { id: "judging", label: "Rubrics & Judging", icon: <FileCheck2 /> },
+      { id: "leaderboard", label: "Leaderboard", icon: <Trophy /> },
+      { id: "certificates", label: "Cert Studio", icon: <Award /> },
     ],
   },
   {
-    title: "Institutional",
-    items: [{ id: "compliance", label: "NAAC Dossier", icon: GraduationCap }],
+    label: "Institutional",
+    items: [{ id: "compliance", label: "NAAC Dossier", icon: <GraduationCap /> }],
   },
 ];
+
+function getInitials(name?: string): string {
+  if (!name) return "OR";
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "OR";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export const OrganizerSideNav: React.FC = () => {
   const { activeSection, setActiveSection, selectedEventId, currentUser } = useStore();
@@ -69,7 +82,29 @@ export const OrganizerSideNav: React.FC = () => {
 
   const stationMeta = STATION_MODES[station.role];
 
-  const handleSelectSection = (sectionId: DashboardSectionId) => {
+  const groups = useMemo<GlassNavGroup[]>(() => {
+    return NAV_GROUPS.map((group) => {
+      const visibleItems = group.items
+        .filter((item) => stationMeta.allowedSections.includes(item.id))
+        .map((item) => ({
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+          href: `/?view=dashboard&section=${item.id}${
+            selectedEventId ? `&event=${encodeURIComponent(selectedEventId)}` : ""
+          }`,
+        }));
+
+      return {
+        label: group.label,
+        items: visibleItems,
+      };
+    }).filter((group) => group.items.length > 0);
+  }, [stationMeta.allowedSections, selectedEventId]);
+
+  const handleNavigate = (item: GlassNavItem, event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    const sectionId = item.id as DashboardSectionId;
     setActiveSection(sectionId);
     pushAppUrl({
       view: "dashboard",
@@ -81,38 +116,37 @@ export const OrganizerSideNav: React.FC = () => {
   return (
     <aside
       aria-label="Organizer workspace navigation"
-      className="hidden md:block w-60 lg:w-64 shrink-0 sticky top-20 self-start">
-      <SideNav
-        aria-label="Organizer sidebar"
-        footer={
-          <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-slate-500">
-            <span className="truncate font-medium">Station Mode</span>
-            <span className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
-              {stationMeta.shortLabel}
-            </span>
-          </div>
-        }>
-        {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.filter((item) =>
-            stationMeta.allowedSections.includes(item.id)
-          );
-          if (visibleItems.length === 0) return null;
-
-          return (
-            <SideNavSection key={group.title} title={group.title}>
-              {visibleItems.map((item) => (
-                <SideNavItem
-                  key={item.id}
-                  label={item.label}
-                  icon={item.icon}
-                  isSelected={activeSection === item.id}
-                  onClick={() => handleSelectSection(item.id)}
-                />
-              ))}
-            </SideNavSection>
-          );
-        })}
-      </SideNav>
+      className="hidden md:block shrink-0 sticky top-20 self-start [--gn-sidebar-inset:108px]">
+      <LiquidGlassExpandableSidebar
+        groups={groups}
+        activeId={activeSection}
+        brand="Festra Studio"
+        brandDetail={stationMeta.shortLabel}
+        brandIcon={
+          <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-blue-600 text-white font-fortnite text-base leading-none">
+            F
+          </span>
+        }
+        account={{
+          name: currentUser?.name || "Organizer",
+          detail: stationMeta.label,
+          initials: getInitials(currentUser?.name),
+          href: `/?view=dashboard&section=${stationMeta.defaultSection}`,
+        }}
+        defaultExpanded={true}
+        theme="light"
+        accent="#2563eb"
+        glass={{
+          blur: 14,
+          opacity: 0.72,
+          saturation: 1.35,
+          tint: "#ffffff",
+          edge: 0.9,
+          distortion: 14,
+        }}
+        selectionLight={0.85}
+        onNavigate={handleNavigate}
+      />
     </aside>
   );
 };

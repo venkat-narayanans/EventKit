@@ -9,6 +9,7 @@ import { GateScannerPage } from "@/components/organizer/GateScannerPage";
 import { StudentPortal } from "@/components/portal/StudentPortal";
 import { HomeClient } from "@/components/HomeClient";
 import Demo from "@/components/ui/astryx-side-nav-section-utils/demo";
+import LiquidGlassExpandableSidebarDemo from "@/components/ui/liquid-glass-expandable-sidebar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
@@ -221,7 +222,17 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
   });
 
-  it("renders OrganizerSideNav groups and switches active organizer section on click", () => {
+  it("renders LiquidGlassExpandableSidebarDemo with expandable groups and search", () => {
+    render(<LiquidGlassExpandableSidebarDemo />);
+
+    expect(screen.getAllByText("Studio workspace").length).toBeGreaterThan(0);
+    expect(screen.getByText("Studio Member")).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Find a page" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Studio website" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Inbox, 2 unread messages" })).toBeTruthy();
+  });
+
+  it("renders LiquidGlass OrganizerSideNav, filters links, toggles collapse, and switches active section", () => {
     useStore.setState({ activeSection: "events" });
     render(<OrganizerSideNav />);
 
@@ -229,8 +240,16 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByText("Judging & Credentials")).toBeTruthy();
     expect(screen.getByText("Institutional")).toBeTruthy();
 
-    const certBtn = screen.getByRole("button", { name: "Cert Studio" });
-    fireEvent.click(certBtn);
+    const searchInput = screen.getByRole("searchbox", { name: "Find a page" });
+    fireEvent.change(searchInput, { target: { value: "Cert" } });
+    expect(screen.queryByRole("link", { name: "Gate Scanner" })).toBeNull();
+
+    const certLink = screen.getByRole("link", { name: "Cert Studio" });
+    fireEvent.click(certLink);
     expect(useStore.getState().activeSection).toBe("certificates");
+
+    const toggleBtn = screen.getByRole("button", { name: "Collapse navigation" });
+    fireEvent.click(toggleBtn);
+    expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
   });
 });
