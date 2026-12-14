@@ -302,7 +302,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
   return (
     <div
-      className="min-h-screen bg-[#f4f7fb] text-slate-900 flex flex-col font-sans"
+      className="min-h-screen bg-[#f4f7fb] text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white print:bg-none"
       style={{
         backgroundImage:
           "radial-gradient(620px 420px at 6% 18%, rgba(37, 99, 235, 0.13), transparent 70%), radial-gradient(480px 380px at 12% 72%, rgba(99, 102, 241, 0.11), transparent 72%), radial-gradient(560px 400px at 90% 10%, rgba(14, 165, 233, 0.09), transparent 70%)",
@@ -312,11 +312,11 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         onOpenQrModal={() => openQrModal()}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 print:max-w-none print:p-0 print:m-0">
         {viewMode === "portal" ? (
           <StudentPortal />
         ) : (
-          <div className="flex flex-col md:flex-row md:items-start gap-6">
+          <div className="flex flex-col md:flex-row md:items-start gap-6 print:block">
             <OrganizerSideNav />
             <div className="min-w-0 flex-1">
               {activeSection === "events" && (

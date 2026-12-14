@@ -15,6 +15,7 @@ import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { VolunteersManager } from "@/components/organizer/VolunteersManager";
 import { CertificateDesigner } from "@/components/organizer/CertificateDesigner";
 import { LiquidStatOrb } from "@/components/organizer/LiquidStatOrb";
+import { ComplianceDossier } from "@/components/organizer/ComplianceDossier";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
 vi.mock("qrcode", () => ({
@@ -408,5 +409,30 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(orb?.contains(labelEl)).toBe(false);
     expect(orb?.contains(subtitleEl)).toBe(false);
     expect(labelEl.className).not.toContain("truncate");
+  });
+
+  it("renders complete print-ready ComplianceDossier without font-fortnite, raw TeX, or hardcoded college", () => {
+    const { container } = render(<ComplianceDossier />);
+    const dossier = container.querySelector("#festra-naac-dossier");
+    expect(dossier).toBeTruthy();
+
+    // Must use organizer's actual institution & name rather than hardcoded strings
+    expect(dossier?.textContent).toContain("NIT Trichy");
+    expect(dossier?.textContent).toContain("Dr. Sundar");
+    expect(dossier?.textContent).toContain("HackCampus AI Sprint");
+    expect(dossier?.textContent).toContain("Z-Score standardization");
+
+    // Must NOT leak display gaming font, raw TeX $Z$-Score, or hardcoded college
+    expect(container.innerHTML).not.toContain("font-fortnite");
+    expect(dossier?.textContent).not.toContain("$Z$");
+    expect(dossier?.textContent).not.toContain("National Institute of Technology");
+
+    // Structured full-page institutional sections present
+    expect(dossier?.textContent).toContain("1. Event Governance & Schedule Specification");
+    expect(dossier?.textContent).toContain("2. Mandatory NAAC Accreditation Parameters Mapped");
+    expect(dossier?.textContent).toContain("3. Audited Participation, Attendance & Outcome Metrics");
+    expect(dossier?.textContent).toContain("4. Institution-Wise Participation & Gate Attendance Summary");
+    expect(dossier?.textContent).toContain("IQAC Coordinator");
+    expect(dossier?.textContent).toContain("Head of Department / Dean");
   });
 });

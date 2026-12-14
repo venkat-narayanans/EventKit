@@ -283,16 +283,32 @@ body {
   }
 }
 
-/* Print Rules for A4 Notice Board Poster */
+/* Print Rules for A4 Notice Board Poster & Institutional NAAC Dossier */
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm;
+  }
+
+  html,
   body {
     background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  body * {
+
+  /* Case 1: Printable QR Entrance Poster Modal */
+  body:has(#festra-printable-poster) * {
     visibility: hidden;
   }
-  #festra-printable-poster,
-  #festra-printable-poster * {
+  body:has(#festra-printable-poster) #festra-printable-poster,
+  body:has(#festra-printable-poster) #festra-printable-poster * {
     visibility: visible;
   }
   #festra-printable-poster {
@@ -307,5 +323,44 @@ body {
     border: none !important;
     box-shadow: none !important;
     z-index: 999999;
+  }
+
+  /* Case 2: Institutional NAAC / IQAC Compliance Dossier */
+  body:has(#festra-naac-dossier):not(:has(#festra-printable-poster)) .gn-scope,
+  body:has(#festra-naac-dossier):not(:has(#festra-printable-poster)) [role="menubar"],
+  body:has(#festra-naac-dossier):not(:has(#festra-printable-poster)) main nav,
+  body.festra-print-dossier .gn-scope,
+  body.festra-print-dossier [role="menubar"],
+  body.festra-print-dossier main nav {
+    display: none !important;
+  }
+
+  #festra-naac-dossier header {
+    display: block !important;
+  }
+
+  #festra-naac-dossier footer {
+    display: grid !important;
+  }
+
+  body:has(#festra-naac-dossier):not(:has(#festra-printable-poster)) main,
+  body.festra-print-dossier main {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #festra-naac-dossier,
+  #festra-naac-dossier * {
+    visibility: visible !important;
+  }
+
+  #festra-naac-dossier {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
   }
 }
