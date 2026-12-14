@@ -14,6 +14,7 @@ import MenubarDemo from "@/components/ui/menubar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { VolunteersManager } from "@/components/organizer/VolunteersManager";
 import { CertificateDesigner } from "@/components/organizer/CertificateDesigner";
+import { LiquidStatOrb } from "@/components/organizer/LiquidStatOrb";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
 vi.mock("qrcode", () => ({
@@ -385,5 +386,27 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("button", { name: /Logos/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Text/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Layers/i })).toBeTruthy();
+  });
+
+  it("renders LiquidStatOrb with only the numeric value inside the circle and full label/subtitle outside", () => {
+    const { container } = render(
+      <LiquidStatOrb
+        label="Teams Registered"
+        value={3}
+        subtitle="of 40 max capacity"
+        progress={8}
+        tone="blue"
+      />
+    );
+
+    const orb = container.querySelector(".liquid-orb");
+    expect(orb).toBeTruthy();
+    expect(orb?.textContent?.trim()).toBe("3");
+
+    const labelEl = screen.getByText("Teams Registered");
+    const subtitleEl = screen.getByText("of 40 max capacity");
+    expect(orb?.contains(labelEl)).toBe(false);
+    expect(orb?.contains(subtitleEl)).toBe(false);
+    expect(labelEl.className).not.toContain("truncate");
   });
 });

@@ -113,26 +113,27 @@ export const LiquidStatOrb: React.FC<LiquidStatOrbProps> = ({
             />
           </svg>
 
-          {/* Crisp centered metric readout */}
-          <div className="relative z-10 px-3 flex flex-col items-center justify-center">
+          {/* Crisp centered metric readout (number/value only inside the circle) */}
+          <div className="relative z-10 px-3 flex items-center justify-center">
             <div
               className={`font-extrabold tracking-tight tabular-nums leading-none ${valueSizeClasses} ${palette.valueText}`}
             >
               {value}
             </div>
-            <div className="mt-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 max-w-[110px] leading-tight">
-              <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${palette.dot}`} />
-              <span className="truncate">{label}</span>
-            </div>
           </div>
         </div>
       </div>
 
-      {subtitle && (
-        <div className="text-[11px] font-medium text-slate-500 max-w-[160px] leading-snug">
-          {subtitle}
+      <div className="space-y-0.5 text-center">
+        <div className="text-xs font-semibold text-slate-800 leading-snug">
+          {label}
         </div>
-      )}
+        {subtitle && (
+          <div className="text-[11px] text-slate-500 leading-snug">
+            {subtitle}
+          </div>
+        )}
+      </div>
     </div>
   );
 };
