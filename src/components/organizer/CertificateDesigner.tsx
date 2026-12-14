@@ -162,7 +162,7 @@ export const CertificateDesigner: React.FC = () => {
     currentUser,
   } = useStore();
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const eventId = currentEvent?.id || "";
   const eventTitle = currentEvent?.title || "Event";

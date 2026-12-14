@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
+import { hasPermission } from "@/lib/permissions";
+import { loadLocalStationState } from "@/lib/stationMode";
 import { LiquidStatOrb } from "./LiquidStatOrb";
 import {
   decodeQrFromImageDataUrl,
@@ -57,9 +59,14 @@ export const GateScannerPage: React.FC = () => {
   } = useStore();
 
   const myEvents = useMemo(
-    () => getOrganizerEvents(events, currentUser?.id),
-    [events, currentUser?.id]
+    () => getOrganizerEvents(events, currentUser),
+    [events, currentUser]
   );
+  const stationRole = loadLocalStationState().role;
+  const canOpenNameList =
+    hasPermission(currentUser, "name_list", stationRole) ||
+    hasPermission(currentUser, "on_spot_register", stationRole) ||
+    hasPermission(currentUser, "manage_events", stationRole);
   const myEventIds = useMemo(
     () => new Set(myEvents.map((e) => e.id)),
     [myEvents]
@@ -344,29 +351,31 @@ export const GateScannerPage: React.FC = () => {
               </MenubarContent>
             </MenubarMenu>
 
-            <MenubarMenu>
-              <MenubarTrigger>
-                <Users className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Actions</span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                <MenubarItem
-                  onSelect={() => {
-                    const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
-                    if (targetEvent) setSelectedEventId(targetEvent);
-                    setActiveSection("events");
-                    pushAppUrl({
-                      view: "dashboard",
-                      section: "events",
-                      eventId: targetEvent,
-                    });
-                  }}
-                >
-                  <Users className="h-4 w-4 text-blue-600" />
-                  <span>Open Name List</span>
-                </MenubarItem>
-              </MenubarContent>
-            </MenubarMenu>
+            {canOpenNameList && (
+              <MenubarMenu>
+                <MenubarTrigger>
+                  <Users className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Actions</span>
+                </MenubarTrigger>
+                <MenubarContent align="end">
+                  <MenubarItem
+                    onSelect={() => {
+                      const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
+                      if (targetEvent) setSelectedEventId(targetEvent);
+                      setActiveSection("events");
+                      pushAppUrl({
+                        view: "dashboard",
+                        section: "events",
+                        eventId: targetEvent,
+                      });
+                    }}
+                  >
+                    <Users className="h-4 w-4 text-blue-600" />
+                    <span>Open Name List</span>
+                  </MenubarItem>
+                </MenubarContent>
+              </MenubarMenu>
+            )}
           </Menubar>
         </div>
 

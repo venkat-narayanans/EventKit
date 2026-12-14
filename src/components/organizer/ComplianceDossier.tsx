@@ -3,6 +3,8 @@
 import React from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
+import { hasPermission } from "@/lib/permissions";
+import { loadLocalStationState } from "@/lib/stationMode";
 import {
   GraduationCap,
   Download,
@@ -25,8 +27,10 @@ import {
 export const ComplianceDossier: React.FC = () => {
   const { events, teams, judgeScores, selectedEventId, currentUser, setActiveSection } = useStore();
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  const stationRole = loadLocalStationState().role;
+  const canCertificates = hasPermission(currentUser, "certificates", stationRole);
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
@@ -70,11 +74,15 @@ export const ComplianceDossier: React.FC = () => {
                 <Printer className="h-4 w-4 text-blue-600" />
                 <span>Print / Export PDF</span>
               </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => setActiveSection("certificates")}>
-                <Award className="h-4 w-4 text-emerald-600" />
-                <span>Open Cert Studio</span>
-              </MenubarItem>
+              {canCertificates && (
+                <>
+                  <MenubarSeparator />
+                  <MenubarItem onSelect={() => setActiveSection("certificates")}>
+                    <Award className="h-4 w-4 text-emerald-600" />
+                    <span>Open Cert Studio</span>
+                  </MenubarItem>
+                </>
+              )}
             </MenubarContent>
           </MenubarMenu>
         </Menubar>

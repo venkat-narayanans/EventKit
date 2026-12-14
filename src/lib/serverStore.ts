@@ -12,11 +12,18 @@ import {
   RegisteredTeam,
   RubricDimension,
   TeamMember,
+  VolunteerPermission,
+  VolunteerRoleId,
 } from "@/types";
 import {
   isValidEmail,
   stripControlChars,
 } from "./security";
+import {
+  VOLUNTEER_ROLE_PRESETS,
+  getEffectivePermissions,
+  getWorkspaceOwnerId,
+} from "./permissions";
 import {
   hashServerPassword,
   verifyServerPassword,
@@ -315,28 +322,107 @@ export function getOrganizerWorkspaceSnapshot(organizerId?: string): {
   rubrics: RubricDimension[];
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
+  volunteers?: Array<Omit<OrganizerAccount, "password">>;
 } {
   const state = getServerWorkspace();
   const eventsWithCounts = recalculateEventTeamCounts(state.events, state.teams);
-  const scopedEvents = organizerId
-    ? eventsWithCounts.filter((e) => e.ownerId === organizerId)
+  const caller = organizerId
+    ? state.organizers.find((o) => o.id === organizerId)
+    : undefined;
+
+  if (caller?.accountRole === "volunteer" && caller.active === false) {
+    return {
+      events: [],
+      teams: [],
+      submissions: [],
+      rubrics: [],
+      judgeScores: [],
+      finalizedLeaderboards: {},
+    };
+  }
+
+  const effectiveOwnerId = caller ? getWorkspaceOwnerId(caller) : organizerId;
+  let scopedEvents = effectiveOwnerId
+    ? eventsWithCounts.filter((e) => e.ownerId === effectiveOwnerId)
     : eventsWithCounts;
+
+  if (
+    caller?.accountRole === "volunteer" &&
+    caller.assignedEventIds &&
+    caller.assignedEventIds.length > 0
+  ) {
+    const allowedEvSet = new Set(caller.assignedEventIds);
+    scopedEvents = scopedEvents.filter((e) => allowedEvSet.has(e.id));
+  }
+
   const scopedEventIds = new Set(scopedEvents.map((e) => e.id));
+  const perms = getEffectivePermissions(caller || (organizerId ? { id: organizerId } : null));
+
+  const canReadTeams =
+    !caller ||
+    caller.accountRole !== "volunteer" ||
+    perms.has("gate_scanner") ||
+    perms.has("on_spot_register") ||
+    perms.has("name_list") ||
+    perms.has("manage_events") ||
+    perms.has("submissions") ||
+    perms.has("judging") ||
+    perms.has("leaderboard") ||
+    perms.has("certificates") ||
+    perms.has("naac_dossier");
+
+  const canReadSubmissions =
+    !caller ||
+    caller.accountRole !== "volunteer" ||
+    perms.has("submissions") ||
+    perms.has("judging") ||
+    perms.has("leaderboard") ||
+    perms.has("manage_events");
+
+  const canReadJudging =
+    !caller ||
+    caller.accountRole !== "volunteer" ||
+    perms.has("judging") ||
+    perms.has("leaderboard") ||
+    perms.has("certificates") ||
+    perms.has("naac_dossier") ||
+    perms.has("manage_events");
 
   const finalizedLeaderboards: Record<string, boolean> = {};
-  for (const [evId, val] of Object.entries(state.finalizedLeaderboards)) {
-    if (scopedEventIds.has(evId)) {
-      finalizedLeaderboards[evId] = val;
+  if (canReadJudging) {
+    for (const [evId, val] of Object.entries(state.finalizedLeaderboards)) {
+      if (scopedEventIds.has(evId)) {
+        finalizedLeaderboards[evId] = val;
+      }
     }
   }
 
+  const volunteers =
+    caller && caller.accountRole !== "volunteer"
+      ? state.organizers
+          .filter(
+            (o) =>
+              o.accountRole === "volunteer" && o.parentOrganizerId === caller.id
+          )
+          .map(sanitizeOrganizer)
+      : undefined;
+
   return {
     events: scopedEvents,
-    teams: state.teams.filter((t) => scopedEventIds.has(t.eventId)),
-    submissions: state.submissions.filter((s) => scopedEventIds.has(s.eventId)),
-    rubrics: state.rubrics.filter((r) => scopedEventIds.has(r.eventId)),
-    judgeScores: state.judgeScores.filter((j) => scopedEventIds.has(j.eventId)),
+    teams: canReadTeams
+      ? state.teams.filter((t) => scopedEventIds.has(t.eventId))
+      : [],
+    submissions: canReadSubmissions
+      ? state.submissions.filter((s) => scopedEventIds.has(s.eventId))
+      : [],
+    rubrics: canReadJudging
+      ? state.rubrics.filter((r) => scopedEventIds.has(r.eventId))
+      : [],
+    judgeScores: canReadJudging
+      ? state.judgeScores.filter((j) => scopedEventIds.has(j.eventId))
+      : [],
     finalizedLeaderboards,
+    ...(volunteers ? { volunteers } : {}),
   };
 }
 
@@ -937,6 +1023,12 @@ export function loginServerOrganizer(
   if (!match) {
     return { ok: false, error: "Invalid email or password." };
   }
+  if (match.accountRole === "volunteer" && match.active === false) {
+    return {
+      ok: false,
+      error: "This volunteer account has been deactivated by the organizer.",
+    };
+  }
   if (!match.password) {
     return {
       ok: false,
@@ -972,6 +1064,199 @@ export function loginServerOrganizer(
     organizer: sanitizeOrganizer(effectiveMatch),
     workspace: getOrganizerWorkspaceSnapshot(effectiveMatch.id),
   };
+}
+
+export function listServerVolunteers(
+  ownerId: string
+): Array<Omit<OrganizerAccount, "password">> {
+  const current = getServerWorkspace();
+  return current.organizers
+    .filter(
+      (o) => o.accountRole === "volunteer" && o.parentOrganizerId === ownerId
+    )
+    .map(sanitizeOrganizer);
+}
+
+export function createServerVolunteer(data: {
+  id?: string;
+  ownerId: string;
+  email: string;
+  password: string;
+  name: string;
+  volunteerRole: VolunteerRoleId;
+  assignedPermissions?: VolunteerPermission[];
+  assignedEventIds?: string[];
+}):
+  | { ok: true; volunteer: Omit<OrganizerAccount, "password"> }
+  | { ok: false; error: string } {
+  const current = getServerWorkspace();
+  const owner = current.organizers.find((o) => o.id === data.ownerId);
+  if (!owner || owner.accountRole === "volunteer") {
+    return { ok: false, error: "Only a primary organizer can create volunteer accounts." };
+  }
+
+  const normalizedEmail = data.email.trim().toLowerCase();
+  if (!isValidEmail(normalizedEmail)) {
+    return { ok: false, error: "Please enter a valid volunteer email address." };
+  }
+  const pwCheck = validatePasswordStrength(data.password, normalizedEmail);
+  if (!pwCheck.valid) {
+    return { ok: false, error: pwCheck.error || "Invalid password." };
+  }
+  const cleanName = stripControlChars(data.name, 120).trim();
+  if (!cleanName) {
+    return { ok: false, error: "Volunteer name is required." };
+  }
+
+  const existing = current.organizers.find(
+    (a) => a.email.toLowerCase() === normalizedEmail
+  );
+  if (existing) {
+    return {
+      ok: false,
+      error: "An account with this email already exists.",
+    };
+  }
+
+  const preset = VOLUNTEER_ROLE_PRESETS[data.volunteerRole] || VOLUNTEER_ROLE_PRESETS.registration_desk;
+  const permissions =
+    data.assignedPermissions && data.assignedPermissions.length > 0
+      ? Array.from(new Set(data.assignedPermissions))
+      : preset.permissions;
+
+  const ownerEventIds = new Set(
+    current.events.filter((e) => e.ownerId === owner.id).map((e) => e.id)
+  );
+  const cleanAssignedEvents = Array.isArray(data.assignedEventIds)
+    ? data.assignedEventIds.filter((id) => ownerEventIds.has(id))
+    : undefined;
+
+  const volunteer: OrganizerAccount = {
+    id: data.id?.trim() || `vol-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    email: normalizedEmail,
+    password: hashServerPassword(data.password),
+    name: cleanName,
+    institution: owner.institution,
+    plan: owner.plan,
+    subscriptionStatus: "verified",
+    authProvider: "email",
+    passwordConfigured: true,
+    createdAt: new Date().toISOString(),
+    accountRole: "volunteer",
+    parentOrganizerId: owner.id,
+    volunteerRole: data.volunteerRole,
+    assignedPermissions: permissions,
+    ...(cleanAssignedEvents && cleanAssignedEvents.length > 0
+      ? { assignedEventIds: cleanAssignedEvents }
+      : {}),
+    active: true,
+  };
+
+  saveState(
+    {
+      ...current,
+      organizers: [...current.organizers, volunteer],
+    },
+    "auth"
+  );
+
+  return { ok: true, volunteer: sanitizeOrganizer(volunteer) };
+}
+
+export function updateServerVolunteer(data: {
+  ownerId: string;
+  volunteerId: string;
+  name?: string;
+  password?: string;
+  volunteerRole?: VolunteerRoleId;
+  assignedPermissions?: VolunteerPermission[];
+  assignedEventIds?: string[];
+  active?: boolean;
+}):
+  | { ok: true; volunteer: Omit<OrganizerAccount, "password"> }
+  | { ok: false; error: string } {
+  const current = getServerWorkspace();
+  const target = current.organizers.find(
+    (o) =>
+      o.id === data.volunteerId &&
+      o.accountRole === "volunteer" &&
+      o.parentOrganizerId === data.ownerId
+  );
+  if (!target) {
+    return { ok: false, error: "Volunteer account not found." };
+  }
+
+  let nextPassword = target.password;
+  if (data.password && data.password.trim().length > 0) {
+    const pwCheck = validatePasswordStrength(data.password, target.email);
+    if (!pwCheck.valid) {
+      return { ok: false, error: pwCheck.error || "Invalid password." };
+    }
+    nextPassword = hashServerPassword(data.password);
+  }
+
+  const nextRole = data.volunteerRole ?? target.volunteerRole ?? "custom";
+  const nextPermissions =
+    data.assignedPermissions && data.assignedPermissions.length > 0
+      ? Array.from(new Set(data.assignedPermissions))
+      : target.assignedPermissions;
+
+  const ownerEventIds = new Set(
+    current.events.filter((e) => e.ownerId === data.ownerId).map((e) => e.id)
+  );
+  const nextEventIds =
+    data.assignedEventIds !== undefined
+      ? data.assignedEventIds.filter((id) => ownerEventIds.has(id))
+      : target.assignedEventIds;
+
+  const updated: OrganizerAccount = {
+    ...target,
+    name: data.name ? stripControlChars(data.name, 120).trim() || target.name : target.name,
+    password: nextPassword,
+    volunteerRole: nextRole,
+    assignedPermissions: nextPermissions,
+    assignedEventIds:
+      nextEventIds && nextEventIds.length > 0 ? nextEventIds : undefined,
+    active: data.active !== undefined ? data.active : target.active !== false,
+  };
+
+  saveState(
+    {
+      ...current,
+      organizers: current.organizers.map((o) =>
+        o.id === updated.id ? updated : o
+      ),
+    },
+    "auth"
+  );
+
+  return { ok: true, volunteer: sanitizeOrganizer(updated) };
+}
+
+export function deleteServerVolunteer(data: {
+  ownerId: string;
+  volunteerId: string;
+}): { ok: boolean; error?: string } {
+  const current = getServerWorkspace();
+  const exists = current.organizers.some(
+    (o) =>
+      o.id === data.volunteerId &&
+      o.accountRole === "volunteer" &&
+      o.parentOrganizerId === data.ownerId
+  );
+  if (!exists) {
+    return { ok: false, error: "Volunteer account not found." };
+  }
+
+  saveState(
+    {
+      ...current,
+      organizers: current.organizers.filter((o) => o.id !== data.volunteerId),
+    },
+    "auth"
+  );
+
+  return { ok: true };
 }
 
 export function completeServerOrganizerSetup(payload: {

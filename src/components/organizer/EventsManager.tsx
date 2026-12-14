@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
+import { hasPermission } from "@/lib/permissions";
+import { loadLocalStationState } from "@/lib/stationMode";
 import { Event } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
@@ -66,9 +68,14 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   } = useStore();
 
   const myEvents = useMemo(
-    () => getOrganizerEvents(events, currentUser?.id),
-    [events, currentUser?.id]
+    () => getOrganizerEvents(events, currentUser),
+    [events, currentUser]
   );
+  const stationRole = loadLocalStationState().role;
+  const canManageEvents = hasPermission(currentUser, "manage_events", stationRole);
+  const canOnSpotRegister = hasPermission(currentUser, "on_spot_register", stationRole);
+  const canViewNameList = hasPermission(currentUser, "name_list", stationRole);
+  const canGateScan = hasPermission(currentUser, "gate_scanner", stationRole);
 
   // Level 1 (null) = list of organizer's events; Level 2 (eventId) = analytics & teams for clicked event
   const [openedEventId, setOpenedEventId] = useState<string | null>(null);
@@ -98,7 +105,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     const eventParam = p.get("event");
     if (eventParam) {
       const storeState = useStore.getState();
-      const owned = getOrganizerEvents(storeState.events, storeState.currentUser?.id);
+      const owned = getOrganizerEvents(storeState.events, storeState.currentUser);
       if (owned.some((e) => e.id === eventParam)) {
         setOpenedEventId((prev) => (prev === eventParam ? prev : eventParam));
         if (storeState.selectedEventId !== eventParam) {
@@ -167,34 +174,38 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               YOUR CREATED EVENTS ({myEvents.length})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Click any event below to open its registration analytics, registered teams, and live attendance name list.
+              {canManageEvents
+                ? "Click any event below to open its registration analytics, registered teams, and live attendance name list."
+                : "Click any assigned event below to open its participant name list and registration desk."}
             </p>
           </div>
 
-          <Menubar>
-            <MenubarMenu>
-              <MenubarTrigger>
-                <Plus className="h-3.5 w-3.5 text-blue-600" />
-                <span>Event</span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                <MenubarItem onSelect={onOpenCreate}>
-                  <Plus className="h-4 w-4 text-blue-600" />
-                  <span>Create Event</span>
-                  <MenubarShortcut>New</MenubarShortcut>
-                </MenubarItem>
-                {onOpenQrModal && (
-                  <>
-                    <MenubarSeparator />
-                    <MenubarItem onSelect={() => onOpenQrModal()}>
-                      <QrCode className="h-4 w-4 text-blue-600" />
-                      <span>Registration QR & Standee</span>
-                    </MenubarItem>
-                  </>
-                )}
-              </MenubarContent>
-            </MenubarMenu>
-          </Menubar>
+          {canManageEvents && (
+            <Menubar>
+              <MenubarMenu>
+                <MenubarTrigger>
+                  <Plus className="h-3.5 w-3.5 text-blue-600" />
+                  <span>Event</span>
+                </MenubarTrigger>
+                <MenubarContent align="end">
+                  <MenubarItem onSelect={onOpenCreate}>
+                    <Plus className="h-4 w-4 text-blue-600" />
+                    <span>Create Event</span>
+                    <MenubarShortcut>New</MenubarShortcut>
+                  </MenubarItem>
+                  {onOpenQrModal && (
+                    <>
+                      <MenubarSeparator />
+                      <MenubarItem onSelect={() => onOpenQrModal()}>
+                        <QrCode className="h-4 w-4 text-blue-600" />
+                        <span>Registration QR &amp; Standee</span>
+                      </MenubarItem>
+                    </>
+                  )}
+                </MenubarContent>
+              </MenubarMenu>
+            </Menubar>
+          )}
         </div>
 
         {/* Empty State */}
@@ -266,52 +277,58 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 group-hover:translate-x-0.5 transition">
-                    <span>View Analytics &amp; Teams</span>
+                    <span>
+                      {canManageEvents
+                        ? "View Analytics & Teams"
+                        : "Open Name List & Desk"}
+                    </span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
 
-                  <div className="flex items-center gap-1">
-                    {onOpenQrModal && (
+                  {canManageEvents && (
+                    <div className="flex items-center gap-1">
+                      {onOpenQrModal && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenQrModal(ev.id);
+                          }}
+                          title="Generate Registration QR Code for this track"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition"
+                        >
+                          <QrCode className="h-3 w-3" />
+                          <span>QR</span>
+                        </button>
+                      )}
+
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          onOpenQrModal(ev.id);
+                          onEditEvent(ev);
                         }}
-                        title="Generate Registration QR Code for this track"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition"
+                        title="Edit event track"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
                       >
-                        <QrCode className="h-3 w-3" />
-                        <span>QR</span>
+                        <Pencil className="h-3 w-3" />
+                        <span>Edit</span>
                       </button>
-                    )}
 
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onEditEvent(ev);
-                      }}
-                      title="Edit event track"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      <span>Edit</span>
-                    </button>
-
-                    {events.length > 1 && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm(`Delete "${ev.title}"?`)) {
-                            deleteEvent(ev.id);
-                          }
-                        }}
-                        title="Delete event"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
+                      {events.length > 1 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm(`Delete "${ev.title}"?`)) {
+                              deleteEvent(ev.id);
+                            }
+                          }}
+                          title="Delete event"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -417,15 +434,19 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               <span>Event</span>
             </MenubarTrigger>
             <MenubarContent align="end">
-              <MenubarItem onSelect={() => onEditEvent(openedEvent)}>
-                <Pencil className="h-4 w-4 text-blue-600" />
-                <span>Edit Event Details</span>
-              </MenubarItem>
-              <MenubarItem onSelect={onOpenCreate}>
-                <Plus className="h-4 w-4 text-slate-600" />
-                <span>Create New Event</span>
-              </MenubarItem>
-              <MenubarSeparator />
+              {canManageEvents && (
+                <>
+                  <MenubarItem onSelect={() => onEditEvent(openedEvent)}>
+                    <Pencil className="h-4 w-4 text-blue-600" />
+                    <span>Edit Event Details</span>
+                  </MenubarItem>
+                  <MenubarItem onSelect={onOpenCreate}>
+                    <Plus className="h-4 w-4 text-slate-600" />
+                    <span>Create New Event</span>
+                  </MenubarItem>
+                  <MenubarSeparator />
+                </>
+              )}
               <MenubarItem onSelect={handleBackToEvents}>
                 <ArrowLeft className="h-4 w-4 text-slate-500" />
                 <span>Back to Events List</span>
@@ -433,24 +454,28 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             </MenubarContent>
           </MenubarMenu>
 
-          <MenubarMenu>
-            <MenubarTrigger>
-              <UserPlus className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Roster & QR</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem onSelect={() => setIsOnSpotModalOpen(true)}>
-                <UserPlus className="h-4 w-4 text-indigo-600" />
-                <span>On-Spot Register</span>
-              </MenubarItem>
-              {onOpenQrModal && (
-                <MenubarItem onSelect={() => onOpenQrModal(openedEvent.id)}>
-                  <QrCode className="h-4 w-4 text-blue-600" />
-                  <span>Event QR Pass</span>
-                </MenubarItem>
-              )}
-            </MenubarContent>
-          </MenubarMenu>
+          {(canOnSpotRegister || (canManageEvents && onOpenQrModal)) && (
+            <MenubarMenu>
+              <MenubarTrigger>
+                <UserPlus className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Roster &amp; QR</span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                {canOnSpotRegister && (
+                  <MenubarItem onSelect={() => setIsOnSpotModalOpen(true)}>
+                    <UserPlus className="h-4 w-4 text-indigo-600" />
+                    <span>On-Spot Register</span>
+                  </MenubarItem>
+                )}
+                {canManageEvents && onOpenQrModal && (
+                  <MenubarItem onSelect={() => onOpenQrModal(openedEvent.id)}>
+                    <QrCode className="h-4 w-4 text-blue-600" />
+                    <span>Event QR Pass</span>
+                  </MenubarItem>
+                )}
+              </MenubarContent>
+            </MenubarMenu>
+          )}
         </Menubar>
       </div>
 
@@ -503,10 +528,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
       </div>
 
       {/* ORGANIZER-MANAGED EVENT SUBMISSION PHASES */}
-      <EventPhasesEditor event={openedEvent} />
+      {canManageEvents && <EventPhasesEditor event={openedEvent} />}
 
       {/* REGISTERED TEAMS & NAME LIST (WITH LIVE GATE ATTENDANCE STATUS) */}
-      <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
+      {canViewNameList ? (
+        <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -586,22 +612,24 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedEventId(openedEvent.id);
-                setActiveSection("scanner");
-                pushAppUrl({
-                  view: "dashboard",
-                  section: "scanner",
-                  eventId: openedEvent.id,
-                });
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
-            >
-              <ScanLine className="h-3.5 w-3.5" />
-              <span>Open Mobile Gate Scanner →</span>
-            </button>
+            {canGateScan && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedEventId(openedEvent.id);
+                  setActiveSection("scanner");
+                  pushAppUrl({
+                    view: "dashboard",
+                    section: "scanner",
+                    eventId: openedEvent.id,
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
+              >
+                <ScanLine className="h-3.5 w-3.5" />
+                <span>Open Mobile Gate Scanner →</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -616,15 +644,17 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               </p>
               {totalParticipants === 0 && (
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setIsOnSpotModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    <span>Add On-Spot Participant</span>
-                  </button>
-                  {onOpenQrModal && (
+                  {canOnSpotRegister && (
+                    <button
+                      type="button"
+                      onClick={() => setIsOnSpotModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      <span>Add On-Spot Participant</span>
+                    </button>
+                  )}
+                  {canManageEvents && onOpenQrModal && (
                     <button
                       onClick={() => onOpenQrModal(openedEvent.id)}
                       className="text-blue-600 font-semibold hover:underline"
@@ -772,7 +802,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 ? `No teams have registered for "${openedEvent.title}" yet.`
                 : "No teams match your search query."}
             </p>
-            {eventTeams.length === 0 && onOpenQrModal && (
+            {eventTeams.length === 0 && canManageEvents && onOpenQrModal && (
               <button
                 onClick={() => onOpenQrModal(openedEvent.id)}
                 className="text-blue-600 font-semibold hover:underline"
@@ -998,12 +1028,37 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </div>
         )}
       </div>
+      ) : (
+        <div className="rounded-2xl border border-blue-100 bg-white p-6 text-center space-y-3 shadow-sm">
+          <UserPlus className="h-8 w-8 text-blue-600 mx-auto" />
+          <div className="space-y-1">
+            <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+              On-Spot Registration Desk
+            </h3>
+            <p className="text-xs text-slate-500">
+              Use the button below to register walk-in squads and issue instant QR entry passes for {openedEvent.title}.
+            </p>
+          </div>
+          {canOnSpotRegister && (
+            <button
+              type="button"
+              onClick={() => setIsOnSpotModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Open On-Spot Registration</span>
+            </button>
+          )}
+        </div>
+      )}
       {gateScannerModal}
-      <OnSpotRegistrationModal
-        isOpen={isOnSpotModalOpen}
-        onClose={() => setIsOnSpotModalOpen(false)}
-        event={openedEvent}
-      />
+      {canOnSpotRegister && (
+        <OnSpotRegistrationModal
+          isOpen={isOnSpotModalOpen}
+          onClose={() => setIsOnSpotModalOpen(false)}
+          event={openedEvent}
+        />
+      )}
     </div>
   );
 };

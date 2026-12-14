@@ -8,7 +8,8 @@ export type DashboardSectionId =
   | "judging"
   | "leaderboard"
   | "certificates"
-  | "compliance";
+  | "compliance"
+  | "volunteers";
 
 export interface StationMeta {
   id: StationRole;
@@ -32,6 +33,7 @@ export const STATION_MODES: Record<StationRole, StationMeta> = {
       "leaderboard",
       "certificates",
       "compliance",
+      "volunteers",
     ],
     defaultSection: "events",
     allowEventMutate: true,

@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
+import { hasPermission } from "@/lib/permissions";
+import { loadLocalStationState } from "@/lib/stationMode";
 import {
   Trophy,
   Sparkles,
@@ -41,8 +43,14 @@ export const LeaderboardManager: React.FC = () => {
   } = useStore();
   const [showNormalized, setShowNormalized] = useState(true);
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
+  const stationRole = loadLocalStationState().role;
+  const canIssueCerts = hasPermission(currentUser, "certificates", stationRole);
+  const canFinalizeLeaderboard =
+    hasPermission(currentUser, "manage_events", stationRole) ||
+    hasPermission(currentUser, "judging", stationRole) ||
+    hasPermission(currentUser, "certificates", stationRole);
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
@@ -167,20 +175,28 @@ export const LeaderboardManager: React.FC = () => {
                 <Sparkles className="h-4 w-4 text-amber-500" />
                 <span>Celebrate Standings</span>
               </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={handleFinalize}>
-                <Lock className="h-4 w-4 text-blue-600" />
-                <span>{isFinalized ? "Lock Verified" : "Finalize Top 3 Winners"}</span>
-              </MenubarItem>
-              <MenubarItem onSelect={handleGenerateWinnerCerts}>
-                <Award className="h-4 w-4 text-emerald-600" />
-                <span>Generate Winner Certificates</span>
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => setActiveSection("certificates")}>
-                <ArrowRight className="h-4 w-4 text-slate-500" />
-                <span>Open Cert Studio</span>
-              </MenubarItem>
+              {canFinalizeLeaderboard && (
+                <>
+                  <MenubarSeparator />
+                  <MenubarItem onSelect={handleFinalize}>
+                    <Lock className="h-4 w-4 text-blue-600" />
+                    <span>{isFinalized ? "Lock Verified" : "Finalize Top 3 Winners"}</span>
+                  </MenubarItem>
+                </>
+              )}
+              {canIssueCerts && (
+                <>
+                  <MenubarItem onSelect={handleGenerateWinnerCerts}>
+                    <Award className="h-4 w-4 text-emerald-600" />
+                    <span>Generate Winner Certificates</span>
+                  </MenubarItem>
+                  <MenubarSeparator />
+                  <MenubarItem onSelect={() => setActiveSection("certificates")}>
+                    <ArrowRight className="h-4 w-4 text-slate-500" />
+                    <span>Open Cert Studio</span>
+                  </MenubarItem>
+                </>
+              )}
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
@@ -225,29 +241,35 @@ export const LeaderboardManager: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-2">
               {!isFinalized ? (
-                <button
-                  onClick={handleFinalize}
-                  className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/20"
-                >
-                  <Lock className="h-4 w-4" />
-                  <span>Finalize Leaderboard</span>
-                </button>
+                canFinalizeLeaderboard && (
+                  <button
+                    onClick={handleFinalize}
+                    className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/20"
+                  >
+                    <Lock className="h-4 w-4" />
+                    <span>Finalize Leaderboard</span>
+                  </button>
+                )
               ) : (
                 <>
-                  <button
-                    onClick={() => toggleFinalizeLeaderboard(eventId, false)}
-                    className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
-                  >
-                    <Unlock className="h-3.5 w-3.5" />
-                    <span>Unlock</span>
-                  </button>
-                  <button
-                    onClick={handleGenerateWinnerCerts}
-                    className="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition shadow-md shadow-amber-500/25"
-                  >
-                    <Award className="h-4 w-4" />
-                    <span>Generate Certificates for Winners ({top3MembersTotal})</span>
-                  </button>
+                  {canFinalizeLeaderboard && (
+                    <button
+                      onClick={() => toggleFinalizeLeaderboard(eventId, false)}
+                      className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                    >
+                      <Unlock className="h-3.5 w-3.5" />
+                      <span>Unlock</span>
+                    </button>
+                  )}
+                  {canIssueCerts && (
+                    <button
+                      onClick={handleGenerateWinnerCerts}
+                      className="flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition shadow-md shadow-amber-500/25"
+                    >
+                      <Award className="h-4 w-4" />
+                      <span>Generate Certificates for Winners ({top3MembersTotal})</span>
+                    </button>
+                  )}
                 </>
               )}
             </div>

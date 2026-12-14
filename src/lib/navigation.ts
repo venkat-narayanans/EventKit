@@ -6,7 +6,8 @@ export type OrganizerSection =
   | "judging"
   | "leaderboard"
   | "certificates"
-  | "compliance";
+  | "compliance"
+  | "volunteers";
 
 const VALID_SECTIONS = new Set<OrganizerSection>([
   "events",
@@ -16,6 +17,7 @@ const VALID_SECTIONS = new Set<OrganizerSection>([
   "leaderboard",
   "certificates",
   "compliance",
+  "volunteers",
 ]);
 
 export interface AppLocationState {

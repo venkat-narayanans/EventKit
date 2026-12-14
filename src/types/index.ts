@@ -11,6 +11,25 @@ export type EventStatus = "draft" | "registration_open" | "in_progress" | "judgi
 
 export type StationRole = "all" | "scanner" | "judging" | "certificates" | "events";
 
+export type VolunteerPermission =
+  | "gate_scanner"
+  | "on_spot_register"
+  | "name_list"
+  | "manage_events"
+  | "submissions"
+  | "judging"
+  | "leaderboard"
+  | "certificates"
+  | "naac_dossier";
+
+export type VolunteerRoleId =
+  | "registration_desk"
+  | "gate_only"
+  | "submissions_desk"
+  | "judging_panel"
+  | "certificate_desk"
+  | "custom";
+
 export interface EventPhase {
   id: string;
   order: number;
@@ -48,6 +67,12 @@ export interface OrganizerAccount {
   authProvider?: "email" | "google";
   passwordConfigured?: boolean;
   createdAt: string;
+  accountRole?: "owner" | "volunteer";
+  parentOrganizerId?: string;
+  volunteerRole?: VolunteerRoleId;
+  assignedPermissions?: VolunteerPermission[];
+  assignedEventIds?: string[];
+  active?: boolean;
 }
 
 export interface Event {

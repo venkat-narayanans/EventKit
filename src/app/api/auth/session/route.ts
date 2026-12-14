@@ -82,7 +82,7 @@ export async function GET(request: Request) {
         organizerId: cookieSession.userId,
         email: cookieSession.email,
       });
-      if (organizer) {
+      if (organizer && !(organizer.accountRole === "volunteer" && organizer.active === false)) {
         return NextResponse.json(
           {
             mode: supabase ? "supabase" : "local-first",

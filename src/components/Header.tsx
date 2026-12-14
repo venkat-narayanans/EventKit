@@ -13,6 +13,13 @@ import {
   verifyStationPin,
 } from "@/lib/stationMode";
 import {
+  getAllowedSections,
+  getDefaultSectionForUser,
+  getRoleDisplayLabel,
+  hasPermission,
+  isVolunteerAccount,
+} from "@/lib/permissions";
+import {
   Layers,
   GitBranch,
   FileCheck2,
@@ -30,6 +37,7 @@ import {
   Lock,
   Unlock,
   MonitorSmartphone,
+  ShieldCheck,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -50,7 +58,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
     logout,
   } = useStore();
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
   const [station, setStation] = useState<LocalDeviceStationState>({
     role: "all",
     locked: false,
@@ -67,6 +75,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
   }, []);
 
   const stationMeta = STATION_MODES[station.role];
+  const isVol = isVolunteerAccount(currentUser);
+  const canManageEvents = hasPermission(currentUser, "manage_events", station.role);
+  const allowedSections = getAllowedSections(currentUser, station.role);
+  const defaultSection = getDefaultSectionForUser(currentUser, station.role);
 
   const allSections = [
     { id: "events", label: "Events & Roster", icon: Layers },
@@ -76,11 +88,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
     { id: "leaderboard", label: "Leaderboard", icon: Trophy },
     { id: "certificates", label: "Cert Studio", icon: Award },
     { id: "compliance", label: "NAAC Dossier", icon: GraduationCap },
+    { id: "volunteers", label: "Team & Roles", icon: ShieldCheck },
   ] as const;
 
-  const sections = allSections.filter((s) =>
-    stationMeta.allowedSections.includes(s.id)
-  );
+  const sections = allSections.filter((s) => allowedSections.includes(s.id));
 
   const handleStationChange = (nextRole: StationRole) => {
     if (station.locked) {
@@ -217,9 +228,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           <button
             type="button"
             onClick={() => {
-              setActiveSection("events");
-              pushAppUrl({ view: "dashboard", section: "events" });
-              if (typeof window !== "undefined") {
+              setActiveSection(defaultSection);
+              pushAppUrl({ view: "dashboard", section: defaultSection });
+              if (defaultSection === "events" && typeof window !== "undefined") {
                 window.dispatchEvent(new Event("festra-events-reset"));
               }
             }}
@@ -266,7 +277,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-500" />
             </div>
 
-            {stationMeta.allowEventMutate && (
+            {canManageEvents && (
               <button
                 onClick={onOpenCreateEvent}
                 title="Create New Event Track"
@@ -286,52 +297,63 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           </div>
         )}
 
-        {/* Right: Device Station Switcher, QR Share & Log Out */}
+        {/* Right: Assigned Volunteer Badge OR Per-Device Station Switcher, QR Share & Log Out */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Per-Device Station Mode Picker (does not affect other devices) */}
-          <div className="flex items-center gap-1 rounded-full apple-glass-pill pl-2.5 pr-1 py-0.5 text-xs">
-            <MonitorSmartphone className="h-3.5 w-3.5 text-blue-600 shrink-0 hidden sm:block" />
-            <select
-              aria-label="Device Station Mode"
-              value={station.role}
-              disabled={station.locked}
-              onChange={(e) => handleStationChange(e.target.value as StationRole)}
-              title="Restrict this device to a single task station without affecting other organizers"
-              className="bg-transparent text-[11px] font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 rounded cursor-pointer max-w-[100px] sm:max-w-[140px] truncate disabled:opacity-70"
+          {isVol ? (
+            <div
+              title={`Signed in as Volunteer (${getRoleDisplayLabel(currentUser)})`}
+              className="flex items-center gap-1.5 rounded-full apple-glass-pill px-3 py-1 text-[11px] font-semibold text-blue-700"
             >
-              {(Object.keys(STATION_MODES) as StationRole[]).map((roleKey) => (
-                <option key={roleKey} value={roleKey}>
-                  {STATION_MODES[roleKey].shortLabel}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => {
-                setPinError(null);
-                setPinInput("");
-                setPinPromptMode(station.locked ? "unlock" : "lock");
-              }}
-              title={
-                station.locked
-                  ? "Station Locked — click to unlock with PIN"
-                  : "Lock this device to the selected station with a PIN"
-              }
-              className={`flex h-6 w-6 items-center justify-center rounded-full transition ${
-                station.locked
-                  ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
-                  : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
-              }`}
-            >
-              {station.locked ? (
-                <Lock className="h-3 w-3" />
-              ) : (
-                <Unlock className="h-3 w-3" />
-              )}
-            </button>
-          </div>
+              <ShieldCheck className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              <span className="truncate max-w-[140px]">
+                {getRoleDisplayLabel(currentUser)}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 rounded-full apple-glass-pill pl-2.5 pr-1 py-0.5 text-xs">
+              <MonitorSmartphone className="h-3.5 w-3.5 text-blue-600 shrink-0 hidden sm:block" />
+              <select
+                aria-label="Device Station Mode"
+                value={station.role}
+                disabled={station.locked}
+                onChange={(e) => handleStationChange(e.target.value as StationRole)}
+                title="Restrict this device to a single task station without affecting other organizers"
+                className="bg-transparent text-[11px] font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 rounded cursor-pointer max-w-[100px] sm:max-w-[140px] truncate disabled:opacity-70"
+              >
+                {(Object.keys(STATION_MODES) as StationRole[]).map((roleKey) => (
+                  <option key={roleKey} value={roleKey}>
+                    {STATION_MODES[roleKey].shortLabel}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  setPinError(null);
+                  setPinInput("");
+                  setPinPromptMode(station.locked ? "unlock" : "lock");
+                }}
+                title={
+                  station.locked
+                    ? "Station Locked — click to unlock with PIN"
+                    : "Lock this device to the selected station with a PIN"
+                }
+                className={`flex h-6 w-6 items-center justify-center rounded-full transition ${
+                  station.locked
+                    ? "bg-amber-100 text-amber-700 hover:bg-amber-200"
+                    : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                }`}
+              >
+                {station.locked ? (
+                  <Lock className="h-3 w-3" />
+                ) : (
+                  <Unlock className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+          )}
 
-          {onOpenQrModal && myEvents.length > 0 && (
+          {canManageEvents && onOpenQrModal && myEvents.length > 0 && (
             <button
               onClick={onOpenQrModal}
               title="Generate Student Registration QR Code"

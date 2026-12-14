@@ -37,7 +37,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   eventId,
 }) => {
   const { teams, checkInTeamMembers, events, selectedEventId, currentUser } = useStore();
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
   const activeEventId = eventId || selectedEventId || myEvents[0]?.id;
   const activeEvent = myEvents.find((e) => e.id === activeEventId);
   const myEventIds = new Set(myEvents.map((e) => e.id));

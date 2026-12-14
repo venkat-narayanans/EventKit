@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
+import { hasPermission } from "@/lib/permissions";
+import { loadLocalStationState } from "@/lib/stationMode";
 import {
   FileCheck2,
   Sliders,
@@ -39,10 +41,14 @@ export const JudgingRubricsStudio: React.FC = () => {
     currentUser,
   } = useStore();
 
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const eventRubrics = rubrics.filter((r) => r.eventId === currentEvent?.id);
   const eventTeams = teams.filter((t) => t.eventId === currentEvent?.id);
+  const stationRole = loadLocalStationState().role;
+  const canLeaderboard = hasPermission(currentUser, "leaderboard", stationRole);
+  const canSubmissions = hasPermission(currentUser, "submissions", stationRole);
+  const canCertificates = hasPermission(currentUser, "certificates", stationRole);
 
   // Mobile view tab toggle: "rubrics" vs "scoring"
   const [mobileTab, setMobileTab] = useState<"rubrics" | "scoring">("scoring");
@@ -133,28 +139,36 @@ export const JudgingRubricsStudio: React.FC = () => {
           </p>
         </div>
 
-        <Menubar className="self-start sm:self-auto">
-          <MenubarMenu>
-            <MenubarTrigger>
-              <Trophy className="h-3.5 w-3.5 text-amber-500" />
-              <span>Studio Views</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem onSelect={() => setActiveSection("leaderboard")}>
-                <Trophy className="h-4 w-4 text-amber-500" />
-                <span>Live Leaderboard</span>
-              </MenubarItem>
-              <MenubarItem onSelect={() => setActiveSection("submissions")}>
-                <FileCheck2 className="h-4 w-4 text-blue-600" />
-                <span>Phase Submissions</span>
-              </MenubarItem>
-              <MenubarItem onSelect={() => setActiveSection("certificates")}>
-                <Sparkles className="h-4 w-4 text-emerald-600" />
-                <span>Cert Studio</span>
-              </MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
-        </Menubar>
+        {(canLeaderboard || canSubmissions || canCertificates) && (
+          <Menubar className="self-start sm:self-auto">
+            <MenubarMenu>
+              <MenubarTrigger>
+                <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                <span>Studio Views</span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                {canLeaderboard && (
+                  <MenubarItem onSelect={() => setActiveSection("leaderboard")}>
+                    <Trophy className="h-4 w-4 text-amber-500" />
+                    <span>Live Leaderboard</span>
+                  </MenubarItem>
+                )}
+                {canSubmissions && (
+                  <MenubarItem onSelect={() => setActiveSection("submissions")}>
+                    <FileCheck2 className="h-4 w-4 text-blue-600" />
+                    <span>Phase Submissions</span>
+                  </MenubarItem>
+                )}
+                {canCertificates && (
+                  <MenubarItem onSelect={() => setActiveSection("certificates")}>
+                    <Sparkles className="h-4 w-4 text-emerald-600" />
+                    <span>Cert Studio</span>
+                  </MenubarItem>
+                )}
+              </MenubarContent>
+            </MenubarMenu>
+          </Menubar>
+        )}
       </div>
 
       {/* Mobile Tab Switcher */}

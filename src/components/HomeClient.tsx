@@ -9,7 +9,12 @@ import {
   fetchOrganizerWorkspaceFromServer,
 } from "@/lib/store";
 import { parseAppLocation, pushAppUrl } from "@/lib/navigation";
-import { loadLocalStationState, STATION_MODES } from "@/lib/stationMode";
+import { loadLocalStationState } from "@/lib/stationMode";
+import {
+  getAllowedSections,
+  getDefaultSectionForUser,
+  hasPermission,
+} from "@/lib/permissions";
 import { initNativeShellListeners } from "@/lib/mobileNative";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
@@ -44,6 +49,10 @@ const CertificateDesigner = dynamic(
 );
 const ComplianceDossier = dynamic(
   () => import("@/components/organizer/ComplianceDossier").then((m) => m.ComplianceDossier),
+  { ssr: false }
+);
+const VolunteersManager = dynamic(
+  () => import("@/components/organizer/VolunteersManager").then((m) => m.VolunteersManager),
   { ssr: false }
 );
 const StudentPortal = dynamic(
@@ -204,22 +213,24 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     }
   }, [viewMode, currentUser?.id]);
 
-  // Enforce per-device Station Mode allowed sections without affecting other devices
+  // Enforce per-device Station Mode AND Volunteer RBAC allowed sections
   useEffect(() => {
-    if (viewMode !== "dashboard") return;
-    const enforceStation = () => {
+    if (viewMode !== "dashboard" || !currentUser) return;
+    const enforcePermissions = () => {
       const station = loadLocalStationState();
-      const meta = STATION_MODES[station.role];
-      if (!meta.allowedSections.includes(activeSection)) {
-        setActiveSection(meta.defaultSection);
+      const allowed = getAllowedSections(currentUser, station.role);
+      if (!allowed.includes(activeSection)) {
+        const fallback = getDefaultSectionForUser(currentUser, station.role);
+        setActiveSection(fallback);
+        pushAppUrl({ view: "dashboard", section: fallback }, true);
       }
     };
-    enforceStation();
-    window.addEventListener("festra-station-change", enforceStation);
+    enforcePermissions();
+    window.addEventListener("festra-station-change", enforcePermissions);
     return () => {
-      window.removeEventListener("festra-station-change", enforceStation);
+      window.removeEventListener("festra-station-change", enforcePermissions);
     };
-  }, [viewMode, activeSection, setActiveSection]);
+  }, [viewMode, activeSection, currentUser, setActiveSection]);
 
   // Keep browser URL synchronized after explicit login/signup/logout transitions
   useEffect(() => {
@@ -238,11 +249,15 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   }, [viewMode, activeSection]);
 
   const openCreateEvent = () => {
+    const station = loadLocalStationState();
+    if (!hasPermission(currentUser, "manage_events", station.role)) return;
     setEditingEvent(null);
     setIsEventModalOpen(true);
   };
 
   const openEditEvent = (ev: Event) => {
+    const station = loadLocalStationState();
+    if (!hasPermission(currentUser, "manage_events", station.role)) return;
     setEditingEvent(ev);
     setIsEventModalOpen(true);
   };
@@ -317,6 +332,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               {activeSection === "leaderboard" && <LeaderboardManager />}
               {activeSection === "certificates" && <CertificateDesigner />}
               {activeSection === "compliance" && <ComplianceDossier />}
+              {activeSection === "volunteers" && <VolunteersManager />}
             </div>
           </div>
         )}

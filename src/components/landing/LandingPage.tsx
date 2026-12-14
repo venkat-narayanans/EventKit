@@ -850,8 +850,13 @@ export const LandingPage: React.FC = () => {
               >
                 {authRole === "participant"
                   ? "Log In as Participant"
-                  : "Log In"}
+                  : "Log In (Organizer / Volunteer Staff)"}
               </button>
+              {authRole === "organizer" && (
+                <p className="text-[11px] text-slate-500 text-center">
+                  Organizers and volunteer staff accounts created in <strong>Team &amp; Roles</strong> sign in here.
+                </p>
+              )}
             </form>
           )}
         </div>

@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Layers,
   ScanLine,
+  ShieldCheck,
   Trophy,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -18,6 +19,12 @@ import {
   STATION_MODES,
   type DashboardSectionId,
 } from "@/lib/stationMode";
+import {
+  getAllowedSections,
+  getDefaultSectionForUser,
+  getRoleDisplayLabel,
+  isVolunteerAccount,
+} from "@/lib/permissions";
 import LiquidGlassExpandableSidebar, {
   type GlassNavGroup,
   type GlassNavItem,
@@ -51,7 +58,10 @@ const NAV_GROUPS: NavGroupConfig[] = [
   },
   {
     label: "Institutional",
-    items: [{ id: "compliance", label: "NAAC Dossier", icon: <GraduationCap /> }],
+    items: [
+      { id: "compliance", label: "NAAC Dossier", icon: <GraduationCap /> },
+      { id: "volunteers", label: "Team & Roles", icon: <ShieldCheck /> },
+    ],
   },
 ];
 
@@ -82,11 +92,16 @@ export const OrganizerSideNav: React.FC = () => {
   }, []);
 
   const stationMeta = STATION_MODES[station.role];
+  const isVol = isVolunteerAccount(currentUser);
+  const allowedSections = useMemo(
+    () => getAllowedSections(currentUser, station.role),
+    [currentUser, station.role]
+  );
 
   const groups = useMemo<GlassNavGroup[]>(() => {
     return NAV_GROUPS.map((group) => {
       const visibleItems = group.items
-        .filter((item) => stationMeta.allowedSections.includes(item.id))
+        .filter((item) => allowedSections.includes(item.id))
         .map((item) => ({
           id: item.id,
           label: item.label,
@@ -99,11 +114,12 @@ export const OrganizerSideNav: React.FC = () => {
         items: visibleItems,
       };
     }).filter((group) => group.items.length > 0);
-  }, [stationMeta.allowedSections]);
+  }, [allowedSections]);
 
   const handleNavigate = (item: GlassNavItem, event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     const sectionId = item.id as DashboardSectionId;
+    if (!allowedSections.includes(sectionId)) return;
     setActiveSection(sectionId);
     pushAppUrl({
       view: "dashboard",
@@ -115,6 +131,14 @@ export const OrganizerSideNav: React.FC = () => {
     }
   };
 
+  const roleBadgeText = isVol
+    ? getRoleDisplayLabel(currentUser)
+    : stationMeta.shortLabel;
+  const accountDetail = isVol
+    ? `Volunteer • ${getRoleDisplayLabel(currentUser)}`
+    : stationMeta.label;
+  const defaultSection = getDefaultSectionForUser(currentUser, station.role);
+
   return (
     <aside
       aria-label="Organizer workspace navigation"
@@ -125,7 +149,7 @@ export const OrganizerSideNav: React.FC = () => {
         groups={groups}
         activeId={activeSection}
         brand="Festra Studio"
-        brandDetail={stationMeta.shortLabel}
+        brandDetail={roleBadgeText}
         brandIcon={
           <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-blue-600 text-white font-fortnite text-base leading-none">
             F
@@ -133,9 +157,9 @@ export const OrganizerSideNav: React.FC = () => {
         }
         account={{
           name: currentUser?.name || "Organizer",
-          detail: stationMeta.label,
+          detail: accountDetail,
           initials: getInitials(currentUser?.name),
-          href: `#${stationMeta.defaultSection}`,
+          href: `#${defaultSection}`,
         }}
         defaultExpanded={true}
         theme="light"

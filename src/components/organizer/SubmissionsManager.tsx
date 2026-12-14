@@ -31,7 +31,7 @@ import {
 
 export const SubmissionsManager: React.FC = () => {
   const { submissions, submitMilestone, teams, selectedEventId, events, currentUser } = useStore();
-  const myEvents = getOrganizerEvents(events, currentUser?.id);
+  const myEvents = getOrganizerEvents(events, currentUser);
 
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const eventTeams = currentEvent

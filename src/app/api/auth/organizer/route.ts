@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import {
   completeServerOrganizerSetup,
+  createServerVolunteer,
+  deleteServerVolunteer,
   ensureServerWorkspaceHydrated,
   flushServerWorkspaceToRemote,
+  getServerOrganizerByIdentity,
+  listServerVolunteers,
   loginServerOrganizer,
   registerServerOrganizer,
   updateServerOrganizerPlan,
+  updateServerVolunteer,
 } from "@/lib/serverStore";
+import type { VolunteerPermission, VolunteerRoleId } from "@/types";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import {
   auditSecurityEvent,
@@ -67,11 +73,16 @@ export async function POST(request: Request) {
       action?: string;
       id?: string;
       organizerId?: string;
+      volunteerId?: string;
       email?: string;
       password?: string;
       name?: string;
       institution?: string;
       plan?: "single" | "pro" | "enterprise";
+      volunteerRole?: VolunteerRoleId;
+      assignedPermissions?: VolunteerPermission[];
+      assignedEventIds?: string[];
+      active?: boolean;
     };
 
     if (body.action === "register") {
@@ -194,6 +205,140 @@ export async function POST(request: Request) {
       });
       await flushServerWorkspaceToRemote();
       return NextResponse.json({ ok: Boolean(updated), organizer: updated });
+    }
+
+    if (body.action === "listVolunteers") {
+      const identity = await resolveAuthenticatedIdentity();
+      if (!identity) {
+        return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
+      }
+      const actor = getServerOrganizerByIdentity({
+        organizerId: identity.userId,
+        email: identity.email,
+      });
+      if (!actor || actor.accountRole === "volunteer") {
+        return NextResponse.json(
+          { ok: false, error: "Only the organizer owner can manage volunteer accounts." },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json({
+        ok: true,
+        volunteers: listServerVolunteers(actor.id),
+      });
+    }
+
+    if (body.action === "createVolunteer") {
+      const identity = await resolveAuthenticatedIdentity();
+      if (!identity) {
+        return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
+      }
+      const actor = getServerOrganizerByIdentity({
+        organizerId: identity.userId,
+        email: identity.email,
+      });
+      if (!actor || actor.accountRole === "volunteer") {
+        return NextResponse.json(
+          { ok: false, error: "Only the organizer owner can create volunteer accounts." },
+          { status: 403 }
+        );
+      }
+      const res = createServerVolunteer({
+        id: body.id,
+        ownerId: actor.id,
+        email: body.email || "",
+        password: body.password || "",
+        name: body.name || "",
+        volunteerRole: body.volunteerRole || "registration_desk",
+        assignedPermissions: body.assignedPermissions,
+        assignedEventIds: body.assignedEventIds,
+      });
+      if (!res.ok) {
+        return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
+      }
+      await flushServerWorkspaceToRemote();
+      auditSecurityEvent("volunteer_created", {
+        ownerId: actor.id,
+        email: maskEmail(res.volunteer.email),
+      });
+      return NextResponse.json({
+        ok: true,
+        volunteer: res.volunteer,
+        volunteers: listServerVolunteers(actor.id),
+      });
+    }
+
+    if (body.action === "updateVolunteer") {
+      const identity = await resolveAuthenticatedIdentity();
+      if (!identity) {
+        return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
+      }
+      const actor = getServerOrganizerByIdentity({
+        organizerId: identity.userId,
+        email: identity.email,
+      });
+      if (!actor || actor.accountRole === "volunteer") {
+        return NextResponse.json(
+          { ok: false, error: "Only the organizer owner can update volunteer accounts." },
+          { status: 403 }
+        );
+      }
+      const res = updateServerVolunteer({
+        ownerId: actor.id,
+        volunteerId: body.volunteerId || "",
+        name: body.name,
+        password: body.password,
+        volunteerRole: body.volunteerRole,
+        assignedPermissions: body.assignedPermissions,
+        assignedEventIds: body.assignedEventIds,
+        active: body.active,
+      });
+      if (!res.ok) {
+        return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
+      }
+      await flushServerWorkspaceToRemote();
+      auditSecurityEvent("volunteer_updated", {
+        ownerId: actor.id,
+        volunteerId: res.volunteer.id,
+      });
+      return NextResponse.json({
+        ok: true,
+        volunteer: res.volunteer,
+        volunteers: listServerVolunteers(actor.id),
+      });
+    }
+
+    if (body.action === "deleteVolunteer") {
+      const identity = await resolveAuthenticatedIdentity();
+      if (!identity) {
+        return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
+      }
+      const actor = getServerOrganizerByIdentity({
+        organizerId: identity.userId,
+        email: identity.email,
+      });
+      if (!actor || actor.accountRole === "volunteer") {
+        return NextResponse.json(
+          { ok: false, error: "Only the organizer owner can remove volunteer accounts." },
+          { status: 403 }
+        );
+      }
+      const res = deleteServerVolunteer({
+        ownerId: actor.id,
+        volunteerId: body.volunteerId || "",
+      });
+      if (!res.ok) {
+        return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
+      }
+      await flushServerWorkspaceToRemote();
+      auditSecurityEvent("volunteer_deleted", {
+        ownerId: actor.id,
+        volunteerId: body.volunteerId || "",
+      });
+      return NextResponse.json({
+        ok: true,
+        volunteers: listServerVolunteers(actor.id),
+      });
     }
 
     if (body.action === "verifySubscription") {

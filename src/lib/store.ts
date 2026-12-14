@@ -21,7 +21,15 @@ import {
   CertificateRecipient,
   GeneratedCertificate,
   CertificateVerificationRecord,
+  VolunteerPermission,
+  VolunteerRoleId,
 } from "@/types";
+import {
+  getDefaultSectionForUser,
+  getWorkspaceOwnerId,
+  hasPermission,
+  VOLUNTEER_ROLE_PRESETS,
+} from "./permissions";
 import {
   CERTIFICATE_TEMPLATES,
   CERT_CANVAS_HEIGHT,
@@ -95,6 +103,7 @@ function signOutSupabaseSession(): void {
 export async function pushWorkspaceToServer(): Promise<void> {
   if (!canSyncWithServer()) return;
   const s = useStore.getState();
+  const isVol = s.currentUser?.accountRole === "volunteer";
   try {
     await fetch("/api/workspace", {
       method: "POST",
@@ -102,12 +111,22 @@ export async function pushWorkspaceToServer(): Promise<void> {
       body: JSON.stringify({
         action: "syncWorkspace",
         workspace: {
-          events: s.events,
-          teams: s.teams,
-          submissions: s.submissions,
-          rubrics: s.rubrics,
-          judgeScores: s.judgeScores,
-          finalizedLeaderboards: s.finalizedLeaderboards,
+          ...(!isVol || hasPermission(s.currentUser, "manage_events") ? { events: s.events } : {}),
+          ...(!isVol ||
+          hasPermission(s.currentUser, "gate_scanner") ||
+          hasPermission(s.currentUser, "on_spot_register") ||
+          hasPermission(s.currentUser, "name_list")
+            ? { teams: s.teams }
+            : {}),
+          ...(!isVol || hasPermission(s.currentUser, "submissions")
+            ? { submissions: s.submissions }
+            : {}),
+          ...(!isVol || hasPermission(s.currentUser, "judging")
+            ? { rubrics: s.rubrics, judgeScores: s.judgeScores }
+            : {}),
+          ...(!isVol || hasPermission(s.currentUser, "leaderboard")
+            ? { finalizedLeaderboards: s.finalizedLeaderboards }
+            : {}),
         },
       }),
     });
@@ -152,6 +171,7 @@ export async function fetchOrganizerWorkspaceFromServer(
       rubrics?: RubricDimension[];
       judgeScores?: JudgeScore[];
       finalizedLeaderboards?: Record<string, boolean>;
+      volunteers?: Array<Omit<OrganizerAccount, "password">>;
     };
     if (data?.ok) {
       useStore.getState().mergeServerWorkspace(data, "organizer");
@@ -190,10 +210,24 @@ export function getEventPhases(event?: Event | null): EventPhase[] {
 
 export function getOrganizerEvents(
   events: Event[],
-  currentUserId?: string
+  userOrId?: string | Omit<OrganizerAccount, "password"> | null
 ): Event[] {
-  if (!currentUserId) return [];
-  return events.filter((e) => e.ownerId === currentUserId);
+  if (!userOrId) return [];
+  if (typeof userOrId === "string") {
+    return events.filter((e) => e.ownerId === userOrId);
+  }
+  const ownerId = getWorkspaceOwnerId(userOrId);
+  if (!ownerId) return [];
+  let list = events.filter((e) => e.ownerId === ownerId);
+  if (
+    userOrId.accountRole === "volunteer" &&
+    userOrId.assignedEventIds &&
+    userOrId.assignedEventIds.length > 0
+  ) {
+    const allowed = new Set(userOrId.assignedEventIds);
+    list = list.filter((e) => allowed.has(e.id));
+  }
+  return list;
 }
 
 /**
@@ -251,9 +285,31 @@ interface FestraStore {
       rubrics?: RubricDimension[];
       judgeScores?: JudgeScore[];
       finalizedLeaderboards?: Record<string, boolean>;
+      volunteers?: Array<Omit<OrganizerAccount, "password">>;
     },
     navigateToDashboard?: boolean
   ) => void;
+  volunteers: Array<Omit<OrganizerAccount, "password">>;
+  setVolunteers: (volunteers: Array<Omit<OrganizerAccount, "password">>) => void;
+  createVolunteerAccount: (data: {
+    id?: string;
+    email: string;
+    password: string;
+    name: string;
+    volunteerRole: VolunteerRoleId;
+    assignedPermissions?: VolunteerPermission[];
+    assignedEventIds?: string[];
+  }) => { ok: boolean; error?: string; volunteer?: Omit<OrganizerAccount, "password"> };
+  updateVolunteerAccount: (data: {
+    volunteerId: string;
+    name?: string;
+    password?: string;
+    volunteerRole?: VolunteerRoleId;
+    assignedPermissions?: VolunteerPermission[];
+    assignedEventIds?: string[];
+    active?: boolean;
+  }) => { ok: boolean; error?: string; volunteer?: Omit<OrganizerAccount, "password"> };
+  deleteVolunteerAccount: (volunteerId: string) => void;
   updateAccountPlan: (plan: "single" | "pro" | "enterprise") => void;
   verifyAccountSubscription: (payload: {
     plan?: "single" | "pro" | "enterprise";
@@ -283,7 +339,8 @@ interface FestraStore {
     | "judging"
     | "leaderboard"
     | "certificates"
-    | "compliance";
+    | "compliance"
+    | "volunteers";
   setActiveSection: (section: FestraStore["activeSection"]) => void;
 
   selectedEventId: string;
@@ -431,6 +488,12 @@ export const useStore = create<FestraStore>()(
             error: "Invalid email or password.",
           };
         }
+        if (match.accountRole === "volunteer" && match.active === false) {
+          return {
+            ok: false,
+            error: "This volunteer account has been deactivated by the organizer.",
+          };
+        }
         // Transparently upgrade any legacy unhashed local account password on login
         const normalizedMatch: OrganizerAccount = {
           ...match,
@@ -444,12 +507,18 @@ export const useStore = create<FestraStore>()(
         );
 
         const { password: _pw, ...safeUser } = normalizedMatch;
-        const ownedEvents = getOrganizerEvents(get().events, normalizedMatch.id);
+        const ownedEvents = getOrganizerEvents(get().events, safeUser);
+        const defaultSection =
+          safeUser.accountRole === "volunteer"
+            ? getDefaultSectionForUser(safeUser)
+            : get().activeSection === "scanner"
+            ? "scanner"
+            : "events";
         set({
           accounts: upgradedAccounts,
           currentUser: safeUser,
           viewMode: "dashboard",
-          activeSection: get().activeSection === "scanner" ? "scanner" : "events",
+          activeSection: defaultSection,
           selectedEventId: ownedEvents[0]?.id || "",
         });
         return { ok: true };
@@ -459,30 +528,154 @@ export const useStore = create<FestraStore>()(
           get().mergeServerWorkspace(workspace, "organizer");
         }
         const currentEvents = get().events;
-        const ownedEvents = getOrganizerEvents(currentEvents, organizer.id);
+        const ownedEvents = getOrganizerEvents(currentEvents, organizer);
         set((state) => {
-          const exists = state.accounts.some((a) => a.id === organizer.id || a.email.toLowerCase() === organizer.email.toLowerCase());
+          const exists = state.accounts.some(
+            (a) =>
+              a.id === organizer.id ||
+              a.email.toLowerCase() === organizer.email.toLowerCase()
+          );
           const updatedAccounts = exists
             ? state.accounts.map((a) =>
-                a.id === organizer.id || a.email.toLowerCase() === organizer.email.toLowerCase()
+                a.id === organizer.id ||
+                a.email.toLowerCase() === organizer.email.toLowerCase()
                   ? { ...a, ...organizer }
                   : a
               )
             : [...state.accounts, { ...organizer, password: "" }];
 
+          const targetSection =
+            organizer.accountRole === "volunteer"
+              ? getDefaultSectionForUser(organizer)
+              : state.activeSection === "scanner"
+              ? ("scanner" as const)
+              : ("events" as const);
+
           return {
             accounts: updatedAccounts,
             currentUser: organizer,
+            ...(Array.isArray(workspace?.volunteers)
+              ? { volunteers: workspace.volunteers }
+              : {}),
             ...(navigateToDashboard
               ? {
                   viewMode: "dashboard" as const,
-                  activeSection:
-                    state.activeSection === "scanner" ? ("scanner" as const) : ("events" as const),
+                  activeSection: targetSection,
                   selectedEventId: ownedEvents[0]?.id || "",
                 }
               : {}),
           };
         });
+      },
+      volunteers: [],
+      setVolunteers: (volunteers) => set({ volunteers }),
+      createVolunteerAccount: (data) => {
+        const owner = get().currentUser;
+        if (!owner || owner.accountRole === "volunteer") {
+          return { ok: false, error: "Only the organizer owner can create volunteer accounts." };
+        }
+        const normalizedEmail = data.email.trim().toLowerCase();
+        if (!isValidEmail(normalizedEmail)) {
+          return { ok: false, error: "Please enter a valid volunteer email address." };
+        }
+        if (!data.password || data.password.length < 8) {
+          return { ok: false, error: "Volunteer password must be at least 8 characters." };
+        }
+        const cleanName = data.name.trim().slice(0, 120);
+        if (!cleanName) {
+          return { ok: false, error: "Volunteer name is required." };
+        }
+        const exists = get().accounts.some(
+          (a) => a.email.toLowerCase() === normalizedEmail
+        );
+        if (exists) {
+          return { ok: false, error: "An account with this email already exists." };
+        }
+        const preset =
+          VOLUNTEER_ROLE_PRESETS[data.volunteerRole] ||
+          VOLUNTEER_ROLE_PRESETS.registration_desk;
+        const permissions =
+          data.assignedPermissions && data.assignedPermissions.length > 0
+            ? Array.from(new Set(data.assignedPermissions))
+            : preset.permissions;
+
+        const vol: OrganizerAccount = {
+          id: data.id?.trim() || `vol-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          email: normalizedEmail,
+          password: hashPassword(data.password),
+          name: cleanName,
+          institution: owner.institution,
+          plan: owner.plan,
+          subscriptionStatus: "verified",
+          authProvider: "email",
+          passwordConfigured: true,
+          createdAt: new Date().toISOString(),
+          accountRole: "volunteer",
+          parentOrganizerId: owner.id,
+          volunteerRole: data.volunteerRole,
+          assignedPermissions: permissions,
+          ...(data.assignedEventIds && data.assignedEventIds.length > 0
+            ? { assignedEventIds: data.assignedEventIds }
+            : {}),
+          active: true,
+        };
+        const { password: _pw, ...safeVol } = vol;
+        set((state) => ({
+          accounts: [...state.accounts, vol],
+          volunteers: [...state.volunteers.filter((v) => v.id !== safeVol.id), safeVol],
+        }));
+        return { ok: true, volunteer: safeVol };
+      },
+      updateVolunteerAccount: (data) => {
+        const owner = get().currentUser;
+        if (!owner || owner.accountRole === "volunteer") {
+          return { ok: false, error: "Only the organizer owner can update volunteer accounts." };
+        }
+        const target = get().volunteers.find(
+          (v) => v.id === data.volunteerId && v.parentOrganizerId === owner.id
+        );
+        if (!target) {
+          return { ok: false, error: "Volunteer account not found." };
+        }
+        const updatedSafe: Omit<OrganizerAccount, "password"> = {
+          ...target,
+          name: data.name?.trim().slice(0, 120) || target.name,
+          volunteerRole: data.volunteerRole ?? target.volunteerRole,
+          assignedPermissions:
+            data.assignedPermissions && data.assignedPermissions.length > 0
+              ? Array.from(new Set(data.assignedPermissions))
+              : target.assignedPermissions,
+          assignedEventIds:
+            data.assignedEventIds !== undefined
+              ? data.assignedEventIds.length > 0
+                ? data.assignedEventIds
+                : undefined
+              : target.assignedEventIds,
+          active: data.active !== undefined ? data.active : target.active !== false,
+        };
+        set((state) => ({
+          volunteers: state.volunteers.map((v) =>
+            v.id === updatedSafe.id ? updatedSafe : v
+          ),
+          accounts: state.accounts.map((a) =>
+            a.id === updatedSafe.id
+              ? {
+                  ...a,
+                  ...updatedSafe,
+                  ...(data.password && data.password.trim().length >= 8
+                    ? { password: hashPassword(data.password) }
+                    : {}),
+                }
+              : a
+          ),
+        }));
+        return { ok: true, volunteer: updatedSafe };
+      },
+      deleteVolunteerAccount: (volunteerId) => {
+        set((state) => ({
+          volunteers: state.volunteers.filter((v) => v.id !== volunteerId),
+          accounts: state.accounts.filter((a) => a.id !== volunteerId),
+        }));
       },
       updateAccountPlan: (plan) => {
         const user = get().currentUser;
@@ -570,11 +763,17 @@ export const useStore = create<FestraStore>()(
 
       events: INITIAL_EVENTS,
       createEvent: (eventData) => {
+        if (
+          get().currentUser?.accountRole === "volunteer" &&
+          !hasPermission(get().currentUser, "manage_events")
+        ) {
+          return;
+        }
         const newId = `evt-${Date.now()}`;
         const newEvent: Event = {
           ...eventData,
           id: newId,
-          ownerId: get().currentUser?.id,
+          ownerId: getWorkspaceOwnerId(get().currentUser),
           currentTeamsCount: 0,
           updatedAt: new Date().toISOString(),
         };
@@ -586,6 +785,12 @@ export const useStore = create<FestraStore>()(
         syncToServer({ action: "upsertEvent", event: newEvent });
       },
       updateEvent: (id, updates) => {
+        if (
+          get().currentUser?.accountRole === "volunteer" &&
+          !hasPermission(get().currentUser, "manage_events")
+        ) {
+          return;
+        }
         let updatedEvent: Event | undefined;
         const now = new Date().toISOString();
         set((state) => ({
@@ -600,6 +805,12 @@ export const useStore = create<FestraStore>()(
         }
       },
       setEventPhases: (eventId, phases) => {
+        if (
+          get().currentUser?.accountRole === "volunteer" &&
+          !hasPermission(get().currentUser, "manage_events")
+        ) {
+          return;
+        }
         const normalizedPhases: EventPhase[] = phases.map((p, idx) => ({
           ...p,
           id: p.id || `phase-${Date.now()}-${idx + 1}`,
@@ -619,12 +830,15 @@ export const useStore = create<FestraStore>()(
         }
       },
       deleteEvent: (id) => {
+        if (
+          get().currentUser?.accountRole === "volunteer" &&
+          !hasPermission(get().currentUser, "manage_events")
+        ) {
+          return;
+        }
         set((state) => {
           const remaining = state.events.filter((e) => e.id !== id);
-          const remainingOwned = getOrganizerEvents(
-            remaining,
-            state.currentUser?.id
-          );
+          const remainingOwned = getOrganizerEvents(remaining, state.currentUser);
           return {
             events: remaining,
             selectedEventId: remainingOwned[0]?.id || "",
@@ -1036,6 +1250,7 @@ export const useStore = create<FestraStore>()(
           submissions: [],
           rubrics: [],
           judgeScores: [],
+          volunteers: [],
           selectedEventId: "",
           certConfig: DEFAULT_CERT_CONFIG,
           customRecipients: {},
@@ -1087,10 +1302,19 @@ export const useStore = create<FestraStore>()(
             submissions: mergedSubs,
             rubrics: mergedRubrics,
             judgeScores: mergedScores,
-            finalizedLeaderboards: {
-              ...state.finalizedLeaderboards,
-              ...(data.finalizedLeaderboards || {}),
-            },
+            ...(data.finalizedLeaderboards
+              ? {
+                  finalizedLeaderboards: {
+                    ...state.finalizedLeaderboards,
+                    ...data.finalizedLeaderboards,
+                  },
+                }
+              : {}),
+            ...(Array.isArray((data as { volunteers?: Array<Omit<OrganizerAccount, "password">> }).volunteers)
+              ? {
+                  volunteers: (data as { volunteers: Array<Omit<OrganizerAccount, "password">> }).volunteers,
+                }
+              : {}),
           };
         });
       },
@@ -1106,6 +1330,7 @@ export const useStore = create<FestraStore>()(
           accounts: state.accounts,
           currentUser: state.currentUser,
           currentParticipant: state.currentParticipant,
+          volunteers: state.volunteers,
           selectedEventId: state.selectedEventId,
           events: state.events,
           teams: state.teams,

@@ -12,6 +12,7 @@ import Demo from "@/components/ui/astryx-side-nav-section-utils/demo";
 import LiquidGlassExpandableSidebarDemo from "@/components/ui/liquid-glass-expandable-sidebar-utils/demo";
 import MenubarDemo from "@/components/ui/menubar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
+import { VolunteersManager } from "@/components/organizer/VolunteersManager";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
 vi.mock("qrcode", () => ({
@@ -310,5 +311,52 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("menubar")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Event" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Operations" })).toBeNull();
+  });
+
+  it("allows owner to create a Registration Desk volunteer in VolunteersManager and enforces role-only access in UI", async () => {
+    render(<VolunteersManager />);
+
+    fireEvent.change(screen.getByPlaceholderText(/Volunteer 1/i), {
+      target: { value: "Volunteer 1" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/volunteer1@college\.edu/i), {
+      target: { value: "vol1@nitt.edu" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Min 8 chars/i), {
+      target: { value: "VolPass123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Create Volunteer Account/i }));
+
+    expect(await screen.findByText(/Created volunteer account for Volunteer 1/i)).toBeTruthy();
+    expect(screen.getAllByText(/Registration Desk/i).length).toBeGreaterThan(0);
+
+    // Sign in as Volunteer 1 and verify restricted sidebar + HomeClient enforcement
+    useStore.getState().logout();
+    const loginRes = useStore.getState().loginAccount("vol1@nitt.edu", "VolPass123");
+    expect(loginRes.ok).toBe(true);
+
+    cleanup();
+    // Simulate URL trying to open Cert Studio illegally
+    window.history.replaceState({}, "", "/?view=dashboard&section=certificates");
+    render(<HomeClient />);
+
+    // HomeClient redirects Volunteer 1 back to Gate Scanner cleanly
+    await waitFor(() => {
+      expect(useStore.getState().activeSection).toBe("scanner");
+    });
+
+    // Sidebar shows ONLY Gate Scanner & Events & Roster (no Judging, Cert Studio, or Team & Roles)
+    expect(screen.getByRole("link", { name: "Gate Scanner" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Events & Roster" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Cert Studio" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Team & Roles" })).toBeNull();
+
+    // Opening Events & Roster allows Name List & On-Spot Register, while hiding Create/Edit/Submission Phases
+    fireEvent.click(screen.getByRole("link", { name: "Events & Roster" }));
+    fireEvent.click(await screen.findByRole("heading", { name: "HackCampus AI Sprint" }));
+
+    expect(await screen.findByText(/PARTICIPANT ROSTER & NAME LIST/i)).toBeTruthy();
+    expect(screen.queryByText(/ORGANIZER-MANAGED EVENT SUBMISSION PHASES/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit Event/i })).toBeNull();
   });
 });

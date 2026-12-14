@@ -41,8 +41,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 }) => {
   const { events: allEvents, currentUser } = useStore();
   const events = useMemo(
-    () => getOrganizerEvents(allEvents, currentUser?.id),
-    [allEvents, currentUser?.id]
+    () => getOrganizerEvents(allEvents, currentUser),
+    [allEvents, currentUser]
   );
 
   // "all" = General Fest Portal; otherwise specific event ID
@@ -77,7 +77,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
     if (!isOpen) return;
     void pushWorkspaceToServer();
     const storeState = useStore.getState();
-    const owned = getOrganizerEvents(storeState.events, storeState.currentUser?.id);
+    const owned = getOrganizerEvents(storeState.events, storeState.currentUser);
     if (initialEventId && owned.some((e) => e.id === initialEventId)) {
       setSelectedTarget(initialEventId);
     } else {

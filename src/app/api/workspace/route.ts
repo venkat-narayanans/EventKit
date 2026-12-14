@@ -7,6 +7,7 @@ import {
   flushServerWorkspaceToRemote,
   getOrganizerWorkspaceSnapshot,
   getPortalEventsSnapshot,
+  getServerOrganizerByIdentity,
   lookupServerCertificateByCode,
   mergeClientWorkspace,
   registerServerTeam,
@@ -20,7 +21,8 @@ import {
   upsertServerRubric,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
-import { isSafeHttpUrl } from "@/lib/serverSecurity";
+import { isSafeHttpUrl, readVerifiedCookieSession } from "@/lib/serverSecurity";
+import { canVolunteerPerformWorkspaceAction, hasPermission } from "@/lib/permissions";
 import {
   CertificateVerificationRecord,
   Event,
@@ -98,6 +100,72 @@ export async function POST(request: Request) {
       certificates?: CertificateVerificationRecord[];
       workspace?: Parameters<typeof mergeClientWorkspace>[0];
     };
+
+    const cookieSession = readVerifiedCookieSession();
+    const actingOrganizer =
+      cookieSession?.role === "organizer"
+        ? getServerOrganizerByIdentity({
+            organizerId: cookieSession.userId,
+            email: cookieSession.email,
+          })
+        : null;
+
+    if (actingOrganizer?.accountRole === "volunteer") {
+      const check = canVolunteerPerformWorkspaceAction(actingOrganizer, body.action);
+      if (!check.allowed) {
+        return NextResponse.json(
+          { ok: false, error: check.error || "Forbidden for volunteer role." },
+          { status: 403 }
+        );
+      }
+
+      // If volunteer is restricted to specific events, enforce event-ID scope too
+      if (
+        actingOrganizer.assignedEventIds &&
+        actingOrganizer.assignedEventIds.length > 0
+      ) {
+        const allowedEvents = new Set(actingOrganizer.assignedEventIds);
+        const targetEventId =
+          body.event?.id ||
+          body.eventId ||
+          body.team?.eventId ||
+          body.submission?.eventId ||
+          body.rubric?.eventId ||
+          body.judgeScore?.eventId;
+        if (targetEventId && !allowedEvents.has(targetEventId)) {
+          return NextResponse.json(
+            { ok: false, error: "You are not assigned to this event." },
+            { status: 403 }
+          );
+        }
+      }
+
+      // Narrow syncWorkspace payloads strictly to permitted slices
+      if (body.action === "syncWorkspace" && body.workspace) {
+        const ws = body.workspace;
+        body.workspace = {
+          ...(hasPermission(actingOrganizer, "manage_events") ? { events: ws.events } : {}),
+          ...(hasPermission(actingOrganizer, "on_spot_register") ||
+          hasPermission(actingOrganizer, "gate_scanner") ||
+          hasPermission(actingOrganizer, "name_list") ||
+          hasPermission(actingOrganizer, "manage_events")
+            ? { teams: ws.teams }
+            : {}),
+          ...(hasPermission(actingOrganizer, "submissions") ||
+          hasPermission(actingOrganizer, "manage_events")
+            ? { submissions: ws.submissions }
+            : {}),
+          ...(hasPermission(actingOrganizer, "judging") ||
+          hasPermission(actingOrganizer, "manage_events")
+            ? { rubrics: ws.rubrics, judgeScores: ws.judgeScores }
+            : {}),
+          ...(hasPermission(actingOrganizer, "leaderboard") ||
+          hasPermission(actingOrganizer, "manage_events")
+            ? { finalizedLeaderboards: ws.finalizedLeaderboards }
+            : {}),
+        };
+      }
+    }
 
     switch (body.action) {
       case "upsertEvent": {
