@@ -172,6 +172,7 @@ export const CertificateDesigner: React.FC = () => {
   const studioView = certStudioView;
   const setStudioView = setCertStudioView;
   const [leftTab, setLeftTab] = useState<"templates" | "themes" | "assets" | "text" | "layers">("templates");
+  const [drawerOpen, setDrawerOpen] = useState(true);
   const [canvasZoom, setCanvasZoom] = useState<"fit" | 50 | 75 | 100 | 125>("fit");
   const [undoStack, setUndoStack] = useState<typeof certConfig[]>([]);
   const [redoStack, setRedoStack] = useState<typeof certConfig[]>([]);
@@ -687,26 +688,48 @@ export const CertificateDesigner: React.FC = () => {
         </div>
       )}
 
-      {/* TOP STUDIO HEADER & 1-CLICK BULK GENERATE BAR */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-blue-100 pb-4">
+      {/* TOP STUDIO HEADER & COMMAND MENUBAR */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
         <div className="space-y-1">
-          <h2 className="font-fortnite text-2xl sm:text-3xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
-            <Award className="h-6 w-6 text-blue-600" />
-            CANVA-STYLE CERTIFICATE STUDIO & BULK GENERATOR
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-fortnite text-2xl sm:text-3xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
+              <Award className="h-6 w-6 text-blue-600" />
+              CERTIFICATE STUDIO &amp; CREDENTIAL ENGINE
+            </h2>
+            <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+              {eventTitle} • {allRecipients.length} Recipients
+            </span>
+          </div>
           <p className="text-xs text-slate-500">
-            Design 1 fully customized sample certificate (college logos, signatures, fonts, borders) and generate personalized certificates for all{" "}
-            <span className="font-bold text-blue-700">{allRecipients.length}</span> registered participants in 1 click.
+            Design print-ready templates with custom seals, typography, and signature graphics, then issue personalized verified credentials for all{" "}
+            <span className="font-bold text-blue-700">{allRecipients.length}</span> registered participants in one click.
           </p>
         </div>
 
-        <Menubar className="self-start xl:self-auto">
+        <Menubar className="self-start xl:self-auto shrink-0">
           <MenubarMenu>
-            <MenubarTrigger>
-              <Eye className="h-3.5 w-3.5 text-blue-600" />
+            <MenubarTrigger className="whitespace-nowrap gap-1.5">
+              <Download className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+              <span>Export</span>
+            </MenubarTrigger>
+            <MenubarContent align="end">
+              <MenubarItem onSelect={handleDownloadSamplePng}>
+                <FileImage className="h-4 w-4 text-blue-600" />
+                <span>Download Sample PNG</span>
+              </MenubarItem>
+              <MenubarItem onSelect={handleDownloadSampleSvg}>
+                <Download className="h-4 w-4 text-slate-600" />
+                <span>Download Vector SVG</span>
+              </MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+
+          <MenubarMenu>
+            <MenubarTrigger className="whitespace-nowrap gap-1.5">
+              <Eye className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               <span>
                 {studioView === "editor"
-                  ? "Design Sample"
+                  ? "Design Editor"
                   : `Generated Gallery (${eventGeneratedCerts.length})`}
               </span>
             </MenubarTrigger>
@@ -724,8 +747,8 @@ export const CertificateDesigner: React.FC = () => {
           </MenubarMenu>
 
           <MenubarMenu>
-            <MenubarTrigger>
-              <Users className="h-3.5 w-3.5 text-blue-600" />
+            <MenubarTrigger className="whitespace-nowrap gap-1.5">
+              <Users className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               <span>Roster ({allRecipients.length})</span>
             </MenubarTrigger>
             <MenubarContent align="end">
@@ -737,8 +760,8 @@ export const CertificateDesigner: React.FC = () => {
           </MenubarMenu>
 
           <MenubarMenu>
-            <MenubarTrigger>
-              <Wand2 className="h-3.5 w-3.5 text-blue-600" />
+            <MenubarTrigger className="whitespace-nowrap gap-1.5">
+              <Wand2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               <span>{isGenerating ? "Generating..." : "Generate"}</span>
             </MenubarTrigger>
             <MenubarContent align="end">
@@ -783,40 +806,243 @@ export const CertificateDesigner: React.FC = () => {
           onMarkEmailsSent={markCertificateEmailsSent}
         />
       ) : (
-        /* VIEW 1: CANVA-STYLE 3-PANE SAMPLE DESIGN STUDIO */
-        <div className="grid gap-4 lg:grid-cols-12 items-start">
-          {/* LEFT PANEL: Canva Tool Rail (Templates, Logos & Assets, Text, Layers) — 3 Cols */}
-          <div className="lg:col-span-3 rounded-2xl border border-blue-100 bg-white shadow-sm overflow-hidden">
-            {/* Tool Tabs */}
-            <div className="grid grid-cols-4 border-b border-slate-100 bg-slate-50/70 p-1 text-[10px] font-bold">
-              {[
-                { id: "templates", label: "Templates", icon: LayoutTemplate },
-                { id: "themes", label: "Themes", icon: Paintbrush },
-                { id: "assets", label: "Logos", icon: ImagePlus },
-                { id: "text", label: "Text", icon: Type },
-                { id: "layers", label: "Layers", icon: Layers },
-              ].map((t) => {
-                const Icon = t.icon;
-                const active = leftTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setLeftTab(t.id as typeof leftTab)}
-                    className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition ${
-                      active
-                        ? "bg-blue-600 text-white shadow-sm"
-                        : "text-slate-600 hover:bg-white hover:text-blue-900"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
+        /* VIEW 1: PRO 3-PANE DESIGN STUDIO SHELL */
+        <div className="space-y-3">
+          {/* TOP CONTEXTUAL FORMATTING RIBBON */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 text-xs shadow-sm">
+            {/* Undo / Redo / Guides */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Undo (Ctrl+Z)"
+                className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-35 transition"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Undo</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                title="Redo (Ctrl+Shift+Z)"
+                className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-35 transition"
+              >
+                <Redo2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Redo</span>
+              </button>
+              <span className="mx-1 h-4 w-px bg-slate-200" />
+              <button
+                type="button"
+                onClick={() => setSnapEnabled(!snapEnabled)}
+                title="Magnetic Center Snapping"
+                className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+                  snapEnabled
+                    ? "bg-blue-50 text-blue-700 border border-blue-200"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Magnet className="h-3.5 w-3.5" />
+                <span>Snap</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGrid(!showGrid)}
+                title="Toggle Design Grid"
+                className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition ${
+                  showGrid
+                    ? "bg-blue-50 text-blue-700 border border-blue-200"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Grid className="h-3.5 w-3.5" />
+                <span>Grid</span>
+              </button>
             </div>
 
-            {/* Tool Tab Contents */}
-            <div className="p-3.5 space-y-4 max-h-[680px] overflow-y-auto text-xs">
+            {/* Live Selection Context Bar */}
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              {selectedElement ? (
+                <>
+                  {selectedKind === "text" && (
+                    <>
+                      <select
+                        aria-label="Quick Font Family"
+                        value={selectedElement.fontFamily}
+                        onChange={(e) =>
+                          updateCertElement(selectedElement.id, {
+                            fontFamily: e.target.value,
+                          })
+                        }
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-800 max-w-[140px] truncate"
+                      >
+                        {FONT_OPTIONS.map((f) => (
+                          <option key={f.value} value={f.value}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCertElement(selectedElement.id, {
+                              fontSize: Math.max(12, selectedElement.fontSize - 2),
+                            })
+                          }
+                          className="px-1.5 py-1 text-slate-600 hover:text-slate-950 font-bold"
+                          title="Decrease font size"
+                        >
+                          -
+                        </button>
+                        <span className="px-1.5 font-mono text-[11px] font-bold text-slate-800">
+                          {selectedElement.fontSize}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCertElement(selectedElement.id, {
+                              fontSize: Math.min(96, selectedElement.fontSize + 2),
+                            })
+                          }
+                          className="px-1.5 py-1 text-slate-600 hover:text-slate-950 font-bold"
+                          title="Increase font size"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCertElement(selectedElement.id, {
+                            fontWeight:
+                              Number(selectedElement.fontWeight) >= 700 ? "400" : "700",
+                          })
+                        }
+                        title="Bold"
+                        className={`rounded-lg border p-1.5 ${
+                          Number(selectedElement.fontWeight) >= 700
+                            ? "border-blue-600 bg-blue-50 text-blue-700"
+                            : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Bold className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCertElement(selectedElement.id, {
+                            fontStyle:
+                              selectedElement.fontStyle === "italic" ? "normal" : "italic",
+                          })
+                        }
+                        title="Italic"
+                        className={`rounded-lg border p-1.5 ${
+                          selectedElement.fontStyle === "italic"
+                            ? "border-blue-600 bg-blue-50 text-blue-700"
+                            : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Italic className="h-3 w-3" />
+                      </button>
+                    </>
+                  )}
+                  <span className="h-4 w-px bg-slate-200 mx-0.5 hidden sm:inline-block" />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      !selectedElement.locked &&
+                      updateCertElement(selectedElement.id, { xPercent: 50 })
+                    }
+                    disabled={Boolean(selectedElement.locked)}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition"
+                  >
+                    Center H
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      !selectedElement.locked &&
+                      updateCertElement(selectedElement.id, { yPercent: 50 })
+                    }
+                    disabled={Boolean(selectedElement.locked)}
+                    title="Center Vertically on Canvas"
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition hidden sm:inline-flex items-center gap-1"
+                  >
+                    <AlignCenterVertical className="h-3 w-3" />
+                    <span>Center V</span>
+                  </button>
+                </>
+              ) : (
+                <span className="text-[11px] text-slate-400 hidden md:inline">
+                  Click any text, logo, or seal on the canvas to format in place
+                </span>
+              )}
+            </div>
+
+            {/* Quick Generate CTA */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleGenerateAllCertificates}
+                disabled={isGenerating}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700 transition shadow-sm disabled:opacity-60"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                <span>{isGenerating ? "Generating..." : `Generate All (${allRecipients.length})`}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3-PANE WORKSPACE: DARK LEFT ICON RAIL + TOOL DRAWER + CENTER ARTBOARD + RIGHT INSPECTOR */}
+          <div className="flex flex-col xl:flex-row gap-2.5 items-stretch rounded-3xl border border-slate-200/90 bg-[#edf0f5] p-2 sm:p-2.5 shadow-inner xl:h-[560px] 2xl:h-[640px]">
+            {/* LEFT PANE: Dark Vertical Icon Rail + Crisp Collapsible Tool Drawer */}
+            <div
+              className={`shrink-0 flex flex-col sm:flex-row xl:flex-row rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden ${
+                drawerOpen ? "xl:w-[276px] 2xl:w-[308px]" : "xl:w-[64px]"
+              }`}
+            >
+              {/* Vertical Icon Rail */}
+              <div className="flex sm:flex-col items-center justify-around sm:justify-start bg-[#18191b] text-slate-400 p-1.5 sm:py-2.5 sm:px-1.5 sm:w-[64px] shrink-0 gap-1">
+                {[
+                  { id: "templates", label: "Templates", icon: LayoutTemplate },
+                  { id: "themes", label: "Themes", icon: Paintbrush },
+                  { id: "assets", label: "Logos", icon: ImagePlus },
+                  { id: "text", label: "Text", icon: Type },
+                  { id: "layers", label: "Layers", icon: Layers },
+                ].map((t) => {
+                  const Icon = t.icon;
+                  const active = leftTab === t.id && drawerOpen;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        if (leftTab === t.id) {
+                          setDrawerOpen((open) => !open);
+                        } else {
+                          setLeftTab(t.id as typeof leftTab);
+                          setDrawerOpen(true);
+                        }
+                      }}
+                      title={active ? `Collapse ${t.label} panel` : `Open ${t.label}`}
+                      className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 sm:w-full text-[10px] font-semibold transition ${
+                        active
+                          ? "bg-white/12 text-white ring-1 ring-white/20 shadow-sm"
+                          : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                      }`}
+                    >
+                      <Icon className={`h-4 w-4 ${active ? "text-blue-400" : ""}`} />
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Tool Tab Contents Drawer */}
+              {drawerOpen && (
+              <div className="flex-1 min-w-0 p-3 space-y-3.5 max-h-[520px] xl:max-h-none xl:h-full overflow-y-auto text-xs bg-white">
               {/* TAB 1: TEMPLATES, BACKGROUNDS & BORDERS */}
               {/* TAB: CANVA THEMES, COLOR PALETTES & GRADIENTS */}
               {leftTab === "themes" && (
@@ -1279,168 +1505,28 @@ export const CertificateDesigner: React.FC = () => {
                 </div>
               )}
             </div>
+              )}
           </div>
 
-          {/* CENTER STAGE: INTERACTIVE CANVA ARTBOARD — 6 Cols */}
-          <div className="lg:col-span-6 space-y-3">
-            {/* Top Mini Canvas Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-100 bg-white px-3.5 py-2 text-xs shadow-sm">
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setSnapEnabled(!snapEnabled)}
-                  title="Magnetic Center Snapping"
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                    snapEnabled
-                      ? "bg-blue-50 text-blue-700 border border-blue-200"
-                      : "text-slate-500 hover:bg-slate-100"
-                  }`}
-                >
-                  <Magnet className="h-3 w-3" />
-                  <span>Snap</span>
-                </button>
-                <button
-                  onClick={() => setShowGrid(!showGrid)}
-                  title="Toggle Design Grid"
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                    showGrid
-                      ? "bg-blue-50 text-blue-700 border border-blue-200"
-                      : "text-slate-500 hover:bg-slate-100"
-                  }`}
-                >
-                  <Grid className="h-3 w-3" />
-                  <span>Grid</span>
-                </button>
-                {selectedElement && (
-                  <button
-                    onClick={() => updateCertElement(selectedElement.id, { xPercent: 50 })}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
-                  >
-                    Center H
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={handleDownloadSamplePng}
-                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
-                >
-                  <FileImage className="h-3 w-3" />
-                  <span>Sample PNG</span>
-                </button>
-                <button
-                  onClick={handleDownloadSampleSvg}
-                  className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
-                >
-                  <Download className="h-3 w-3" />
-                  <span>Sample SVG</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Interactive Certificate Artboard + Canva Controls */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-200/70 p-2.5 sm:p-4 shadow-inner space-y-2.5">
-              {/* History, Multi-Axis Alignment & Zoom Control Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] shadow-sm">
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={handleUndo}
-                    disabled={undoStack.length === 0}
-                    title="Undo (Ctrl+Z)"
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition"
-                  >
-                    <Undo2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Undo</span>
-                  </button>
-                  <button
-                    onClick={handleRedo}
-                    disabled={redoStack.length === 0}
-                    title="Redo (Ctrl+Shift+Z)"
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition"
-                  >
-                    <Redo2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Redo</span>
-                  </button>
-
-                  <span className="mx-1 h-4 w-px bg-slate-200" />
-
-                  <button
-                    onClick={() =>
-                      selectedElement &&
-                      !selectedElement.locked &&
-                      updateCertElement(selectedElement.id, { yPercent: 50 })
-                    }
-                    disabled={!selectedElement || Boolean(selectedElement.locked)}
-                    title="Center Vertically on Canvas"
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition"
-                  >
-                    <AlignCenterVertical className="h-3.5 w-3.5" />
-                    <span className="hidden md:inline">Center V</span>
-                  </button>
-                  <button
-                    onClick={() =>
-                      selectedElement &&
-                      !selectedElement.locked &&
-                      updateCertElement(selectedElement.id, { xPercent: 50, yPercent: 50 })
-                    }
-                    disabled={!selectedElement || Boolean(selectedElement.locked)}
-                    title="Center Both Axes (50% / 50%)"
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition"
-                  >
-                    Center Both
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <span className="hidden xl:inline text-[10px] text-slate-400 mr-2">
-                    Arrow keys nudge • Del removes
-                  </span>
-                  <button
-                    onClick={() =>
-                      setCanvasZoom((z) =>
-                        z === "fit" ? 75 : z === 125 ? 100 : z === 100 ? 75 : 50
-                      )
-                    }
-                    title="Zoom Out"
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition"
-                  >
-                    <ZoomOut className="h-3.5 w-3.5" />
-                  </button>
-                  {(["fit", 50, 75, 100, 125] as const).map((z) => (
-                    <button
-                      key={String(z)}
-                      onClick={() => setCanvasZoom(z)}
-                      className={`rounded-lg px-2 py-1 font-mono text-[10px] font-bold transition ${
-                        canvasZoom === z
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      {z === "fit" ? "Fit" : `${z}%`}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() =>
-                      setCanvasZoom((z) =>
-                        z === "fit" ? 125 : z === 50 ? 75 : z === 75 ? 100 : 125
-                      )
-                    }
-                    title="Zoom In"
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition"
-                  >
-                    <ZoomIn className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="w-full overflow-x-auto pb-1">
+          {/* CENTER STAGE: PRO DESIGN ARTBOARD WORKSPACE */}
+          <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5 xl:h-full">
+            {/* Interactive Certificate Artboard Stage */}
+            <div
+              className="flex-1 min-h-0 rounded-2xl border border-slate-200/90 bg-[#e4e7ee] p-2.5 sm:p-4 flex flex-col justify-between gap-3 relative overflow-hidden"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle, rgba(15, 23, 42, 0.08) 1px, transparent 1px)",
+                backgroundSize: "18px 18px",
+              }}
+            >
+              <div className="flex-1 min-h-0 flex items-center justify-center w-full overflow-x-auto py-1">
                 <div
                   style={{
                     width: canvasZoom === "fit" ? "100%" : `${canvasZoom}%`,
                     minWidth: canvasZoom === 125 ? "980px" : undefined,
                     marginInline: "auto",
                   }}
-                  className="rounded-xl overflow-hidden shadow-xl ring-1 ring-slate-900/10 bg-white transition-all duration-200"
+                  className="rounded-lg overflow-hidden shadow-[0_22px_55px_-16px_rgba(15,23,42,0.3)] ring-1 ring-slate-950/10 bg-white"
                 >
                   <CertificateCanvasRenderer
                     config={certConfig}
@@ -1455,55 +1541,94 @@ export const CertificateDesigner: React.FC = () => {
                   />
                 </div>
               </div>
-            </div>
 
-            {/* Live Student Preview Scrubber + Quick 50-Student Test Loader */}
-            <div className="rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="rounded-lg bg-blue-50 border border-blue-200 px-2 py-0.5 text-[11px] font-bold text-blue-700 uppercase">
-                    Live Sample Preview
+              {/* Bottom Pro Status & Zoom Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-sm px-2.5 py-1.5 text-[11px] shadow-sm min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <span className="rounded-md bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 uppercase shrink-0">
+                    Preview
                   </span>
-                  <span className="font-semibold text-slate-800 truncate max-w-[230px] sm:max-w-xs">
+                  <span className="font-semibold text-slate-800 truncate max-w-[115px] 2xl:max-w-[200px]">
                     {previewRecipient
                       ? `${previewRecipient.name} (${previewRecipient.collegeName})`
-                      : "No recipients loaded"}
+                      : "No recipients"}
                   </span>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewIdx(Math.max(0, safePreviewIdx - 1))}
+                      disabled={safePreviewIdx === 0}
+                      className="rounded-md border border-slate-200 bg-slate-50 p-1 text-slate-700 hover:bg-blue-50 disabled:opacity-40 transition"
+                      aria-label="Previous recipient preview"
+                    >
+                      <ChevronLeft className="h-3 w-3" />
+                    </button>
+                    <span className="font-mono text-[10px] font-bold text-slate-600 px-0.5">
+                      {allRecipients.length > 0 ? safePreviewIdx + 1 : 0}/{allRecipients.length}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewIdx(Math.min(allRecipients.length - 1, safePreviewIdx + 1))
+                      }
+                      disabled={safePreviewIdx >= allRecipients.length - 1}
+                      className="rounded-md border border-slate-200 bg-slate-50 p-1 text-slate-700 hover:bg-blue-50 disabled:opacity-40 transition"
+                      aria-label="Next recipient preview"
+                    >
+                      <ChevronRight className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-xs">
-                  <button
-                    onClick={() => setPreviewIdx(Math.max(0, safePreviewIdx - 1))}
-                    disabled={safePreviewIdx === 0}
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-700 hover:bg-blue-50 disabled:opacity-40 transition"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="font-mono text-[11px] font-bold text-slate-600 px-1">
-                    {allRecipients.length > 0 ? safePreviewIdx + 1 : 0} / {allRecipients.length}
+                <div className="flex items-center gap-1 shrink-0 max-w-full flex-wrap">
+                  <span className="hidden 2xl:inline text-[10px] text-slate-400 mr-1 whitespace-nowrap">
+                    A4 Landscape • Del removes
                   </span>
                   <button
+                    type="button"
                     onClick={() =>
-                      setPreviewIdx(Math.min(allRecipients.length - 1, safePreviewIdx + 1))
+                      setCanvasZoom((z) =>
+                        z === "fit" ? 75 : z === 125 ? 100 : z === 100 ? 75 : 50
+                      )
                     }
-                    disabled={safePreviewIdx >= allRecipients.length - 1}
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-700 hover:bg-blue-50 disabled:opacity-40 transition"
+                    title="Zoom Out"
+                    className="rounded-md border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition shrink-0"
                   >
-                    <ChevronRight className="h-3.5 w-3.5" />
+                    <ZoomOut className="h-3 w-3" />
+                  </button>
+                  {(["fit", 50, 75, 100, 125] as const).map((z) => (
+                    <button
+                      key={String(z)}
+                      type="button"
+                      onClick={() => setCanvasZoom(z)}
+                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold transition whitespace-nowrap shrink-0 ${
+                        canvasZoom === z
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {z === "fit" ? "Fit" : `${z}%`}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCanvasZoom((z) =>
+                        z === "fit" ? 125 : z === 50 ? 75 : z === 75 ? 100 : 125
+                      )
+                    }
+                    title="Zoom In"
+                    className="rounded-md border border-slate-200 bg-slate-50 p-1 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition shrink-0"
+                  >
+                    <ZoomIn className="h-3 w-3" />
                   </button>
                 </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
-                <span className="text-slate-500">
-                  Drag any element directly on canvas. Step through recipients to verify auto-scaling.
-                </span>
               </div>
             </div>
           </div>
 
-          {/* RIGHT PANEL: CONTEXT-AWARE ELEMENT INSPECTOR — 3 Cols */}
-          <div className="lg:col-span-3 rounded-2xl border border-blue-100 bg-white p-4 shadow-sm space-y-4 text-xs max-h-[680px] overflow-y-auto">
+          {/* RIGHT PANEL: CONTEXT-AWARE ELEMENT INSPECTOR */}
+          <div className="xl:w-[236px] 2xl:w-[264px] shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-3.5 text-xs max-h-[520px] xl:max-h-none xl:h-full overflow-y-auto">
             {!selectedElement ? (
               <div className="py-12 text-center space-y-2 text-slate-400">
                 <Sliders className="h-7 w-7 mx-auto text-slate-300" />
@@ -2017,7 +2142,7 @@ export const CertificateDesigner: React.FC = () => {
                       <Palette className="h-3 w-3 text-blue-600" />
                       <span>Color</span>
                     </label>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="grid grid-cols-5 gap-1.5 justify-items-center max-w-[140px]">
                       {COLOR_SWATCHES.map((hex) => (
                         <button
                           key={hex}
@@ -2146,6 +2271,7 @@ export const CertificateDesigner: React.FC = () => {
                 </div>
               </>
             )}
+          </div>
           </div>
         </div>
       )}

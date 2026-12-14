@@ -13,6 +13,7 @@ import LiquidGlassExpandableSidebarDemo from "@/components/ui/liquid-glass-expan
 import MenubarDemo from "@/components/ui/menubar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { VolunteersManager } from "@/components/organizer/VolunteersManager";
+import { CertificateDesigner } from "@/components/organizer/CertificateDesigner";
 
 // Mock qrcode canvas/dataUrl calls in jsdom
 vi.mock("qrcode", () => ({
@@ -358,5 +359,31 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(await screen.findByText(/PARTICIPANT ROSTER & NAME LIST/i)).toBeTruthy();
     expect(screen.queryByText(/ORGANIZER-MANAGED EVENT SUBMISSION PHASES/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit Event/i })).toBeNull();
+  });
+
+  it("renders redesigned Canva-style CertificateDesigner workspace with updated heading, menubar, and 5-tool rail", () => {
+    if (!globalThis.ResizeObserver) {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    }
+
+    render(<CertificateDesigner />);
+
+    expect(screen.getByText(/CERTIFICATE STUDIO & CREDENTIAL ENGINE/i)).toBeTruthy();
+    expect(screen.queryByText(/CANVA-STYLE CERTIFICATE STUDIO/i)).toBeNull();
+
+    expect(screen.getByRole("menubar")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Export/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Roster/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Generate/i })).toBeTruthy();
+
+    expect(screen.getByRole("button", { name: /Templates/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Themes/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Logos/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Text/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Layers/i })).toBeTruthy();
   });
 });
