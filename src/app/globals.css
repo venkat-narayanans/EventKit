@@ -26,7 +26,7 @@ html {
 body {
   color: var(--foreground);
   background-color: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font-family: "Manrope Variable", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -51,10 +51,11 @@ body {
   display: none;
 }
 
-/* AUTHENTIC FORTNITE FONT FROM LOCAL OTF */
+/* Unified modern editorial Manrope display heading styling (matching sidebar typography) */
 .font-fortnite {
-  font-family: 'FortniteFont', 'Burbank Big Condensed Black', -apple-system, sans-serif;
-  letter-spacing: 0.03em;
+  font-family: "Manrope Variable", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 /* Clean Blue & White Grid Pattern */

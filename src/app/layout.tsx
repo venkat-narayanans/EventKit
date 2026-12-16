@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 import {
   SITE_URL,

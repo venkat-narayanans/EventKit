@@ -170,7 +170,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
           <div>
-            <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
               YOUR CREATED EVENTS ({myEvents.length})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -211,7 +211,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         {/* Empty State */}
         {myEvents.length === 0 ? (
           <div className="rounded-3xl border border-blue-100 bg-white p-12 text-center space-y-3 shadow-sm">
-            <h3 className="font-fortnite text-2xl text-blue-950 uppercase">
+            <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase">
               NO EVENTS CREATED YET
             </h3>
             <p className="text-xs text-slate-500">
@@ -248,7 +248,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   </div>
 
                   <div>
-                    <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide group-hover:text-blue-600 transition leading-snug">
+                    <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide group-hover:text-blue-600 transition leading-snug">
                       {ev.title}
                     </h3>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-600 leading-relaxed">
@@ -407,7 +407,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
               {openedEvent.title}
             </h2>
             <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
@@ -536,7 +536,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+              <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                 <Users className="h-4 w-4 text-blue-600" />
                 PARTICIPANT ROSTER &amp; NAME LIST
               </h3>
@@ -847,7 +847,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide truncate">
+                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide truncate">
                             {team.teamName}
                           </h4>
                           <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700">
@@ -1032,7 +1032,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         <div className="rounded-2xl border border-blue-100 bg-white p-6 text-center space-y-3 shadow-sm">
           <UserPlus className="h-8 w-8 text-blue-600 mx-auto" />
           <div className="space-y-1">
-            <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+            <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
               On-Spot Registration Desk
             </h3>
             <p className="text-xs text-slate-500">

@@ -456,11 +456,11 @@ export const StudentPortal: React.FC = () => {
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center font-fortnite text-base text-white">
+            <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center font-extrabold tracking-tight text-base text-white">
               F
             </div>
             <span
-              className={`text-sm font-fortnite tracking-wide uppercase ${
+              className={`text-sm font-extrabold tracking-tight uppercase ${
                 isMockupInside ? "text-zinc-200" : "text-blue-950"
               }`}
             >
@@ -486,7 +486,7 @@ export const StudentPortal: React.FC = () => {
               {passEvent?.category.replace("_", " ")}
             </div>
             <div
-              className={`text-lg sm:text-xl font-fortnite uppercase tracking-wide leading-tight ${
+              className={`text-lg sm:text-xl font-extrabold tracking-tight uppercase tracking-wide leading-tight ${
                 isMockupInside ? "text-white" : "text-blue-950"
               }`}
             >
@@ -704,7 +704,7 @@ export const StudentPortal: React.FC = () => {
           <div className="text-xs font-bold uppercase tracking-wider text-blue-400">
             {selectedPhaseObj?.title || "Submission Deliverable"}
           </div>
-          <div className="text-lg font-fortnite uppercase tracking-wide text-white leading-tight">
+          <div className="text-lg font-extrabold tracking-tight uppercase tracking-wide text-white leading-tight">
             {subTeamName.trim() || teamName.trim() || "Your Squad Name"}
           </div>
           <div className="text-xs text-zinc-300">
@@ -841,7 +841,7 @@ export const StudentPortal: React.FC = () => {
                 <Sparkles className="h-3.5 w-3.5 text-blue-600" />
                 <span>FESTRA 2026 • Official Campus Festival</span>
               </div>
-              <h1 className="font-fortnite text-3xl sm:text-4xl lg:text-5xl text-blue-950 uppercase tracking-wide leading-tight">
+              <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl lg:text-5xl text-blue-950 uppercase tracking-wide leading-tight">
                 CHOOSE AN EVENT TO PARTICIPATE
               </h1>
               <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
@@ -904,7 +904,7 @@ export const StudentPortal: React.FC = () => {
                   <Ticket className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-fortnite text-xl sm:text-2xl text-emerald-950 uppercase tracking-wide">
+                  <h2 className="font-extrabold tracking-tight text-xl sm:text-2xl text-emerald-950 uppercase tracking-wide">
                     My Registered Admit Passes ({teams.length})
                   </h2>
                   <p className="text-xs sm:text-sm text-emerald-800">
@@ -990,7 +990,7 @@ export const StudentPortal: React.FC = () => {
 
                   {/* Title & Tagline */}
                   <div>
-                    <h3 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide group-hover:text-blue-600 transition leading-snug">
+                    <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide group-hover:text-blue-600 transition leading-snug">
                       {ev.title}
                     </h3>
                     <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 leading-relaxed">
@@ -1038,7 +1038,7 @@ export const StudentPortal: React.FC = () => {
         {filteredEvents.length === 0 && (
           <div className="rounded-3xl border border-blue-100 bg-white p-12 text-center space-y-3">
             <AlertCircle className="h-8 w-8 text-slate-400 mx-auto" />
-            <h3 className="font-fortnite text-2xl text-blue-950 uppercase">
+            <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase">
               {events.length === 0
                 ? isSyncingEvents
                   ? "Loading Published Events..."
@@ -1142,7 +1142,7 @@ export const StudentPortal: React.FC = () => {
               <span className="inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                 {currentEvent.category.replace("_", " ")}
               </span>
-              <h1 className="font-fortnite text-3xl sm:text-4xl text-blue-950 uppercase tracking-wide">
+              <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl text-blue-950 uppercase tracking-wide">
                 {currentEvent.title}
               </h1>
               <p className="text-sm text-slate-600 max-w-xl leading-relaxed">
@@ -1182,7 +1182,7 @@ export const StudentPortal: React.FC = () => {
           <div className="lg:col-span-7 space-y-6">
             {/* About / Description Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-3 shadow-sm">
-              <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                 <FileText className="h-4 w-4 text-blue-600" />
                 <span>ABOUT THIS TRACK</span>
               </h3>
@@ -1193,7 +1193,7 @@ export const StudentPortal: React.FC = () => {
 
             {/* Schedule & Timing Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-              <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-blue-600" />
                 <span>SCHEDULE &amp; TIMING</span>
               </h3>
@@ -1221,7 +1221,7 @@ export const StudentPortal: React.FC = () => {
 
             {/* Participation Rules & Guidelines Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-              <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-blue-600" />
                 <span>OFFICIAL RULES &amp; GUIDELINES</span>
               </h3>
@@ -1250,7 +1250,7 @@ export const StudentPortal: React.FC = () => {
           <div className="lg:col-span-5 space-y-6">
             {/* Prizes Breakdown Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-              <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                 <Trophy className="h-4 w-4 text-amber-500" />
                 <span>PRIZES &amp; RECOGNITION</span>
               </h3>
@@ -1323,7 +1323,7 @@ export const StudentPortal: React.FC = () => {
             {/* Payment & Fee Card (if Paid Event) */}
             {currentEvent.isPaid && (
               <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-                <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+                <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-emerald-600" />
                   <span>REGISTRATION FEE &amp; UPI PAYMENT</span>
                 </h3>
@@ -1373,7 +1373,7 @@ export const StudentPortal: React.FC = () => {
       <div id="registration-section" className="space-y-4 pt-4 border-t border-blue-100">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
               SQUAD REGISTRATION FORM
             </h2>
             <p className="text-sm text-slate-600">
@@ -1418,7 +1418,7 @@ export const StudentPortal: React.FC = () => {
                     <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 sm:p-7 text-center space-y-3 shadow-xs">
                       <CheckCircle2 className="h-9 w-9 text-emerald-600 mx-auto" />
                       <div>
-                        <h3 className="font-fortnite text-2xl sm:text-3xl text-emerald-950 uppercase tracking-wide">
+                        <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-emerald-950 uppercase tracking-wide">
                           Squad Confirmed!
                         </h3>
                         <p className="text-sm text-slate-700 mt-1">
@@ -1454,7 +1454,7 @@ export const StudentPortal: React.FC = () => {
                     className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-sm shadow-sm"
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                      <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
+                      <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
                         Squad Information
                       </h3>
                       <span className="text-xs font-medium text-slate-500">Live pass preview on right</span>
@@ -1620,7 +1620,7 @@ export const StudentPortal: React.FC = () => {
                 {eventPhases.length === 0 ? (
                   <div className="rounded-3xl border border-blue-100 bg-white p-8 text-center space-y-2 shadow-sm">
                     <ListChecks className="h-8 w-8 text-blue-500 mx-auto" />
-                    <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+                    <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
                       No Submission Phases Published Yet
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
@@ -1657,7 +1657,7 @@ export const StudentPortal: React.FC = () => {
                                 <span className="rounded-full bg-blue-600 text-white px-2.5 py-0.5 text-[11px] font-bold">
                                   Phase {idx + 1}
                                 </span>
-                                <h4 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide">
+                                <h4 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide">
                                   {phase.title}
                                 </h4>
                               </div>
@@ -1744,7 +1744,7 @@ export const StudentPortal: React.FC = () => {
                         className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-sm shadow-sm"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                          <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
+                          <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
                             Submit Links: {selectedPhaseObj.title}
                           </h3>
                           <span className="text-xs font-semibold text-blue-600">

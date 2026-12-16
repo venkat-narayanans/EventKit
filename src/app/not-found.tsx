@@ -15,10 +15,10 @@ export default function NotFoundPage() {
       <header className="border-b border-slate-200 bg-white/80 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-fortnite text-lg shadow-sm">
+            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-extrabold tracking-tight text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
+            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900 uppercase">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </Link>
@@ -48,7 +48,7 @@ export default function NotFoundPage() {
           <div className="text-xs font-bold uppercase tracking-widest text-blue-600">
             Error 404
           </div>
-          <h1 className="font-fortnite text-3xl sm:text-5xl text-blue-950 uppercase tracking-wide">
+          <h1 className="font-extrabold tracking-tight text-3xl sm:text-5xl text-blue-950 uppercase tracking-wide">
             Page Not Found
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">

@@ -47,7 +47,7 @@ export const ContactFormClient: React.FC = () => {
         <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
           <CheckCircle2 className="h-6 w-6" />
         </div>
-        <h2 className="font-fortnite text-2xl text-emerald-950 uppercase">
+        <h2 className="font-extrabold tracking-tight text-2xl text-emerald-950 uppercase">
           Message Received
         </h2>
         <p className="text-xs sm:text-sm text-emerald-800 max-w-md mx-auto">

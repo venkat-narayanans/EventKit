@@ -34,7 +34,7 @@ export default function AppErrorBoundary({
           <AlertTriangle className="h-6 w-6" />
         </div>
         <div className="space-y-1.5">
-          <h2 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide">
+          <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
             Page Needs Refresh
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">

@@ -473,5 +473,6 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(headerRow?.className).toContain("w-full");
     expect(headerRow?.className).not.toContain("max-w-7xl");
     expect(headerRow?.className).not.toContain("mx-auto");
+    expect(container.innerHTML).not.toContain("font-fortnite");
   });
 });

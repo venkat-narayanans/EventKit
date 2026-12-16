@@ -249,7 +249,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 Campus Registration QR Engine
               </span>
             </div>
-            <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
               GENERATE REGISTRATION QR
             </h2>
             <p className="text-xs text-slate-500">
@@ -356,7 +356,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 {/* Center Badge Accent */}
                 <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
                   <div className="h-10 w-10 rounded-xl bg-white shadow-lg border border-blue-200 flex items-center justify-center">
-                    <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center text-white font-fortnite text-sm">
+                    <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center text-white font-extrabold tracking-tight text-sm">
                       F
                     </div>
                   </div>
@@ -387,7 +387,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   </span>
                 </div>
 
-                <div className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase leading-snug">
+                <div className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase leading-snug">
                   {selectedTarget === "all"
                     ? "Fest Portal: All Available Events & Tracks"
                     : selectedEvent?.title}
@@ -492,7 +492,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <h3 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide">
+                <h3 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide">
                   A4 NOTICE BOARD POSTER & DESK STANDEE
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -530,11 +530,11 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 {/* Fest Brand Header */}
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                   <div className="flex items-center gap-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-fortnite text-xl shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-extrabold tracking-tight text-xl shadow-sm">
                       F
                     </div>
                     <div className="text-left">
-                      <div className="font-fortnite text-xl text-blue-950 uppercase leading-none">
+                      <div className="font-extrabold tracking-tight text-xl text-blue-950 uppercase leading-none">
                         FESTRA 2026
                       </div>
                       <div className="text-[10px] uppercase font-bold tracking-wider text-blue-600">
@@ -553,7 +553,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
                     {selectedEvent ? (selectedEvent.category || "event").replace("_", " ") : "COLLEGE FEST TRACKS"}
                   </span>
-                  <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
+                  <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
                     {selectedEvent ? selectedEvent.title : "CAMPUS EVENTS & REGISTRATION"}
                   </h2>
                   <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">

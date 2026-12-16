@@ -135,7 +135,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
             <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
               {event.title}
             </div>
-            <h2 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2 mt-0.5">
+            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2 mt-0.5">
               <UserPlus className="h-5 w-5 text-blue-600" />
               <span>On-Spot Registration</span>
             </h2>
@@ -154,7 +154,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           <div className="space-y-4">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
               <CheckCircle2 className="h-9 w-9 text-emerald-600 mx-auto" />
-              <h3 className="font-fortnite text-2xl text-emerald-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-2xl text-emerald-950 uppercase tracking-wide">
                 Participant Registered!
               </h3>
               <p className="text-xs sm:text-sm text-emerald-800">

@@ -139,7 +139,7 @@ export const LeaderboardManager: React.FC = () => {
     <div className="space-y-6 sm:space-y-7 py-4 sm:py-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
         <div>
-          <h2 className="font-fortnite text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
+          <h2 className="font-extrabold tracking-tight text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
             <Trophy className="h-5 w-5 text-amber-500" />
             Live Event Leaderboard & Standings
           </h2>
@@ -227,7 +227,7 @@ export const LeaderboardManager: React.FC = () => {
                 )}
               </div>
 
-              <h3 className="font-fortnite text-xl sm:text-2xl text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-xl sm:text-2xl text-blue-950 uppercase tracking-wide">
                 {isFinalized
                   ? "TOP 3 WINNERS LOCKED — READY TO ISSUE WINNER CERTIFICATES"
                   : "FINALIZE LEADERBOARD TO GENERATE WINNER CERTIFICATES"}
@@ -319,7 +319,7 @@ export const LeaderboardManager: React.FC = () => {
                   >
                     #{item.rank} • {placeTitle}
                   </span>
-                  <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide truncate">
+                  <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide truncate">
                     {item.teamName}
                   </h3>
                   <p className="text-[11px] text-slate-600 line-clamp-2 min-h-[32px] leading-snug">
@@ -351,7 +351,7 @@ export const LeaderboardManager: React.FC = () => {
           {/* Full Standings Table */}
           <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-5 space-y-3 shadow-sm">
             <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-3">
-              <h3 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide">
                 All Evaluated Squads ({standings.length})
               </h3>
               <button

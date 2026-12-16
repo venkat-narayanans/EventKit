@@ -150,10 +150,10 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
       <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white/80 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-fortnite text-lg shadow-sm">
+            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-extrabold tracking-tight text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
+            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900 uppercase">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </Link>
@@ -208,7 +208,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
                       Cryptographically Verified Credential
                     </span>
-                    <h1 className="font-fortnite text-2xl sm:text-3xl text-slate-900 uppercase mt-1">
+                    <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900 uppercase mt-1">
                       {matchedCert.recipient.name}
                     </h1>
                   </div>
@@ -309,7 +309,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
             <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
               <AlertCircle className="h-6 w-6" />
             </div>
-            <h1 className="font-fortnite text-2xl sm:text-3xl text-slate-900 uppercase">
+            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900 uppercase">
               {isLookingUpCloud
                 ? "Checking Verification Registry..."
                 : rawCode === "LOOKUP"

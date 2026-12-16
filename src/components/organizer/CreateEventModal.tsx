@@ -177,7 +177,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               )}
             </div>
             <div>
-              <h2 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide leading-none">
+              <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide leading-none">
                 {isEditMode ? "Edit Event Track" : "Create New Event Track"}
               </h2>
               {isEditMode && (
@@ -334,7 +334,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
           {/* Prize Pool Breakdown */}
           <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
-            <h3 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+            <h3 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
               Prize Pool & Awards
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -382,7 +382,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                <h3 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
                   Delegate Fee & Payment
                 </h3>
                 <div className="text-[11px] text-slate-500">
@@ -440,7 +440,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                <h3 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
                   Submission Phases ({phases.length})
                 </h3>
                 <p className="text-[11px] text-slate-500">

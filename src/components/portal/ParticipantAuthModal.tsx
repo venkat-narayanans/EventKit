@@ -111,7 +111,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
             <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
               Free Participant Account
             </div>
-            <h2 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide mt-0.5">
+            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide mt-0.5">
               {tab === "signup" ? "Create Participant Account" : "Participant Log In"}
             </h2>
           </div>

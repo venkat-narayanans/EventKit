@@ -111,7 +111,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
     <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+          <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
             <ListChecks className="h-4 w-4 text-blue-600" />
             <span>Submission Phases &amp; Instructions ({phases.length})</span>
           </h3>
@@ -142,7 +142,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
           className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 sm:p-5 space-y-3 text-xs"
         >
           <div className="flex items-center justify-between">
-            <h4 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+            <h4 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
               {editingPhaseId ? "Edit Phase" : `Configure Phase ${phases.length + 1}`}
             </h4>
             <button
@@ -276,7 +276,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
                   <span className="rounded-full bg-blue-600 text-white px-2.5 py-0.5 text-[11px] font-bold">
                     Phase {idx + 1}
                   </span>
-                  <h4 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                  <h4 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
                     {phase.title}
                   </h4>
                   {phase.deadline && (

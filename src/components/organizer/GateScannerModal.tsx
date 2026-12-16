@@ -190,7 +190,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
               <ScanLine className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
                 Offline Gate QR Scanner
               </h3>
               <p className="text-[11px] text-slate-500 truncate max-w-[260px]">

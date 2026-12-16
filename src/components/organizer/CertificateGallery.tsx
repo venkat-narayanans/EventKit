@@ -492,7 +492,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
           {activeTab === "winner" ? (
             <>
               <div className="space-y-1">
-                <h3 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide">
+                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
                   {isLeaderboardFinalized
                     ? "LEADERBOARD FINALIZED — GENERATE WINNER CERTIFICATES"
                     : "FINALIZE LEADERBOARD FIRST TO GENERATE WINNER CERTIFICATES"}
@@ -527,7 +527,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
           ) : (
             <>
               <div className="space-y-1">
-                <h3 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide">
+                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
                   NO PARTICIPATION CERTIFICATES GENERATED YET
                 </h3>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto">
@@ -572,7 +572,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                       : "Uniform Participation Batch • Name-Only Personalization"}
                   </span>
                 </div>
-                <h3 className="font-fortnite text-2xl sm:text-3xl tracking-wide uppercase leading-none">
+                <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl tracking-wide uppercase leading-none">
                   {activeTab === "winner"
                     ? `${winnerCerts.length} WINNER CERTIFICATES READY TO DOWNLOAD OR EMAIL`
                     : `${participationCerts.length} PARTICIPATION CERTIFICATES READY TO DOWNLOAD OR EMAIL`}
@@ -754,7 +754,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                     <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
                       <div className="space-y-1">
                         <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide leading-tight truncate">
+                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide leading-tight truncate">
                             {cert.recipient.name}
                           </h4>
                           <span
@@ -878,7 +878,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   >
                     {lightboxIndex + 1} / {filtered.length}
                   </span>
-                  <h3 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide">
+                  <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
                     {activeLightboxCert.recipient.name}
                   </h3>
                   {activeLightboxCert.emailSentAt && (
@@ -999,7 +999,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                   <Mail className="h-5 w-5 text-blue-600" />
                   SEND {activeTab === "winner" ? "WINNER" : "PARTICIPATION"} CERTIFICATES VIA EMAIL ({activeList.length})
                 </h3>

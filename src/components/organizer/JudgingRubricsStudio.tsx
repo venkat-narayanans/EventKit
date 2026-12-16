@@ -130,7 +130,7 @@ export const JudgingRubricsStudio: React.FC = () => {
     <div className="space-y-6 sm:space-y-8 py-4 sm:py-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
         <div>
-          <h2 className="font-fortnite text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
+          <h2 className="font-extrabold tracking-tight text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
             <Sliders className="h-5 w-5 text-blue-600" />
             Rubrics & Live Judging Studio
           </h2>
@@ -201,7 +201,7 @@ export const JudgingRubricsStudio: React.FC = () => {
           <div className="rounded-2xl border border-blue-100 bg-white p-5 space-y-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-fortnite text-lg tracking-wide text-blue-950 uppercase">Configured Dimensions</h3>
+                <h3 className="font-extrabold tracking-tight text-lg tracking-wide text-blue-950 uppercase">Configured Dimensions</h3>
                 <p className="text-[11px] text-slate-500">Total weight must equal 100%</p>
               </div>
 
@@ -252,7 +252,7 @@ export const JudgingRubricsStudio: React.FC = () => {
 
             {/* Add New Criterion Form */}
             <form onSubmit={handleAddRubric} className="pt-3 border-t border-slate-100 space-y-3 text-xs">
-              <h4 className="font-fortnite text-sm text-blue-950 uppercase tracking-wide">Add Evaluation Dimension</h4>
+              <h4 className="font-extrabold tracking-tight text-sm text-blue-950 uppercase tracking-wide">Add Evaluation Dimension</h4>
               <div>
                 <input
                   type="text"
@@ -303,7 +303,7 @@ export const JudgingRubricsStudio: React.FC = () => {
           <div className="rounded-2xl border border-blue-100 bg-white p-5 space-y-5 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-fortnite text-lg tracking-wide text-blue-950 uppercase flex items-center gap-2">
+                <h3 className="font-extrabold tracking-tight text-lg tracking-wide text-blue-950 uppercase flex items-center gap-2">
                   <FileCheck2 className="h-4 w-4 text-blue-600" />
                   Live Scoring Pad
                 </h3>

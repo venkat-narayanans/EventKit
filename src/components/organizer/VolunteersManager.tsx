@@ -99,7 +99,7 @@ export const VolunteersManager: React.FC = () => {
     return (
       <div className="my-8 rounded-3xl border border-amber-200 bg-amber-50/70 p-8 text-center max-w-xl mx-auto space-y-2">
         <ShieldAlert className="h-8 w-8 text-amber-600 mx-auto" />
-        <h2 className="font-fortnite text-2xl text-slate-900 uppercase">
+        <h2 className="font-extrabold tracking-tight text-2xl text-slate-900 uppercase">
           Organizer Owner Access Only
         </h2>
         <p className="text-xs text-slate-600">
@@ -381,7 +381,7 @@ export const VolunteersManager: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
         <div>
-          <h2 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+          <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-blue-600" />
             Volunteer Accounts &amp; Role Access ({volunteers.length})
           </h2>
@@ -444,7 +444,7 @@ export const VolunteersManager: React.FC = () => {
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="font-fortnite text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
                 {editingVolunteerId ? "Edit Volunteer Permissions" : "Create Volunteer Account"}
               </h3>
               <p className="text-[11px] text-slate-500">
@@ -706,7 +706,7 @@ export const VolunteersManager: React.FC = () => {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-fortnite text-lg text-blue-950 uppercase tracking-wide truncate">
+                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide truncate">
                             {vol.name}
                           </h4>
                           <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">

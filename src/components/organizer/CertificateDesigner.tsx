@@ -692,7 +692,7 @@ export const CertificateDesigner: React.FC = () => {
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-fortnite text-2xl sm:text-3xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
               <Award className="h-6 w-6 text-blue-600" />
               CERTIFICATE STUDIO &amp; CREDENTIAL ENGINE
             </h2>
@@ -2288,7 +2288,7 @@ export const CertificateDesigner: React.FC = () => {
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
+                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
                   <Users className="h-5 w-5 text-blue-600" />
                   CERTIFICATE RECIPIENT ROSTER ({allRecipients.length})
                 </h3>

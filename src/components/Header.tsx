@@ -180,10 +180,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             className="flex items-center gap-2 cursor-pointer group shrink-0 rounded-lg"
             title="All Events Catalog"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-fortnite text-lg shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-extrabold tracking-tight text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-xl sm:text-2xl tracking-wide text-slate-900">
+            <span className="font-extrabold tracking-tight text-xl sm:text-2xl tracking-wide text-slate-900">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </button>
@@ -236,10 +236,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             }}
             className="flex items-center gap-2 cursor-pointer group shrink-0 rounded-lg"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-fortnite text-lg shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-extrabold tracking-tight text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-2xl tracking-wide text-slate-900">
+            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </button>

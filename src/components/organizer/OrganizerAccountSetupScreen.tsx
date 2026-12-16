@@ -96,10 +96,10 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
       <header className="sticky top-0 z-40 w-full apple-glass">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-fortnite text-lg shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 text-white font-extrabold tracking-tight text-lg shadow-sm">
               F
             </div>
-            <span className="font-fortnite text-2xl tracking-wide text-slate-900 uppercase">
+            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900 uppercase">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </div>
@@ -138,7 +138,7 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
               <span>Google Identity Verified</span>
             </div>
-            <h1 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
               Complete Organizer Account Setup
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">

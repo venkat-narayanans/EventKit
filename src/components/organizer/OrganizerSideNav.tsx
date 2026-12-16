@@ -151,7 +151,7 @@ export const OrganizerSideNav: React.FC = () => {
         brand="Festra Studio"
         brandDetail={roleBadgeText}
         brandIcon={
-          <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-blue-600 text-white font-fortnite text-base leading-none">
+          <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-blue-600 text-white font-extrabold tracking-tight text-base leading-none">
             F
           </span>
         }

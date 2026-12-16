@@ -313,7 +313,7 @@ export const GateScannerPage: React.FC = () => {
                 {isOnline ? "Online" : "Offline Mode"}
               </span>
             </div>
-            <h1 className="font-fortnite text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
               Gate QR Pass Scanner
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
@@ -431,7 +431,7 @@ export const GateScannerPage: React.FC = () => {
         <div className="lg:col-span-6 space-y-5">
           <div className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+              <h2 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
                 Scan Student Pass QR
               </h2>
               {cameraActive && (
@@ -603,7 +603,7 @@ export const GateScannerPage: React.FC = () => {
                   <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
                     {inspectedEvent?.title || "Registered Event"}
                   </div>
-                  <h3 className="font-fortnite text-2xl text-blue-950 uppercase tracking-wide">
+                  <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
                     {inspectedTeam.teamName}
                   </h3>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
@@ -684,7 +684,7 @@ export const GateScannerPage: React.FC = () => {
               <div className="mx-auto h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
                 <UserCheck className="h-6 w-6" />
               </div>
-              <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
                 Ready for First Gate Scan
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
@@ -697,7 +697,7 @@ export const GateScannerPage: React.FC = () => {
           {recentCheckedTeams.length > 0 && (
             <div className="rounded-3xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
-                <h4 className="font-fortnite text-base text-blue-950 uppercase tracking-wide">
+                <h4 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
                   Recently Checked-In Squads
                 </h4>
                 <button

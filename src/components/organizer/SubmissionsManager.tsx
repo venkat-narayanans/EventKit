@@ -139,7 +139,7 @@ export const SubmissionsManager: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-blue-100 pb-4">
         <div>
-          <h2 className="font-fortnite text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
+          <h2 className="font-extrabold tracking-tight text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
             <GitBranch className="h-5 w-5 text-blue-600" />
             Phase Submissions & Code Verifier
           </h2>
@@ -191,7 +191,7 @@ export const SubmissionsManager: React.FC = () => {
           className="rounded-2xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-xs shadow-sm"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 className="font-fortnite text-lg tracking-wide text-blue-950 uppercase">Record Milestone Submission</h3>
+            <h3 className="font-extrabold tracking-tight text-lg tracking-wide text-blue-950 uppercase">Record Milestone Submission</h3>
             <span className="text-[11px] text-slate-500">
               {eventPhases.length > 0 ? `${eventPhases.length} Configured Phases` : "General Deliverable"}
             </span>
@@ -464,7 +464,7 @@ export const SubmissionsManager: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <h3 className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">{sub.teamName}</h3>
+                      <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">{sub.teamName}</h3>
                       <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                         {sub.problemStatement}
                       </p>
