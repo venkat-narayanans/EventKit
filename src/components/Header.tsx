@@ -222,7 +222,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
   return (
     <header className="sticky top-0 z-40 w-full apple-glass transition-colors duration-200 print:hidden">
       {/* Top Application Bar */}
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-2.5 sm:px-6">
+      <div className="flex w-full items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
         {/* Left: Brand & Organizer Event Context */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button

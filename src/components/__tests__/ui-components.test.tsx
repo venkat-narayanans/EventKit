@@ -435,4 +435,23 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(dossier?.textContent).toContain("IQAC Coordinator");
     expect(dossier?.textContent).toContain("Head of Department / Dean");
   });
+
+  it("anchors organizer dashboard header and main full-width without max-w-7xl side gaps", async () => {
+    useStore.setState({ viewMode: "dashboard", activeSection: "events" });
+    window.history.replaceState({}, "", "/?view=dashboard&section=events");
+
+    const { container } = render(<HomeClient />);
+    const main = container.querySelector("main");
+    const headerRow = container.querySelector("header > div");
+
+    expect(main).toBeTruthy();
+    expect(main?.className).toContain("w-full");
+    expect(main?.className).not.toContain("max-w-7xl");
+    expect(main?.className).not.toContain("mx-auto");
+
+    expect(headerRow).toBeTruthy();
+    expect(headerRow?.className).toContain("w-full");
+    expect(headerRow?.className).not.toContain("max-w-7xl");
+    expect(headerRow?.className).not.toContain("mx-auto");
+  });
 });

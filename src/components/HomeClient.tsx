@@ -312,11 +312,17 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         onOpenQrModal={() => openQrModal()}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 print:max-w-none print:p-0 print:m-0">
+      <main
+        className={`flex-1 w-full py-4 print:max-w-none print:p-0 print:m-0 ${
+          viewMode === "portal"
+            ? "max-w-7xl mx-auto px-4 sm:px-6"
+            : "px-3 sm:px-5"
+        }`}
+      >
         {viewMode === "portal" ? (
           <StudentPortal />
         ) : (
-          <div className="flex flex-col md:flex-row md:items-start gap-6 print:block">
+          <div className="flex flex-col md:flex-row md:items-start gap-5 print:block">
             <OrganizerSideNav />
             <div className="min-w-0 flex-1">
               {activeSection === "events" && (
