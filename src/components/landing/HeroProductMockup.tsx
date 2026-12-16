@@ -1,390 +1,313 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  ShieldCheck,
-  QrCode,
-  GitBranch,
   Award,
   CheckCircle2,
-  FileCheck2,
-  Clock,
-  ExternalLink,
-  ChevronRight,
-  TrendingUp,
-  Users,
-  Terminal,
-  Cpu,
-  Layers,
-  Printer,
   FileText,
+  GitBranch,
+  Printer,
+  QrCode,
+  ScanLine,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
 } from "lucide-react";
+
+type StageId = "gate" | "judging" | "certs";
+
+const STAGES: Array<{ id: StageId; label: string; badge: string }> = [
+  { id: "gate", label: "Gate Check-In", badge: "0.4s QR Scan" },
+  { id: "judging", label: "Code & Fair Judging", badge: "Bias Balanced" },
+  { id: "certs", label: "Certs & NAAC PDF", badge: "1-Click Export" },
+];
 
 export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
   onActionClick,
 }) => {
-  const [activeTab, setActiveTab] = useState<"overview" | "roster" | "judging">("overview");
+  const [activeStage, setActiveStage] = useState<StageId>("gate");
+  const [isPaused, setIsPaused] = useState(false);
+
+  // Auto-cycle smoothly across the 3 product stages so the console feels alive on arrival
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveStage((prev) =>
+        prev === "gate" ? "judging" : prev === "judging" ? "certs" : "gate"
+      );
+    }, 4200);
+    return () => window.clearInterval(timer);
+  }, [isPaused]);
 
   return (
-    <div className="relative mx-auto w-full max-w-5xl text-left select-none">
-      {/* Outer Browser / macOS Style App Window */}
-      <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200 bg-white shadow-sm">
-        {/* Window Chrome Title Bar */}
+    <div
+      className="relative mx-auto w-full max-w-5xl text-left select-none"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+    >
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_24px_60px_-24px_rgba(11,17,32,0.18)]">
+        {/* Window Chrome Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <span className="h-5 w-5 rounded-md bg-blue-600 text-white font-fortnite text-xs inline-flex items-center justify-center">
-                F
-              </span>
-              <span>Festra Workspace</span>
-            </div>
-          </div>
-
-          {/* Center Simulated URL / Secure Badge */}
-          <div className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1 text-xs text-slate-500 shadow-xs">
-            <span className="text-emerald-600 font-semibold">https://</span>
-            <span className="font-medium text-slate-700">festra.campus.edu/hackcampus-2026</span>
-          </div>
-
-          {/* Roster Count Pill */}
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-              <span>50 Teams Registered</span>
+          <div className="flex items-center gap-2.5 text-xs font-bold text-slate-800">
+            <span className="h-6 w-6 rounded-md bg-[#0B1120] text-white font-mono text-[11px] inline-flex items-center justify-center">
+              FE
+            </span>
+            <span>Festra Live Workspace</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              Live Preview
             </span>
           </div>
+
+          <div className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1 text-[11px] text-slate-500">
+            <span className="text-emerald-600 font-semibold">https://</span>
+            <span className="font-mono font-medium text-slate-700">
+              festra.campus.edu/hackcampus-2026
+            </span>
+          </div>
+
+          <span className="font-mono text-[11px] font-semibold text-slate-500 hidden sm:inline">
+            50 Squads Enrolled
+          </span>
         </div>
 
-        {/* Console Action Bar / Track Switcher */}
+        {/* Clean Single-Focus Stage Selector */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveTab("overview")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTab === "overview"
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              <Cpu className="h-3.5 w-3.5" />
-              <span>HackCampus 24h AI</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("roster")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
-                activeTab === "roster"
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              <span>Live Roster</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("judging")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors flex items-center gap-1.5 ${
-                activeTab === "judging"
-                  ? "bg-blue-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              <TrendingUp className="h-3.5 w-3.5" />
-              <span>Z-Score Leaderboard</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {STAGES.map((stage) => {
+              const active = activeStage === stage.id;
+              return (
+                <button
+                  key={stage.id}
+                  type="button"
+                  onClick={() => setActiveStage(stage.id)}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all flex items-center gap-2 ${
+                    active
+                      ? "bg-blue-700 text-white shadow-xs"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                  }`}
+                >
+                  {stage.id === "gate" && <ScanLine className="h-3.5 w-3.5" />}
+                  {stage.id === "judging" && <TrendingUp className="h-3.5 w-3.5" />}
+                  {stage.id === "certs" && <Award className="h-3.5 w-3.5" />}
+                  <span>{stage.label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-xs">
-            <button
-              onClick={onActionClick}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-600 transition"
-              title="Open Printable A4 Notice Board Poster"
-            >
-              <Printer className="h-3.5 w-3.5 text-blue-600" />
-              <span>Print A4 Poster</span>
-            </button>
-            <button
-              onClick={onActionClick}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-600 transition"
-              title="Generate NAAC IQAC Compliance Dossier"
-            >
-              <FileText className="h-3.5 w-3.5 text-blue-600" />
-              <span>NAAC Dossier</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onActionClick}
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-700 transition"
+          >
+            <Printer className="h-3.5 w-3.5 text-blue-700" />
+            <span>Launch Full Workspace →</span>
+          </button>
         </div>
 
-        {/* Dashboard Main Canvas Grid */}
-        <div className="p-4 sm:p-6 bg-slate-50/60 grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* LEFT COLUMN: Student Live Pass & QR Station (5 cols) */}
-          <div className="lg:col-span-5 space-y-4">
-            {/* Student Admit Pass (Apple Wallet / Passcard aesthetic) */}
-            <div className="rounded-2xl border border-blue-200/80 bg-white p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="h-7 w-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
-                    F
-                  </div>
+        {/* Stage Body — Clean 2-Card Layout per Workflow Stage */}
+        <div className="p-5 sm:p-7 bg-[#F7F9FC] min-h-[340px] flex items-center">
+          {/* STAGE 1: ANIMATED QR GATE CHECK-IN */}
+          {activeStage === "gate" && (
+            <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-center animate-in fade-in duration-500">
+              {/* Animated Laser Scan Pass */}
+              <div className="lg:col-span-6 rounded-xl border border-blue-200/80 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-600">
-                      Student Admit Pass
+                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                      Student Digital Admit Pass
                     </div>
-                    <div className="font-bold text-xs text-slate-900">
-                      HackCampus 24h AI Hackathon
+                    <div className="text-sm font-bold text-slate-950">
+                      Aditya Sharma • Squad Nexus Protocol
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Verified
+                  </span>
+                </div>
+
+                {/* Live Scanning QR Box */}
+                <div className="flex items-center gap-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
+                  <div className="relative h-20 w-20 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                    <QrCode className="h-14 w-14 text-slate-900" />
+                    {/* Animated sweeping laser beam */}
+                    <div className="absolute inset-x-1 h-0.5 bg-blue-600 shadow-[0_0_8px_2px_rgba(37,99,235,0.65)] animate-festra-scanline" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <div className="font-mono text-xs font-bold text-slate-900">
+                      CF-TKT-6751-NX
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      Checked in at <strong>Gate B • Mech Block</strong>
+                    </div>
+                    <div className="font-mono text-[11px] text-emerald-700 font-semibold">
+                      ● 4 / 4 Squad Members Marked Present
                     </div>
                   </div>
                 </div>
-                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Checked In
-                </span>
               </div>
 
-              {/* Pass Holder Details */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                  <span className="block text-[11px] uppercase font-semibold text-slate-500">
-                    Lead Attendee
-                  </span>
-                  <span className="font-bold text-slate-800 truncate block">
-                    Aditya Sharma
-                  </span>
-                  <span className="text-[11px] text-slate-500">Roll #24CS089</span>
-                </div>
-                <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-                  <span className="block text-[11px] uppercase font-semibold text-slate-500">
-                    Squad Name
-                  </span>
-                  <span className="font-bold text-blue-700 truncate block">
-                    Nexus Protocol
-                  </span>
-                  <span className="text-[11px] text-slate-500">4 Members Verified</span>
-                </div>
-              </div>
-
-              {/* Dynamic QR Pass Code Box */}
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3 flex items-center gap-4">
-                {/* Simulated Scannable Vector QR Code Matrix */}
-                <div className="h-16 w-16 bg-white rounded-lg border border-slate-200 p-1.5 flex flex-col justify-between shrink-0 shadow-xs">
-                  <div className="flex justify-between">
-                    <div className="h-4 w-4 bg-slate-900 rounded-xs flex items-center justify-center">
-                      <div className="h-2 w-2 bg-white rounded-xs flex items-center justify-center">
-                        <div className="h-1 w-1 bg-slate-900" />
-                      </div>
-                    </div>
-                    <div className="h-4 w-4 bg-slate-900 rounded-xs flex items-center justify-center">
-                      <div className="h-2 w-2 bg-white rounded-xs flex items-center justify-center">
-                        <div className="h-1 w-1 bg-slate-900" />
-                      </div>
-                    </div>
+              {/* Live Gate Turnout Feed */}
+              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">
+                    Auditorium Turnout Meter
                   </div>
-                  <div className="flex justify-between items-center px-1">
-                    <div className="h-1.5 w-1.5 bg-blue-600 rounded-full" />
-                    <div className="h-2 w-4 bg-slate-800" />
-                    <div className="h-1.5 w-1.5 bg-slate-800" />
-                  </div>
-                  <div className="flex justify-between">
-                    <div className="h-4 w-4 bg-slate-900 rounded-xs flex items-center justify-center">
-                      <div className="h-2 w-2 bg-white rounded-xs flex items-center justify-center">
-                        <div className="h-1 w-1 bg-slate-900" />
-                      </div>
-                    </div>
-                    <div className="h-3 w-3 bg-blue-600 rounded-xs" />
-                  </div>
+                  <span className="font-mono text-xs font-bold text-blue-700">46 / 50 Squads</span>
                 </div>
 
-                <div className="space-y-1 min-w-0">
-                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                    Digital Ticket Token
+                <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full w-[92%] rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all duration-700" />
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between rounded-lg bg-emerald-50/70 border border-emerald-200 px-3 py-2.5">
+                    <div className="font-bold text-slate-900">Nexus Protocol</div>
+                    <span className="font-mono text-[11px] font-bold text-emerald-700">
+                      0.4s scan • Verified
+                    </span>
                   </div>
-                  <div className="font-mono text-xs font-bold text-slate-900">
-                    CF-TKT-6751-NX
+                  <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2.5">
+                    <div className="font-semibold text-slate-700">Aura Vision (3 Members)</div>
+                    <span className="font-mono text-[11px] text-slate-500">Checked in 1m ago</span>
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    Checked in at Gate B • Mech Block 3F
+                  <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2.5">
+                    <div className="font-semibold text-slate-700">Circuit Breakers</div>
+                    <span className="font-mono text-[11px] text-slate-500">Checked in 3m ago</span>
                   </div>
                 </div>
               </div>
             </div>
+          )}
 
-            {/* Printable Notice Board Standee Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center shrink-0">
-                  <QrCode className="h-5 w-5" />
+          {/* STAGE 2: CODE MILESTONES & FAIR BALANCED JUDGING */}
+          {activeStage === "judging" && (
+            <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-center animate-in fade-in duration-500">
+              {/* Git Commit Verification Card */}
+              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                    <GitBranch className="h-4 w-4 text-blue-700" />
+                    <span>Git Commit Audit</span>
+                  </div>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                    28 Fresh Commits
+                  </span>
                 </div>
-                <div>
+
+                <div className="rounded-lg bg-[#0B1120] p-3.5 font-mono text-xs text-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between text-emerald-400 text-[11px]">
+                    <span>nexus-protocol / main</span>
+                    <span>VERIFIED</span>
+                  </div>
+                  <div className="truncate">
+                    <span className="text-blue-400">commit 8f3c1a</span> &bull; Live demo deployed
+                  </div>
+                  <div className="truncate text-slate-400 flex items-center gap-1.5">
+                    <span className="text-blue-400">commit 4b29df</span> &bull; Prototype milestones
+                    <span className="inline-block h-3 w-1.5 bg-emerald-400 animate-pulse" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Intuitive Fair Panel Balancing Bars */}
+              <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-slate-900">
-                    Physical Notice Board Poster
+                    Fair Panel Balancing (Auto-Adjusted)
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    Printable A4 QR poster with registration deep-link
-                  </div>
+                  <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-sm">
+                    Strict vs Generous
+                  </span>
                 </div>
-              </div>
-              <button
-                onClick={onActionClick}
-                className="shrink-0 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg px-2.5 py-1.5 transition"
-              >
-                View Poster →
-              </button>
-            </div>
-          </div>
 
-          {/* RIGHT COLUMN: Real-Time Git Audit & Fair Judging (7 cols) */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Git Commit Milestone Radar & Velocity */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="h-7 w-7 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-                    <GitBranch className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      CODE MILESTONES
+                <div className="space-y-3 text-xs">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="font-bold text-slate-900">
+                        #1 Nexus Protocol <span className="text-slate-500 font-normal">(Strict Panel)</span>
+                      </span>
+                      <span className="font-mono font-bold text-blue-700">94.6 / 100</span>
                     </div>
-                    <div className="text-xs font-bold text-slate-900">
-                      Milestone Velocity &amp; Git Verification
+                    <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full w-[94%] rounded-full bg-blue-700 transition-all duration-700" />
                     </div>
                   </div>
-                </div>
-                <span className="text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                  28 Commits • Original Repo
-                </span>
-              </div>
 
-              {/* 3 Milestones Pipeline Indicator */}
-              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-2">
-                  <div className="text-[11px] font-semibold text-blue-600 uppercase">
-                    M1: Architecture
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="font-bold text-slate-800">
+                        #2 Aura Vision <span className="text-slate-500 font-normal">(Generous Panel)</span>
+                      </span>
+                      <span className="font-mono font-bold text-slate-700">91.2 / 100</span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full w-[91%] rounded-full bg-emerald-600 transition-all duration-700" />
+                    </div>
                   </div>
-                  <div className="text-xs font-bold text-slate-800">100% Passed</div>
-                </div>
-                <div className="rounded-xl border border-blue-300 bg-blue-100/50 p-2">
-                  <div className="text-[11px] font-semibold text-blue-700 uppercase">
-                    M2: Prototype
-                  </div>
-                  <div className="text-xs font-bold text-blue-900">Verified Pushes</div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-                  <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                    M3: Code Freeze
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600">Locks 11:59 PM</div>
-                </div>
-              </div>
-
-              {/* Mini Terminal / Commit Stream */}
-              <div className="rounded-xl bg-slate-950 p-3 text-slate-300 font-mono text-[11px] space-y-1.5">
-                <div className="flex items-center justify-between text-slate-400 text-[11px] border-b border-slate-800 pb-1">
-                  <span>RECENT REPO PUSHES (NEXUS-PROTOCOL/AI-AGENT)</span>
-                  <span className="text-emerald-400 font-semibold">
-                    VERIFIED
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-slate-200">
-                  <span className="truncate">
-                    <span className="text-blue-400 font-bold">commit 8f3c1a:</span> feat: implement z-score normalizer
-                  </span>
-                  <span className="text-slate-400 text-[11px] shrink-0 ml-2">2m ago</span>
-                </div>
-                <div className="flex items-center justify-between text-slate-400">
-                  <span className="truncate">
-                    <span className="text-blue-400 font-bold">commit 4b29df:</span> test: mock 50 judge scores calibration
-                  </span>
-                  <span className="text-slate-400 text-[11px] shrink-0 ml-2">14m ago</span>
                 </div>
               </div>
             </div>
+          )}
 
-            {/* Real-time Fair Jury Leaderboard (Z-Score Normalizer) */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="h-7 w-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <Award className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      FAIR JURY RUBRICS
-                    </div>
-                    <div className="text-xs font-bold text-slate-900">
-                      Gaussian Z-Score Leaderboard
-                    </div>
-                  </div>
-                </div>
-                <span className="text-[11px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-                  Z = (X - μ) / σ
-                </span>
-              </div>
-
-              {/* Leaderboard Table Snippet */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between rounded-xl bg-blue-50/60 border border-blue-200/80 px-3 py-2 text-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-6 w-6 rounded-md bg-amber-400 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs">
-                      #1
-                    </span>
-                    <div className="truncate">
-                      <div className="font-bold text-slate-900 truncate">
-                        Nexus Protocol <span className="text-[11px] font-normal text-slate-500">(AI MedCare)</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Judge Dr. Ramanathan (Strict: μ=5.8)
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-mono font-bold text-blue-700 text-xs">
-                      +2.18σ <span className="text-[11px] font-normal text-slate-500">(94.6)</span>
-                    </div>
-                    <span className="text-[11px] font-semibold uppercase text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded">
-                      1st Prize
-                    </span>
-                  </div>
+          {/* STAGE 3: CERTIFICATES & NAAC A4 DOSSIER */}
+          {activeStage === "certs" && (
+            <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 items-center animate-in fade-in duration-500">
+              {/* Winner Certificate Card */}
+              <div className="lg:col-span-6 rounded-xl border border-amber-200 bg-white p-5 shadow-xs space-y-3 relative overflow-hidden">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-sm">
+                    Verified Certificate
+                  </span>
+                  <Sparkles className="h-4 w-4 text-amber-500 animate-festra-sparkle" />
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-6 w-6 rounded-md bg-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center shrink-0">
-                      #2
-                    </span>
-                    <div className="truncate">
-                      <div className="font-bold text-slate-800 truncate">
-                        Aura Vision <span className="text-[11px] font-normal text-slate-500">(Assistive AR)</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Judge Prof. Sengupta (Lenient: μ=8.2)
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-mono font-bold text-slate-700 text-xs">
-                      +1.84σ <span className="text-[11px] font-normal text-slate-500">(91.2)</span>
-                    </div>
-                    <span className="text-[11px] font-semibold uppercase text-blue-700 bg-blue-100/70 px-1.5 py-0.5 rounded">
-                      2nd Prize
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom One-Click Certificate & NAAC Banner */}
-              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100">
-                <span className="flex items-center gap-1.5 text-blue-700 font-medium">
-                  <Award className="h-3.5 w-3.5 text-blue-600" />
-                  Winner certificates &amp; NAAC reports linked to leaderboard
-                </span>
-                <button
-                  onClick={onActionClick}
-                  className="font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-0.5"
+                <div
+                  className="text-lg font-bold text-slate-950"
+                  style={{ fontFamily: 'Georgia, "Times New Roman", Times, serif' }}
                 >
-                  <span>Open Certificate Studio</span>
-                  <ChevronRight className="h-3 w-3" />
-                </button>
+                  Certificate of Excellence
+                </div>
+                <p className="text-xs text-slate-600">
+                  Presented to <strong>Aditya Sharma</strong> for 1st Place in HackCampus 24h AI using your uploaded crest &amp; dean signature.
+                </p>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-emerald-700 font-semibold">
+                  <span>✓ QR /verify/CF-904 Active</span>
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+              </div>
+
+              {/* Complete NAAC A4 Dossier Card */}
+              <div className="lg:col-span-6 rounded-xl border border-slate-300 bg-white p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-950">
+                    <FileText className="h-4 w-4 text-blue-700" />
+                    <span>NAAC Criteria 3.3.2 &amp; 5.3.3 A4 PDF</span>
+                  </div>
+                  <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-sm">
+                    PRINT READY
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs text-slate-700">
+                  <div className="flex items-center justify-between">
+                    <span>Participating Colleges Breakdown</span>
+                    <span className="font-mono font-bold text-emerald-700">14 HEIs ✓</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Verified Attendance Roster</span>
+                    <span className="font-mono font-bold text-emerald-700">184 Students ✓</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Coordinator &amp; Dean Signatories</span>
+                    <span className="font-mono font-bold text-emerald-700">Formatted ✓</span>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

@@ -123,12 +123,32 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     window.history.replaceState({}, "", "/");
     useStore.setState({ viewMode: "portal" }); // Simulate stale state from prior route
 
-    render(<HomeClient />);
+    const { container } = render(<HomeClient />);
 
     // Visiting bare / resets viewMode back to landing cleanly
     await waitFor(() => {
-      expect(screen.getByText(/Campus hackathons, run from one desk\./i)).toBeTruthy();
+      expect(screen.getByText(/Run every campus hackathon/i)).toBeTruthy();
     });
+    expect(screen.getByText(/from QR gate check-ins\./i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /01 • QR & Gate Check-In/i })).toBeNull();
+    expect(container.textContent).not.toMatch(/z-score/i);
+
+    // Interactive sandbox switches to plain-English Fair Panel Judging cleanly
+    fireEvent.click(screen.getByRole("button", { name: /3\. Fair Panel Judging/i }));
+    expect(screen.getByText(/Fair Panel Score Balancing/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /5\. NAAC IQAC Dossier/i }));
+    expect(screen.getByText(/1-Click NAAC IQAC 3\.3\.2 & 5\.3\.3 Reports/i)).toBeTruthy();
+
+    // Hero quick coordinator email pre-fills the Organizer Create Account form cleanly
+    const heroEmail = screen.getByLabelText(/Coordinator or Institutional Email/i);
+    fireEvent.change(heroEmail, { target: { value: "dean@nit.edu" } });
+    fireEvent.click(screen.getByRole("button", { name: /Start Organizer Setup/i }));
+    const authEmailInput = document.getElementById("signup-email") as HTMLInputElement | null;
+    expect(authEmailInput?.value).toBe("dean@nit.edu");
+
+    // Role-Scoped Floor Accounts selector toggles active desk permissions cleanly
+    fireEvent.click(screen.getByRole("button", { name: /Judging Panel/i }));
+    expect(screen.getByText(/Assigned Rubric Evaluation \+ Balanced Standings/i)).toBeTruthy();
   });
 
   it("GateScannerPage scans a squad QR payload and automatically marks every member Present", () => {

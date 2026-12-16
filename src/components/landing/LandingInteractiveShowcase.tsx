@@ -53,7 +53,7 @@ export const LandingInteractiveShowcase: React.FC<{
     <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       {/* Top Interactive Tab Bar */}
       <div className="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-6 py-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             onClick={() => setActiveTab("qr")}
             className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
@@ -87,7 +87,7 @@ export const LandingInteractiveShowcase: React.FC<{
             }`}
           >
             <FileCheck2 className="h-4 w-4" />
-            <span>3. Fair Z-Score Judging</span>
+            <span>3. Fair Panel Judging</span>
           </button>
 
           <button
@@ -291,25 +291,25 @@ export const LandingInteractiveShowcase: React.FC<{
           </div>
         )}
 
-        {/* TAB 3: FAIR Z-SCORE JUDGING */}
+        {/* TAB 3: FAIR PANEL BALANCING */}
         {activeTab === "judging" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-5 space-y-4">
               <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                 <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
-                Zero Jury Bias
+                Zero Judging Bias
               </span>
               <h3 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 leading-tight">
-                Gaussian Z-Score Normalization
+                Fair Panel Score Balancing
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Statistical normalization [Z = (X - &mu;) / &sigma;] equalizes strict and lenient judge curves so the strongest projects always win.
+                Automatically balances strict and generous judging panels so strong teams win on real quality—never luck of room assignment.
               </p>
 
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">Judge Persona:</span>
-                  <div className="flex gap-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span className="font-bold text-slate-700 shrink-0">Judge Panel Type:</span>
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       onClick={() => setJudgeType("strict")}
                       className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
@@ -318,7 +318,7 @@ export const LandingInteractiveShowcase: React.FC<{
                           : "bg-white text-slate-600"
                       }`}
                     >
-                      Harsh Judge (Avg 5.5)
+                      Strict Judge (Avg 5.5)
                     </button>
                     <button
                       onClick={() => setJudgeType("lenient")}
@@ -328,14 +328,14 @@ export const LandingInteractiveShowcase: React.FC<{
                           : "bg-white text-slate-600"
                       }`}
                     >
-                      Lenient Judge (Avg 8.5)
+                      Generous Judge (Avg 8.5)
                     </button>
                   </div>
                 </div>
 
                 <div>
                   <div className="flex justify-between text-xs font-semibold">
-                    <span>Raw Judge Score:</span>
+                    <span>Raw Score Given:</span>
                     <span className="font-bold text-sm text-blue-600 tabular-nums">{judgeScore} / 10</span>
                   </div>
                   <input
@@ -350,38 +350,38 @@ export const LandingInteractiveShowcase: React.FC<{
               </div>
             </div>
 
-            {/* Right: Real-time Gaussian Normalization Output */}
+            {/* Right: Fair Balanced Score Live Output */}
             <div className="lg:col-span-7">
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-600 uppercase">
-                    Gaussian Normalization Live Output
+                    Balanced Panel Result
                   </span>
                   <span className="text-xs font-bold text-emerald-700 font-mono">
                     Fairness Guaranteed
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[11px] uppercase font-semibold text-slate-500">Statistical Z-Score</div>
-                    <div className="text-3xl font-extrabold text-slate-950 font-mono tabular-nums">
-                      {Number(zScore) >= 0 ? `+${zScore}` : zScore}σ
+                    <div className="text-[11px] uppercase font-semibold text-slate-500">Panel Comparison</div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-slate-950 font-mono tabular-nums">
+                      {judgeScore >= mean ? "Above Avg" : "Below Avg"}
                     </div>
-                    <div className="text-[11px] text-slate-500">Standard deviations from judge mean</div>
+                    <div className="text-[11px] text-slate-500">Compared to this room&apos;s {mean}/10 average</div>
                   </div>
 
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[11px] uppercase font-semibold text-slate-500">Normalized Index</div>
-                    <div className="text-3xl font-extrabold text-emerald-600 font-mono tabular-nums">
+                    <div className="text-[11px] uppercase font-semibold text-slate-500">Final Balanced Rating</div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono tabular-nums">
                       {normalizedOutOf100} / 100
                     </div>
-                    <div className="text-[11px] text-slate-500">Unbiased tournament leaderboard rating</div>
+                    <div className="text-[11px] text-slate-500">Fair rank score across every panel</div>
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-600 leading-relaxed">
-                  An 8/10 from a <strong>Harsh Judge</strong> yields <strong>+{((8 - 5.5) / 1.2).toFixed(2)}σ</strong> (top 2%), while an 8/10 from a <strong>Lenient Judge</strong> normalizes to <strong>{((8 - 8.5) / 1.0).toFixed(2)}σ</strong>.
+                  An 8/10 from a <strong>Strict Judge</strong> scales up to <strong>88 / 100</strong> (top contender), while an 8/10 from a <strong>Generous Judge</strong> adjusts to <strong>41 / 100</strong> so panels stay comparable.
                 </div>
               </div>
             </div>

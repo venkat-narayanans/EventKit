@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
@@ -11,12 +11,7 @@ import {
 } from "@/lib/authClient";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import {
-  ShieldCheck,
-  QrCode,
-  GitBranch,
-  Award,
   ArrowRight,
-  CheckCircle2,
   Lock,
   Mail,
   User,
@@ -24,28 +19,47 @@ import {
   Menu,
   X,
   ChevronDown,
-  FileCheck2,
+  ShieldCheck,
 } from "lucide-react";
-import { HeroProductMockup } from "./HeroProductMockup";
 import { LandingInteractiveShowcase } from "./LandingInteractiveShowcase";
+import { OutcomeSummaryBand, VolunteerRolesBand } from "./LandingEditorialSections";
+
+const HERO_SCROLL_STEPS = [
+  {
+    code: "01",
+    phrase: "from QR gate check-ins.",
+    detail: "Printable notice-board posters, offline-safe squad scans, and instant attendance rosters.",
+  },
+  {
+    code: "02",
+    phrase: "to fair, balanced judging.",
+    detail: "Collect Git milestones and automatically balance strict and generous judge panels.",
+  },
+  {
+    code: "03",
+    phrase: "to audit-ready NAAC reports.",
+    detail: "Batch-generate verified certificates and print complete A4 IQAC compliance dossiers.",
+  },
+];
 
 export const LandingPage: React.FC = () => {
   const {
     setViewMode,
-    currentUser,
     registerAccount,
     loginAccount,
     setOrganizerSession,
-    logout,
     currentParticipant,
     setParticipantSession,
     logoutParticipant,
   } = useStore();
 
-  // Mobile Menu State
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Sticky Scroll-Driven Hero State
+  const heroRunwayRef = useRef<HTMLDivElement>(null);
+  const [heroStepIdx, setHeroStepIdx] = useState(0);
 
-  // FAQ Accordion Open State (index of open item or null)
+  // Mobile Menu & Quick-Start Email State
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [heroQuickEmail, setHeroQuickEmail] = useState("");
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   // Auth Section State ("signup" | "login") & Role ("organizer" | "participant")
@@ -64,6 +78,34 @@ export const LandingPage: React.FC = () => {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
+
+  // Smooth requestAnimationFrame scroll-driven animation: advances second hero line cleanly
+  useEffect(() => {
+    let rafId = 0;
+    const computeStep = () => {
+      rafId = 0;
+      const runway = heroRunwayRef.current;
+      if (!runway) return;
+      const rect = runway.getBoundingClientRect();
+      const scrollableDistance = Math.max(1, runway.offsetHeight - window.innerHeight);
+      const rawProgress = Math.min(1, Math.max(0, -rect.top / scrollableDistance));
+      const nextIdx = rawProgress < 0.33 ? 0 : rawProgress < 0.67 ? 1 : 2;
+      setHeroStepIdx((prev) => (prev === nextIdx ? prev : nextIdx));
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(computeStep);
+    };
+
+    computeStep();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -85,7 +127,7 @@ export const LandingPage: React.FC = () => {
       cleanUrl.searchParams.delete("error");
       window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
       const authEl = document.getElementById("auth");
-      if (authEl) authEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      authEl?.scrollIntoView?.({ behavior: "smooth", block: "center" });
     }
   }, []);
 
@@ -102,22 +144,27 @@ export const LandingPage: React.FC = () => {
     }
   };
 
-  const goToAuth = (tab: "signup" | "login") => {
+  const goToAuth = (tab: "signup" | "login" = "signup", prefillEmail?: string) => {
     setAuthTab(tab);
     setAuthError(null);
     setIsMobileMenuOpen(false);
-    const el = document.getElementById("auth");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (prefillEmail && prefillEmail.trim()) {
+      if (tab === "signup") setSignupEmail(prefillEmail.trim());
+      else setLoginEmail(prefillEmail.trim());
     }
+    const el = document.getElementById("auth");
+    el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   };
 
-  const scrollToShowcase = () => {
+  const handleHeroQuickSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    goToAuth("signup", heroQuickEmail);
+  };
+
+  const scrollToSection = (id: string) => {
     setIsMobileMenuOpen(false);
-    const el = document.getElementById("showcase");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    }
+    const el = document.getElementById(id);
+    el?.scrollIntoView?.({ behavior: "smooth" });
   };
 
   const handleCreateAccount = async (e: React.FormEvent) => {
@@ -271,7 +318,6 @@ export const LandingPage: React.FC = () => {
         return;
       }
 
-      // Fallback for legacy browser-only accounts created before server sync
       const localRes = loginAccount(loginEmail, loginPassword);
       if (localRes.ok) {
         const loggedUser = useStore.getState().currentUser;
@@ -310,8 +356,8 @@ export const LandingPage: React.FC = () => {
       a: "Yes. Every event generates a high-resolution A4 notice board poster with a scannable registration QR code, schedule, and venue details.",
     },
     {
-      q: "How does Gaussian Z-score judging eliminate grading bias?",
-      a: "Harsh judges average around 5.5/10 while lenient judges average 8.5/10. Festra normalizes raw scores using Z = (X - μ) / σ per judge panel so fair merit always wins.",
+      q: "How does Fair Panel Balancing prevent strict vs lenient judge bias?",
+      a: "Harsh judges may average 5.5/10 while generous judges average 8.5/10. Festra automatically adjusts scores relative to each panel's average so teams are ranked purely on merit.",
     },
     {
       q: "Can we upload custom certificate templates from Canva or Figma?",
@@ -319,292 +365,303 @@ export const LandingPage: React.FC = () => {
     },
     {
       q: "Does Festra generate NAAC and IQAC compliance dossiers?",
-      a: "Yes. Participant demographics, institutional diversity, gate attendance, and jury analytics export into ready-to-file PDF dossiers for NAAC Criteria 3.3.2 & 5.3.3.",
+      a: "Yes. Participant demographics, institutional diversity, gate attendance, and jury analytics export into ready-to-file A4 PDF dossiers for NAAC Criteria 3.3.2 & 5.3.3.",
     },
   ];
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-600 selection:text-white overflow-x-clip">
-      {/* 1. TOP APPLICATION NAVIGATION (APPLE GLASSMORPHISM THEME) */}
-      <header className="fixed top-0 inset-x-0 z-50 w-full apple-glass transition-all duration-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-              aria-label="Scroll to top"
-              className="flex items-center gap-2.5 cursor-pointer rounded-lg"
-            >
-              <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-[10px] bg-blue-600 flex items-center justify-center text-white font-fortnite text-xl shadow-sm">
-                F
-              </div>
-              <span className="font-fortnite text-2xl tracking-wide text-slate-900">
-                FESTRA<span className="text-blue-600">.</span>
-              </span>
-            </button>
-          </div>
+    <div className="min-h-screen bg-[#FCFCFA] text-[#0B1120] font-sans selection:bg-blue-700 selection:text-white overflow-x-clip">
+      {/* 1. MINIMALIST 3-ZONE STICKY NAVBAR */}
+      <header className="sticky top-0 z-50 w-full bg-[#FCFCFA]/92 backdrop-blur-md border-b border-slate-200/70">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => window.scrollTo?.({ top: 0, behavior: "smooth" })}
+            className="flex items-center gap-2.5 group shrink-0"
+          >
+            <div className="h-8 w-8 rounded-lg bg-[#0B1120] flex items-center justify-center text-white font-mono text-sm font-bold tracking-tight group-hover:bg-blue-700 transition-colors">
+              FE
+            </div>
+            <span className="text-lg font-extrabold tracking-tight text-[#0B1120]">
+              FESTRA<span className="text-blue-700">.</span>
+            </span>
+          </button>
 
-          {/* Desktop Navigation Links - Apple Title Case with Frosted Hover */}
-          <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 text-[13px] font-medium text-slate-600 whitespace-nowrap">
+          <nav className="hidden md:flex items-center gap-9 text-sm font-medium text-slate-600">
             <a
-              href="#features"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
+              href="#outcomes"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection("outcomes");
+              }}
+              className="hover:text-[#0B1120] transition-colors"
             >
-              Features
+              Outcomes
             </a>
             <a
               href="#showcase"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection("showcase");
+              }}
+              className="hover:text-[#0B1120] transition-colors"
             >
-              Live Demo
+              Workflows
             </a>
             <a
-              href="#faq"
-              className="px-3 py-1.5 rounded-full hover:text-slate-950 hover:bg-slate-900/[0.04] active:scale-95 transition-all duration-150 whitespace-nowrap"
+              href="#roles"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection("roles");
+              }}
+              className="hover:text-[#0B1120] transition-colors"
             >
-              FAQ
+              Volunteer Roles
             </a>
           </nav>
 
-          {/* Header Action Buttons */}
-          <div className="hidden sm:flex items-center gap-2 shrink-0 whitespace-nowrap">
-            {currentUser ? (
-              <>
-                <button
-                  onClick={() => {
-                    setViewMode("dashboard");
-                    pushAppUrl({ view: "dashboard", section: "events" });
-                  }}
-                  className="rounded-full bg-blue-600 hover:bg-blue-700 px-4 py-1.5 text-[13px] font-medium text-white shadow-sm transition-colors flex items-center gap-1.5 group whitespace-nowrap"
-                >
-                  <span>Dashboard ({currentUser.name})</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
-                </button>
-                <button
-                  onClick={logout}
-                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50/80 transition-colors whitespace-nowrap"
-                >
-                  Log Out
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => goToAuth("login")}
-                  className="rounded-full apple-glass-pill px-4 py-1.5 text-[13px] font-medium text-slate-700 hover:text-slate-950 hover:bg-white/85 transition-colors whitespace-nowrap"
-                >
-                  Log In
-                </button>
-                <button
-                  onClick={() => goToAuth("signup")}
-                  className="rounded-full bg-blue-600 hover:bg-blue-700 px-4 py-1.5 text-[13px] font-medium text-white shadow-sm transition-colors flex items-center gap-1.5 group whitespace-nowrap"
-                >
-                  <span>Create Account</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 shrink-0" />
-                </button>
-              </>
-            )}
+          <div className="hidden md:flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => goToAuth("login")}
+              className="text-sm font-semibold text-slate-700 hover:text-blue-700 transition-colors"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => goToAuth("signup")}
+              className="rounded-lg bg-[#0B1120] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
+            >
+              Host an Event
+            </button>
           </div>
 
-          {/* Mobile Menu Hamburger Toggle */}
-          <div className="flex sm:hidden items-center gap-2">
-            <button
-              onClick={() => goToAuth("signup")}
-              className="rounded-full bg-blue-600 px-3.5 py-1 text-xs font-semibold text-white shadow-sm"
-            >
-              Get Started
-            </button>
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-full apple-glass-pill text-slate-700 hover:bg-white/80 active:scale-95 transition-all"
-              aria-label="Toggle Navigation Menu"
-            >
-              {isMobileMenuOpen ? (
-                <X className="h-4.5 w-4.5" />
-              ) : (
-                <Menu className="h-4.5 w-4.5" />
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            aria-label="Toggle Menu"
+            className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 transition"
+          >
+            {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
 
-        {/* Responsive Mobile Drawer - Apple Glass Sheet */}
         {isMobileMenuOpen && (
-          <div className="sm:hidden border-t border-black/[0.06] bg-white/85 backdrop-blur-2xl px-5 py-4 space-y-3 shadow-2xl">
-            <nav className="flex flex-col gap-1 text-[14px] font-medium text-slate-700">
-              <a
-                href="#features"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
-              >
-                Features
-              </a>
-              <a
-                href="#showcase"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
-              >
-                Live Demo
-              </a>
-              <a
-                href="#faq"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-xl hover:bg-slate-900/[0.04] transition"
-              >
-                FAQ
-              </a>
-            </nav>
-            <div className="pt-2 border-t border-black/[0.06] flex flex-col gap-2">
+          <div className="md:hidden border-t border-slate-200 bg-[#FCFCFA] px-5 py-5 space-y-4 shadow-lg">
+            <div className="flex flex-col space-y-3 text-sm font-semibold text-slate-800">
+              <button type="button" onClick={() => scrollToSection("outcomes")} className="text-left py-1">
+                Outcomes
+              </button>
+              <button type="button" onClick={() => scrollToSection("showcase")} className="text-left py-1">
+                Workflows
+              </button>
+              <button type="button" onClick={() => scrollToSection("roles")} className="text-left py-1">
+                Volunteer Roles
+              </button>
+            </div>
+            <div className="pt-3 border-t border-slate-200 flex items-center gap-3">
               <button
+                type="button"
                 onClick={() => goToAuth("login")}
-                className="w-full py-2.5 rounded-full apple-glass-pill text-[13px] font-medium text-slate-800 text-center active:scale-98 transition"
+                className="flex-1 py-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
               >
-                Log In
+                Sign in
               </button>
               <button
+                type="button"
                 onClick={() => goToAuth("signup")}
-                className="w-full py-2.5 rounded-full bg-blue-600 text-[13px] font-medium text-white text-center shadow-sm transition-colors"
+                className="flex-1 py-2.5 rounded-lg bg-[#0B1120] text-xs font-bold text-white"
               >
-                Create Account
+                Host an Event
               </button>
             </div>
           </div>
         )}
       </header>
 
-      {/* 2. HERO SECTION */}
-      <section className="relative px-4 pt-24 sm:pt-28 pb-12 sm:pb-16 max-w-5xl mx-auto text-center space-y-5">
-        {/* Direct High-Contrast Headline */}
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-slate-950 leading-[1.08] max-w-3xl mx-auto">
-          Campus hackathons, run from one desk.
-        </h1>
-
-        {/* Concise 1-Line Value Proposition */}
-        <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed">
-          QR gate check-ins, Git commit audits, Z-score judging, bulk certificates, and NAAC dossiers in one workspace.
-        </p>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-          <button
-            onClick={() => goToAuth("signup")}
-            className="rounded-xl bg-blue-600 px-6 sm:px-7 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2 min-h-[44px]"
+      {/* 2. SCROLL-DRIVEN EDITORIAL HERO (STICKY PINNED 3-STEP TEXT REVEAL) */}
+      <div
+        ref={heroRunwayRef}
+        className="relative h-auto md:h-[215vh]"
+      >
+        <section className="md:sticky md:top-20 md:min-h-[calc(100vh-5rem)] flex flex-col justify-center px-4 sm:px-6 pt-12 pb-14 md:py-10 max-w-5xl mx-auto text-center relative">
+          {/* Subtle architectural blueprint corner markers */}
+          <svg
+            className="pointer-events-none hidden lg:block absolute top-12 left-0 text-blue-700/20"
+            width="64"
+            height="64"
+            viewBox="0 0 64 64"
+            fill="none"
+            aria-hidden="true"
           >
-            <span>Get Started — Create Account</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-
-          <button
-            onClick={scrollToShowcase}
-            className="rounded-xl border border-slate-300 bg-white px-6 sm:px-7 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors shadow-sm min-h-[44px]"
+            <path d="M2 32V2H32" stroke="currentColor" strokeWidth="2.5" />
+            <circle cx="48" cy="16" r="5" fill="#059669" fillOpacity="0.35" />
+          </svg>
+          <svg
+            className="pointer-events-none hidden lg:block absolute bottom-12 right-0 text-slate-900/15"
+            width="72"
+            height="72"
+            viewBox="0 0 72 72"
+            fill="none"
+            aria-hidden="true"
           >
-            Explore Live Demo
-          </button>
-        </div>
+            <circle cx="36" cy="36" r="22" stroke="currentColor" strokeWidth="2" strokeDasharray="4 4" />
+            <path d="M62 42V70H34" stroke="#1D4ED8" strokeOpacity="0.35" strokeWidth="2.5" />
+          </svg>
 
-        {/* HERO PRODUCT PREVIEW: AUTHENTIC LIVE FESTRA OPERATIONS CONSOLE */}
-        <div className="pt-4 sm:pt-6">
-          <HeroProductMockup onActionClick={() => goToAuth("signup")} />
-        </div>
-      </section>
+          <div className="relative max-w-4xl mx-auto space-y-6">
+            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">
+              Campus Hackathon &amp; Technical Fest Platform
+            </div>
 
-      {/* 3. CORE PLATFORM PILLARS */}
-      <section id="features" className="px-4 py-14 max-w-6xl mx-auto space-y-8">
+            <h1 className="text-[31px] sm:text-5xl md:text-[58px] font-extrabold tracking-[-0.03em] text-[#0B1120] leading-[1.14]">
+              <span className="text-slate-500 font-semibold block">
+                Run every campus hackathon
+              </span>
+              <span className="grid place-items-center mt-1.5 overflow-hidden py-1">
+                {HERO_SCROLL_STEPS.map((step, idx) => {
+                  const isActive = idx === heroStepIdx;
+                  const stateClass = isActive
+                    ? "opacity-100 translate-y-0 blur-0"
+                    : idx < heroStepIdx
+                    ? "opacity-0 -translate-y-4 blur-[2px] pointer-events-none"
+                    : "opacity-0 translate-y-4 blur-[2px] pointer-events-none";
+                  return (
+                    <span
+                      key={step.code}
+                      aria-hidden={!isActive}
+                      className={`col-start-1 row-start-1 relative inline-block text-[#0B1120] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${stateClass}`}
+                    >
+                      <span className="relative z-10">{step.phrase}</span>
+                      <span className="absolute left-0 right-0 bottom-1 h-2.5 bg-blue-600/20 rounded-full" />
+                    </span>
+                  );
+                })}
+              </span>
+            </h1>
+
+            <div className="grid place-items-center max-w-xl mx-auto min-h-[3.2rem]">
+              {HERO_SCROLL_STEPS.map((step, idx) => {
+                const isActive = idx === heroStepIdx;
+                return (
+                  <p
+                    key={step.code}
+                    aria-hidden={!isActive}
+                    className={`col-start-1 row-start-1 text-base sm:text-lg text-slate-600 leading-relaxed transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      isActive
+                        ? "opacity-100 translate-y-0"
+                        : "opacity-0 translate-y-2 pointer-events-none"
+                    }`}
+                  >
+                    {step.detail}
+                  </p>
+                );
+              })}
+            </div>
+
+            {/* Single Clean Coordinator Quick-Start Bar */}
+            <form
+              onSubmit={handleHeroQuickSubmit}
+              className="mx-auto max-w-lg pt-2 space-y-2 text-left"
+            >
+              <label
+                htmlFor="hero-coordinator-email"
+                className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 pl-2"
+              >
+                Coordinator or Institutional Email
+              </label>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white p-1.5 shadow-[0_18px_40px_-20px_rgba(11,17,32,0.2)] focus-within:border-blue-700 transition-colors">
+                <input
+                  id="hero-coordinator-email"
+                  type="email"
+                  placeholder="coordinator@college.edu"
+                  value={heroQuickEmail}
+                  onChange={(e) => setHeroQuickEmail(e.target.value)}
+                  className="flex-1 min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-[#0B1120] placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Start Organizer Setup"
+                  className="h-11 px-5 rounded-lg bg-blue-700 text-white text-xs sm:text-sm font-bold hover:bg-blue-800 transition-colors inline-flex items-center gap-2 shrink-0"
+                >
+                  <span>Start Free</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </form>
+
+            <div className="flex flex-wrap items-center justify-center gap-6 pt-1 text-xs font-semibold text-slate-500">
+              <button
+                type="button"
+                onClick={() => scrollToSection("showcase")}
+                className="hover:text-blue-700 transition-colors underline underline-offset-4"
+              >
+                Explore interactive workflows ↓
+              </button>
+              <span className="text-slate-300">•</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthRole("participant");
+                  goToAuth("login");
+                }}
+                className="hover:text-blue-700 transition-colors"
+              >
+                Student Portal Sign-In →
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* 3. CONCISE OUTCOMES, COORDINATOR STORIES & EVENT FORMATS */}
+      <OutcomeSummaryBand onSetup={() => goToAuth("signup")} />
+
+      {/* 5. INTERACTIVE MODULE SANDBOX (ALL 5 TOOLS IN ONE PLACE) */}
+      <section id="showcase" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto space-y-6">
         <div className="max-w-2xl space-y-2">
+          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">
+            Hands-On Sandbox
+          </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
-            Four connected workflows for fest teams
+            Test every module live
           </h2>
           <p className="text-sm text-slate-600">
-            Replace fragmented forms, spreadsheets, and last-minute certificate formatting.
-          </p>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-blue-600 bg-white p-6 space-y-2.5">
-            <div className="flex items-center gap-2 text-blue-700">
-              <QrCode className="h-4 w-4 shrink-0" />
-              <h3 className="text-base font-bold text-slate-900">
-                QR Passes &amp; Gate Check-In
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Generate printable A4 QR standees, manage live registration booths, and scan squads at the door in under a second.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-slate-900 bg-white p-6 space-y-2.5">
-            <div className="flex items-center gap-2 text-slate-800">
-              <GitBranch className="h-4 w-4 shrink-0" />
-              <h3 className="text-base font-bold text-slate-900">
-                Git Milestone Auditing
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Track commit velocity across Abstract, Prototype, and Code Freeze checkpoints to block pre-built code dumps.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-slate-900 bg-white p-6 space-y-2.5">
-            <div className="flex items-center gap-2 text-slate-800">
-              <FileCheck2 className="h-4 w-4 shrink-0" />
-              <h3 className="text-base font-bold text-slate-900">
-                Fair Z-Score Judging
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Normalize harsh and lenient judge panels mathematically so leaderboard rankings reflect true project merit.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 border-t-2 border-t-blue-600 bg-white p-6 space-y-2.5">
-            <div className="flex items-center gap-2 text-blue-700">
-              <Award className="h-4 w-4 shrink-0" />
-              <h3 className="text-base font-bold text-slate-900">
-                Certificates &amp; NAAC Reports
-              </h3>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Batch-issue custom certificates from Canva/Figma art and export IQAC-compliant PDF reports in one click.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. INTERACTIVE LIVE PRODUCT SHOWCASE */}
-      <section id="showcase" className="px-4 py-14 max-w-6xl mx-auto space-y-6">
-        <div className="max-w-2xl space-y-2">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
-            Explore each workflow
-          </h2>
-          <p className="text-sm text-slate-600">
-            Switch tabs to try the QR pass viewer, Git audit terminal, Z-score slider, certificate studio, and NAAC summary.
+            Try the QR pass viewer, Git commit check, Fair Panel Judging slider, Certificate Studio, and NAAC dossier preview directly below.
           </p>
         </div>
 
         <LandingInteractiveShowcase
           onLaunchOrganizer={() => goToAuth("signup")}
-          onOpenStudentPortal={() => goToAuth("signup")}
+          onOpenStudentPortal={() => {
+            setAuthRole("participant");
+            goToAuth("signup");
+          }}
         />
       </section>
 
-      {/* 5. CREATE ACCOUNT & LOG IN */}
-      <section id="auth" className="px-4 py-14 max-w-xl mx-auto">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-6">
-          {/* Section Header */}
-          <div className="text-center space-y-1">
+      {/* 6. ROLE-SCOPED VOLUNTEER DESKS (HIGH-CONTRAST OBSIDIAN BAND) */}
+      <VolunteerRolesBand onGoToAuth={goToAuth} />
+
+      {/* 7. ACCOUNT ONBOARDING & AUTHENTICATION (#auth) */}
+      <section id="auth" className="px-4 py-20 sm:py-24 max-w-xl mx-auto">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,17,32,0.16)] space-y-6">
+          <div className="text-center space-y-1.5">
+            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">
+              Instant Workspace Access
+            </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
               {authTab === "signup" ? "Create Your Festra Account" : "Sign In to Festra"}
             </h2>
             <p className="text-xs text-slate-500">
               {authTab === "signup"
                 ? "Set up your institution account and start organizing events right away."
-                : "Enter your credentials to access your events and participant rosters."}
+                : "Enter your credentials to access your events, volunteer stations, and participant rosters."}
             </p>
           </div>
 
-          {/* Account Type Role Toggle (Organizer vs Participant) */}
-          <div className="flex rounded-xl border border-blue-100 bg-blue-50/50 p-1 text-xs font-bold text-slate-600">
+          <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold text-slate-600">
             <button
               type="button"
               onClick={() => {
@@ -613,8 +670,8 @@ export const LandingPage: React.FC = () => {
               }}
               className={`flex-1 py-2 rounded-lg transition ${
                 authRole === "organizer"
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "hover:text-slate-900"
+                  ? "bg-[#0B1120] text-white shadow-xs"
+                  : "hover:text-slate-950"
               }`}
             >
               Organizer / College
@@ -627,8 +684,8 @@ export const LandingPage: React.FC = () => {
               }}
               className={`flex-1 py-2 rounded-lg transition ${
                 authRole === "participant"
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "hover:text-slate-900"
+                  ? "bg-[#0B1120] text-white shadow-xs"
+                  : "hover:text-slate-950"
               }`}
             >
               Participant / Student (Free)
@@ -662,7 +719,6 @@ export const LandingPage: React.FC = () => {
             </div>
           )}
 
-          {/* Clean Segmented Tab Switcher */}
           <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
             <button
               type="button"
@@ -672,7 +728,7 @@ export const LandingPage: React.FC = () => {
               }}
               className={`flex-1 py-2 rounded-lg transition ${
                 authTab === "signup"
-                  ? "bg-white text-blue-600 shadow-sm"
+                  ? "bg-white text-blue-700 shadow-xs"
                   : "hover:text-slate-900"
               }`}
             >
@@ -686,7 +742,7 @@ export const LandingPage: React.FC = () => {
               }}
               className={`flex-1 py-2 rounded-lg transition ${
                 authTab === "login"
-                  ? "bg-white text-blue-600 shadow-sm"
+                  ? "bg-white text-blue-700 shadow-xs"
                   : "hover:text-slate-900"
               }`}
             >
@@ -719,12 +775,11 @@ export const LandingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* TAB 1: CREATE ACCOUNT */}
           {authTab === "signup" && (
             <form onSubmit={handleCreateAccount} className="space-y-4 text-xs">
               <div className="space-y-1">
                 <label htmlFor="signup-org" className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <Building className="h-3.5 w-3.5 text-blue-600" />
+                  <Building className="h-3.5 w-3.5 text-blue-700" />
                   <span>College / Institution / Organization</span>
                 </label>
                 <input
@@ -734,13 +789,13 @@ export const LandingPage: React.FC = () => {
                   placeholder="e.g. National Institute of Technology"
                   value={signupOrg}
                   onChange={(e) => setSignupOrg(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-700"
                 />
               </div>
 
               <div className="space-y-1">
                 <label htmlFor="signup-name" className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <User className="h-3.5 w-3.5 text-blue-600" />
+                  <User className="h-3.5 w-3.5 text-blue-700" />
                   <span>
                     {authRole === "participant"
                       ? "Participant Full Name"
@@ -754,13 +809,13 @@ export const LandingPage: React.FC = () => {
                   placeholder={authRole === "participant" ? "Full Name" : "e.g. Priya Nair"}
                   value={signupName}
                   onChange={(e) => setSignupName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-700"
                 />
               </div>
 
               <div className="space-y-1">
                 <label htmlFor="signup-email" className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 text-blue-600" />
+                  <Mail className="h-3.5 w-3.5 text-blue-700" />
                   <span>
                     {authRole === "participant"
                       ? "Student Email Address"
@@ -774,13 +829,13 @@ export const LandingPage: React.FC = () => {
                   placeholder="coordinator@college.edu"
                   value={signupEmail}
                   onChange={(e) => setSignupEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-700"
                 />
               </div>
 
               <div className="space-y-1">
                 <label htmlFor="signup-password" className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-blue-600" />
+                  <Lock className="h-3.5 w-3.5 text-blue-700" />
                   <span>Password</span>
                 </label>
                 <input
@@ -791,14 +846,14 @@ export const LandingPage: React.FC = () => {
                   placeholder="Min 8 chars, include letter & number"
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-700"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isParticipantAuthLoading}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm mt-2 disabled:opacity-60"
+                className="w-full rounded-xl bg-blue-700 py-3 text-sm font-bold text-white hover:bg-blue-800 transition-colors shadow-sm mt-2 disabled:opacity-60"
               >
                 {authRole === "participant"
                   ? "Create Free Participant Account"
@@ -807,12 +862,11 @@ export const LandingPage: React.FC = () => {
             </form>
           )}
 
-          {/* TAB 2: LOG IN */}
           {authTab === "login" && (
             <form onSubmit={handleLogin} className="space-y-4 text-xs">
               <div className="space-y-1">
                 <label htmlFor="login-email" className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 text-blue-600" />
+                  <Mail className="h-3.5 w-3.5 text-blue-700" />
                   <span>Email Address</span>
                 </label>
                 <input
@@ -822,13 +876,13 @@ export const LandingPage: React.FC = () => {
                   placeholder="you@college.edu"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-700"
                 />
               </div>
 
               <div className="space-y-1">
                 <label htmlFor="login-password" className="text-slate-700 font-semibold flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-blue-600" />
+                  <Lock className="h-3.5 w-3.5 text-blue-700" />
                   <span>Password</span>
                 </label>
                 <input
@@ -839,14 +893,14 @@ export const LandingPage: React.FC = () => {
                   placeholder="Enter your password"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-700"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isParticipantAuthLoading}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm mt-2 disabled:opacity-60"
+                className="w-full rounded-xl bg-[#0B1120] py-3 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-sm mt-2 disabled:opacity-60"
               >
                 {authRole === "participant"
                   ? "Log In as Participant"
@@ -862,34 +916,35 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 7. FAQ ACCORDION */}
-      <section id="faq" className="px-4 py-14 max-w-3xl mx-auto space-y-8">
-        <div className="space-y-2">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
+      {/* 8. MINIMAL FAQ ACCORDION */}
+      <section id="faq" className="px-4 pb-20 max-w-3xl mx-auto space-y-6">
+        <div className="space-y-1.5 text-center sm:text-left">
+          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+            Questions &amp; Compliance
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight text-slate-950">
             Common Questions
           </h2>
-          <p className="text-sm text-slate-600">
-            Quick answers for faculty coordinators and technical councils.
-          </p>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {faqItems.map((item, idx) => {
             const isOpen = openFaqIndex === idx;
             return (
               <div
                 key={idx}
-                className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden transition"
+                className="rounded-xl border border-slate-200 bg-white overflow-hidden transition"
               >
                 <button
+                  type="button"
                   onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between p-4 sm:p-5 text-left text-sm font-bold text-slate-900 hover:text-blue-600 transition"
+                  className="w-full flex items-center justify-between p-4 sm:p-5 text-left text-sm font-bold text-slate-900 hover:text-blue-700 transition"
                   aria-expanded={isOpen}
                 >
                   <span className="pr-4">{item.q}</span>
                   <ChevronDown
                     className={`h-4 w-4 text-slate-400 flex-shrink-0 transition-transform duration-200 ${
-                      isOpen ? "rotate-180 text-blue-600" : ""
+                      isOpen ? "rotate-180 text-blue-700" : ""
                     }`}
                   />
                 </button>
@@ -904,123 +959,132 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 8. ENTERPRISE FOOTER */}
-      <footer className="border-t border-slate-200 bg-slate-50 py-12 px-4 sm:px-6 text-xs text-slate-500">
-        <div className="max-w-6xl mx-auto space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-            {/* Brand column */}
-            <div className="md:col-span-5 space-y-3">
+      {/* 9. SWEEPING CURVED ARCHITECTURAL TWO-TONE FOOTER */}
+      <footer className="relative bg-[#EFF2F7] text-slate-600 pt-16 sm:pt-20 pb-12 px-4 sm:px-6 text-xs overflow-hidden">
+        <svg
+          viewBox="0 0 1440 90"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute top-0 left-0 w-full h-14 sm:h-20"
+          aria-hidden="true"
+        >
+          <path
+            d="M0,0 L1440,0 L1440,20 C1080,82 420,10 0,88 Z"
+            fill="#FCFCFA"
+          />
+        </svg>
+
+        <div className="relative max-w-6xl mx-auto space-y-10 pt-4">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+            <div className="md:col-span-5 space-y-4">
               <div className="flex items-center gap-2.5">
-                <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center text-white font-fortnite text-lg">
-                  F
+                <div className="h-8 w-8 rounded-lg bg-[#0B1120] flex items-center justify-center text-white font-mono text-xs font-bold">
+                  FE
                 </div>
-                <span className="font-fortnite text-xl text-blue-950 uppercase tracking-wide">
-                  FESTRA<span className="text-blue-600">.</span>
+                <span className="text-lg font-extrabold tracking-tight text-[#0B1120]">
+                  FESTRA<span className="text-blue-700">.</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-600 max-w-sm leading-relaxed">
-                Campus hackathon &amp; technical fest operations—from QR gate check-in to NAAC accreditation. Built for student councils and faculty coordinators.
+              <p className="text-lg font-bold text-slate-900 max-w-sm leading-snug">
+                Precision operations for campus hackathons, technical symposiums, and IQAC teams.
               </p>
-              <div className="text-[11px] font-medium text-slate-500">
-                Built for college technical councils &amp; IQAC coordinators
+              <div className="inline-flex items-center gap-2 text-[11px] font-mono text-slate-500">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Verified Attendance • Fair Judging • NAAC A4 PDF</span>
               </div>
             </div>
 
-            {/* Links column 1 */}
-            <div className="md:col-span-2 space-y-2.5">
-              <div className="font-semibold text-slate-900 text-xs">
+            <div className="md:col-span-2 space-y-3">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Product
               </div>
-              <ul className="space-y-1.5 text-slate-600">
+              <ul className="space-y-2 font-medium text-slate-700">
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    QR Passes
+                  <a href="#outcomes" className="hover:text-blue-700 transition">
+                    Campus Outcomes
                   </a>
                 </li>
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    Git Radar
+                  <a href="#showcase" className="hover:text-blue-700 transition">
+                    Interactive Sandbox
                   </a>
                 </li>
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    Z-Score Judging
+                  <a href="#roles" className="hover:text-blue-700 transition">
+                    Volunteer Roles
                   </a>
                 </li>
                 <li>
-                  <a href="#showcase" className="hover:text-blue-600 transition">
-                    Certificate Studio
+                  <a href="#faq" className="hover:text-blue-700 transition">
+                    FAQ
                   </a>
                 </li>
               </ul>
             </div>
 
-            {/* Links column 2 */}
-            <div className="md:col-span-2 space-y-2.5">
-              <div className="font-semibold text-slate-900 text-xs">
-                Resources &amp; Legal
+            <div className="md:col-span-2 space-y-3">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Verification
               </div>
-              <ul className="space-y-1.5 text-slate-600">
+              <ul className="space-y-2 font-medium text-slate-700">
                 <li>
-                  <Link href="/verify/LOOKUP" className="hover:text-blue-600 transition">
+                  <Link href="/verify/LOOKUP" className="hover:text-blue-700 transition">
                     Verify Certificate
                   </Link>
                 </li>
                 <li>
-                  <Link href="/contact" className="hover:text-blue-600 transition">
+                  <Link href="/contact" className="hover:text-blue-700 transition">
                     Contact Support
                   </Link>
                 </li>
                 <li>
-                  <Link href="/privacy" className="hover:text-blue-600 transition">
+                  <Link href="/privacy" className="hover:text-blue-700 transition">
                     Privacy Policy
                   </Link>
                 </li>
                 <li>
-                  <Link href="/terms" className="hover:text-blue-600 transition">
+                  <Link href="/terms" className="hover:text-blue-700 transition">
                     Terms of Service
                   </Link>
                 </li>
               </ul>
             </div>
 
-            {/* Links column 3 */}
-            <div className="md:col-span-3 space-y-2.5">
-              <div className="font-semibold text-slate-900 text-xs">
-                Campus Access
+            <div className="md:col-span-3 space-y-3">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Get Started
               </div>
               <p className="text-slate-600 leading-relaxed text-[11px]">
-                Engineered for college technical fest coordinators, club leads, and academic institutions across India.
+                Set up your college fest desk or sign in with your coordinator or volunteer credentials.
               </p>
               <div className="pt-1 flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => goToAuth("signup")}
-                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors"
+                  className="px-3.5 py-2 rounded-lg bg-[#0B1120] text-white text-xs font-bold hover:bg-blue-700 transition-colors"
                 >
-                  Create Account
+                  Host an Event
                 </button>
                 <button
+                  type="button"
                   onClick={() => goToAuth("login")}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition"
+                  className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs font-bold hover:bg-slate-50 transition"
                 >
-                  Log In
+                  Sign In
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <div>
-              © 2026 FESTRA. All rights reserved.
-            </div>
+          <div className="pt-6 border-t border-slate-300/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
+            <div>© 2026 FESTRA. Engineered for Campus Technical Councils &amp; IQAC Cells.</div>
             <div className="flex items-center gap-4">
-              <Link href="/privacy" className="hover:text-blue-600 transition">
-                Privacy Policy
+              <Link href="/privacy" className="hover:text-blue-700 transition">
+                Privacy
               </Link>
-              <Link href="/terms" className="hover:text-blue-600 transition">
-                Terms of Service
+              <Link href="/terms" className="hover:text-blue-700 transition">
+                Terms
               </Link>
-              <Link href="/contact" className="hover:text-blue-600 transition">
+              <Link href="/contact" className="hover:text-blue-700 transition">
                 Contact
               </Link>
             </div>

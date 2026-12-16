@@ -265,6 +265,23 @@ body {
   animation: festra-sparkle 2s ease-in-out infinite;
 }
 
+@keyframes festra-marquee-y {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+.animate-festra-marquee-y {
+  animation: festra-marquee-y 26s linear infinite;
+}
+
+.animate-festra-marquee-y:hover {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-festra-float,
   .animate-festra-float-reverse,
@@ -272,7 +289,8 @@ body {
   .animate-festra-radar,
   .animate-festra-dash,
   .animate-festra-scanline,
-  .animate-festra-sparkle {
+  .animate-festra-sparkle,
+  .animate-festra-marquee-y {
     animation: none !important;
   }
   *,
