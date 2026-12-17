@@ -16,6 +16,11 @@ import { VolunteersManager } from "@/components/organizer/VolunteersManager";
 import { CertificateDesigner } from "@/components/organizer/CertificateDesigner";
 import { LiquidStatOrb } from "@/components/organizer/LiquidStatOrb";
 import { ComplianceDossier } from "@/components/organizer/ComplianceDossier";
+import { LeaderboardManager } from "@/components/organizer/LeaderboardManager";
+
+vi.mock("canvas-confetti", () => ({
+  default: vi.fn(),
+}));
 
 // Mock qrcode canvas/dataUrl calls in jsdom
 vi.mock("qrcode", () => ({
@@ -474,5 +479,71 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(headerRow?.className).not.toContain("max-w-7xl");
     expect(headerRow?.className).not.toContain("mx-auto");
     expect(container.innerHTML).not.toContain("font-fortnite");
+  });
+
+  it("renders redesigned LeaderboardManager with telemetry strip, podium cards, table, and finalize state", () => {
+    if (!window.matchMedia) {
+      window.matchMedia = (() =>
+        ({
+          matches: true,
+          media: "",
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          dispatchEvent: () => false,
+        }) as unknown as MediaQueryList) as typeof window.matchMedia;
+    }
+
+    const teamA = useStore.getState().registerTeam({
+      eventId: createdEventId,
+      teamName: "Nexus Protocol",
+      leaderName: "Aditya",
+      leaderEmail: "aditya@nitt.edu",
+      collegeName: "NIT Trichy",
+      members: [
+        { id: "m1", name: "Aditya", email: "aditya@nitt.edu", college: "NIT Trichy", role: "lead" },
+        { id: "m2", name: "Meera", email: "meera@nitt.edu", college: "NIT Trichy", role: "member" },
+      ],
+      paymentStatus: "free",
+    });
+    const teamB = useStore.getState().registerTeam({
+      eventId: createdEventId,
+      teamName: "Aura Vision",
+      leaderName: "Rohan",
+      leaderEmail: "rohan@iitm.ac.in",
+      collegeName: "IIT Madras",
+      members: [{ id: "m3", name: "Rohan", email: "rohan@iitm.ac.in", college: "IIT Madras", role: "lead" }],
+      paymentStatus: "free",
+    });
+
+    useStore.getState().submitScore({
+      eventId: createdEventId,
+      teamId: teamA.id,
+      teamName: teamA.teamName,
+      judgeName: "Dr. Rao",
+      scores: { r1: 92 },
+      feedback: "Strong architecture",
+    });
+    useStore.getState().submitScore({
+      eventId: createdEventId,
+      teamId: teamB.id,
+      teamName: teamB.teamName,
+      judgeName: "Dr. Rao",
+      scores: { r1: 84 },
+      feedback: "Clean prototype",
+    });
+
+    const { container } = render(<LeaderboardManager />);
+    expect(container.innerHTML).not.toContain("font-fortnite");
+    expect(screen.getByText(/Leaderboard & Final Standings/i)).toBeTruthy();
+    expect(screen.getByText("Evaluated Squads")).toBeTruthy();
+    expect(screen.getByText("All Evaluated Squads (2)")).toBeTruthy();
+    expect(screen.getAllByText(/Nexus Protocol/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /Finalize Leaderboard/i }));
+    expect(screen.getByText(/Top 3 Winners Locked/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Generate Winner Certificates \(3\)/i })).toBeTruthy();
   });
 });
