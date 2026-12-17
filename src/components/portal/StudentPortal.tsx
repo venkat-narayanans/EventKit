@@ -51,6 +51,7 @@ import { Phone, Notification, Badge } from "@/kit";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
 import { ParticipantAuthModal } from "./ParticipantAuthModal";
+import { StudentCommunityHub } from "./StudentCommunityHub";
 
 export const StudentPortal: React.FC = () => {
   const {
@@ -72,8 +73,8 @@ export const StudentPortal: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
-  // Tab inside selected event: "register" | "submit"
-  const [activeTab, setActiveTab] = useState<"register" | "submit">("register");
+  // Tab inside selected event: "register" | "submit" | "community"
+  const [activeTab, setActiveTab] = useState<"register" | "submit" | "community">("register");
 
   // Form registration state
   const [teamName, setTeamName] = useState("");
@@ -1381,11 +1382,11 @@ export const StudentPortal: React.FC = () => {
             </p>
           </div>
 
-          {/* Portal Tabs: Register vs Milestone Submit */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white p-1.5 text-sm self-start sm:self-auto shadow-xs">
+          {/* Portal Tabs: Register vs Milestone Submit vs Mentors & Team Finder */}
+          <div className="flex flex-wrap items-center rounded-xl border border-slate-200 bg-white p-1.5 text-sm self-start sm:self-auto shadow-xs gap-1">
             <button
               onClick={() => setActiveTab("register")}
-              className={`px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-lg transition ${
+              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition ${
                 activeTab === "register"
                   ? "bg-blue-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
@@ -1395,13 +1396,23 @@ export const StudentPortal: React.FC = () => {
             </button>
             <button
               onClick={() => setActiveTab("submit")}
-              className={`px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-lg transition ${
+              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition ${
                 activeTab === "submit"
                   ? "bg-blue-600 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              2. Phase Submissions ({eventPhases.length})
+              2. Submissions ({eventPhases.length})
+            </button>
+            <button
+              onClick={() => setActiveTab("community")}
+              className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition ${
+                activeTab === "community"
+                  ? "bg-[#0B1120] text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              3. Mentors &amp; Team Finder
             </button>
           </div>
         </div>
@@ -1883,6 +1894,16 @@ export const StudentPortal: React.FC = () => {
                   </div>
                 )}
               </div>
+            )}
+
+            {activeTab === "community" && (
+              <StudentCommunityHub
+                event={currentEvent}
+                enrolledTeams={myEnrolledEventTeams}
+                defaultName={currentParticipant?.name || leaderName}
+                defaultEmail={currentParticipant?.email || leaderEmail}
+                defaultCollege={currentParticipant?.college || collegeName}
+              />
             )}
           </div>
 

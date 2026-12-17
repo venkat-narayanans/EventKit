@@ -10,11 +10,14 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CertificateCanvasRenderer } from "@/components/organizer/CertificateCanvasRenderer";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
+  generateLinkedInCertificateUrl,
   renderCertificateToPngDataUrl,
   renderCertificateToSvg,
 } from "@/lib/certificate";
+import { buildCertificateVerifyUrl } from "@/lib/qr";
 import {
   ShieldCheck,
+  ShieldAlert,
   Award,
   Download,
   FileCode2,
@@ -25,6 +28,9 @@ import {
   Building,
   Calendar,
   Hash,
+  ExternalLink,
+  Share2,
+  Check,
 } from "lucide-react";
 
 export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) => {
@@ -34,6 +40,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
   const rawCode = decodeURIComponent(code || "").trim();
   const [lookupInput, setLookupInput] = useState(rawCode === "LOOKUP" ? "" : rawCode);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [cloudRecord, setCloudRecord] = useState<CertificateVerificationRecord | null>(null);
   const [isLookingUpCloud, setIsLookingUpCloud] = useState(false);
 
@@ -80,6 +87,8 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
           eventTitle: cloudRecord.eventTitle,
           batchType: cloudRecord.batchType,
           generatedAt: cloudRecord.issueDate,
+          revokedAt: cloudRecord.revokedAt,
+          revocationReason: cloudRecord.revocationReason,
           templateSnapshot: {
             eventId: cloudRecord.eventId,
             ...CERTIFICATE_TEMPLATES[0].config,
@@ -197,6 +206,30 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
         </div>
 
         {matchedCert ? (
+          matchedCert.revokedAt ? (
+            <div className="rounded-3xl border border-rose-200 bg-white p-8 sm:p-10 text-center space-y-4 shadow-sm max-w-xl mx-auto">
+              <div className="mx-auto h-12 w-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+                <ShieldAlert className="h-6 w-6" />
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-3 py-0.5 text-xs font-semibold text-rose-700">
+                Credential Revoked
+              </span>
+              <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900">
+                Certificate Revoked
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Credential <strong className="text-slate-900 tabular-nums">{matchedCert.recipient.certificateCode}</strong>{" "}
+                issued to <strong>{matchedCert.recipient.name}</strong> for{" "}
+                <strong>{matchedCert.eventTitle}</strong> was revoked on{" "}
+                {new Date(matchedCert.revokedAt).toLocaleDateString()}.
+              </p>
+              {matchedCert.revocationReason && (
+                <div className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-2 text-xs text-rose-800">
+                  Reason: {matchedCert.revocationReason}
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="space-y-6">
             <div className="rounded-3xl border border-emerald-200 bg-white p-6 sm:p-8 shadow-sm space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
@@ -205,7 +238,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     <ShieldCheck className="h-6 w-6" />
                   </div>
                   <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                       Cryptographically Verified Credential
                     </span>
                     <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900 uppercase mt-1">
@@ -215,6 +248,47 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={generateLinkedInCertificateUrl({
+                      certificateCode: matchedCert.recipient.certificateCode,
+                      eventName: matchedCert.eventTitle,
+                      institutionName: matchedCert.recipient.collegeName || "FESTRA",
+                      issueDate: matchedCert.recipient.issueDate,
+                      verificationUrl: buildCertificateVerifyUrl(
+                        matchedCert.recipient.certificateCode
+                      ),
+                    })}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A66C2] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#004182] transition shadow-sm"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Add to LinkedIn</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shareUrl = buildCertificateVerifyUrl(
+                        matchedCert.recipient.certificateCode
+                      );
+                      navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                      setLinkCopied(true);
+                      setTimeout(() => setLinkCopied(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    {linkCopied ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Link Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="h-3.5 w-3.5" />
+                        <span>Share Link</span>
+                      </>
+                    )}
+                  </button>
                   <button
                     onClick={handleDownloadPng}
                     disabled={isDownloading}
@@ -304,6 +378,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
               />
             </div>
           </div>
+          )
         ) : (
           <div className="rounded-3xl border border-amber-200 bg-white p-8 sm:p-12 text-center space-y-4 shadow-sm max-w-xl mx-auto">
             <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">

@@ -3,20 +3,24 @@ export type OrganizerSection =
   | "events"
   | "scanner"
   | "submissions"
+  | "mentors"
   | "judging"
   | "leaderboard"
   | "certificates"
   | "compliance"
+  | "sponsors"
   | "volunteers";
 
 const VALID_SECTIONS = new Set<OrganizerSection>([
   "events",
   "scanner",
   "submissions",
+  "mentors",
   "judging",
   "leaderboard",
   "certificates",
   "compliance",
+  "sponsors",
   "volunteers",
 ]);
 

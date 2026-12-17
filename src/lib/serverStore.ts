@@ -4,17 +4,28 @@ import path from "path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   CertificateVerificationRecord,
+  CheckpointScan,
   Event,
+  EventAlert,
+  EventCheckpoint,
+  JudgeAssignment,
   JudgeScore,
+  MatchmakingProfile,
+  MentorTicket,
   MilestoneSubmission,
   OrganizerAccount,
   ParticipantAccount,
+  QueuedOfflineScan,
   RegisteredTeam,
   RubricDimension,
+  SponsorBounty,
+  TeamJoinRequest,
   TeamMember,
   VolunteerPermission,
   VolunteerRoleId,
 } from "@/types";
+import { deduplicateAndMergeCheckpointScans } from "./checkpoints";
+import { buildJoinedMemberFromRequest, canAcceptTeamJoinRequest } from "./matchmaking";
 import {
   isValidEmail,
   stripControlChars,
@@ -42,6 +53,15 @@ export interface ServerWorkspaceState {
   organizers: OrganizerAccount[];
   participants: ParticipantAccount[];
   certificateIndex: CertificateVerificationRecord[];
+  checkpoints: EventCheckpoint[];
+  checkpointScans: CheckpointScan[];
+  judgeAssignments: JudgeAssignment[];
+  coiEnabledByEvent: Record<string, boolean>;
+  mentorTickets: MentorTicket[];
+  matchmakingProfiles: MatchmakingProfile[];
+  teamJoinRequests: TeamJoinRequest[];
+  sponsorBounties: SponsorBounty[];
+  eventAlerts: EventAlert[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -55,6 +75,15 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   organizers: [],
   participants: [],
   certificateIndex: [],
+  checkpoints: [],
+  checkpointScans: [],
+  judgeAssignments: [],
+  coiEnabledByEvent: {},
+  mentorTickets: [],
+  matchmakingProfiles: [],
+  teamJoinRequests: [],
+  sponsorBounties: [],
+  eventAlerts: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -96,6 +125,30 @@ function normalizeWorkspacePayload(
     certificateIndex: Array.isArray(parsed?.certificateIndex)
       ? parsed.certificateIndex
       : [],
+    checkpoints: Array.isArray(parsed?.checkpoints) ? parsed.checkpoints : [],
+    checkpointScans: Array.isArray(parsed?.checkpointScans)
+      ? parsed.checkpointScans
+      : [],
+    judgeAssignments: Array.isArray(parsed?.judgeAssignments)
+      ? parsed.judgeAssignments
+      : [],
+    coiEnabledByEvent:
+      parsed?.coiEnabledByEvent && typeof parsed.coiEnabledByEvent === "object"
+        ? parsed.coiEnabledByEvent
+        : {},
+    mentorTickets: Array.isArray(parsed?.mentorTickets)
+      ? parsed.mentorTickets
+      : [],
+    matchmakingProfiles: Array.isArray(parsed?.matchmakingProfiles)
+      ? parsed.matchmakingProfiles
+      : [],
+    teamJoinRequests: Array.isArray(parsed?.teamJoinRequests)
+      ? parsed.teamJoinRequests
+      : [],
+    sponsorBounties: Array.isArray(parsed?.sponsorBounties)
+      ? parsed.sponsorBounties
+      : [],
+    eventAlerts: Array.isArray(parsed?.eventAlerts) ? parsed.eventAlerts : [],
   };
 }
 
@@ -322,6 +375,13 @@ export function getOrganizerWorkspaceSnapshot(organizerId?: string): {
   rubrics: RubricDimension[];
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
+  checkpoints: EventCheckpoint[];
+  checkpointScans: CheckpointScan[];
+  judgeAssignments: JudgeAssignment[];
+  coiEnabledByEvent: Record<string, boolean>;
+  mentorTickets: MentorTicket[];
+  sponsorBounties: SponsorBounty[];
+  eventAlerts: EventAlert[];
   volunteers?: Array<Omit<OrganizerAccount, "password">>;
 } {
   const state = getServerWorkspace();
@@ -338,6 +398,13 @@ export function getOrganizerWorkspaceSnapshot(organizerId?: string): {
       rubrics: [],
       judgeScores: [],
       finalizedLeaderboards: {},
+      checkpoints: [],
+      checkpointScans: [],
+      judgeAssignments: [],
+      coiEnabledByEvent: {},
+      mentorTickets: [],
+      sponsorBounties: [],
+      eventAlerts: [],
     };
   }
 
@@ -422,6 +489,15 @@ export function getOrganizerWorkspaceSnapshot(organizerId?: string): {
       ? state.judgeScores.filter((j) => scopedEventIds.has(j.eventId))
       : [],
     finalizedLeaderboards,
+    checkpoints: state.checkpoints.filter((c) => scopedEventIds.has(c.eventId)),
+    checkpointScans: state.checkpointScans.filter((s) => scopedEventIds.has(s.eventId)),
+    judgeAssignments: canReadJudging
+      ? state.judgeAssignments.filter((a) => scopedEventIds.has(a.eventId))
+      : [],
+    coiEnabledByEvent: state.coiEnabledByEvent,
+    mentorTickets: state.mentorTickets.filter((t) => scopedEventIds.has(t.eventId)),
+    sponsorBounties: state.sponsorBounties.filter((b) => scopedEventIds.has(b.eventId)),
+    eventAlerts: state.eventAlerts.filter((a) => scopedEventIds.has(a.eventId)),
     ...(volunteers ? { volunteers } : {}),
   };
 }
@@ -1516,18 +1592,200 @@ export function upsertOAuthServerParticipant(data: {
   };
 }
 
+export function revokeServerCertificate(
+  certificateCode: string,
+  reason?: string
+): ServerWorkspaceState {
+  const normalized = (certificateCode || "").trim().toUpperCase();
+  const current = getServerWorkspace();
+  const nowIso = new Date().toISOString();
+  return saveState({
+    ...current,
+    certificateIndex: current.certificateIndex.map((c) =>
+      c.certificateCode.toUpperCase() === normalized
+        ? {
+            ...c,
+            revokedAt: reason === "__REINSTATE__" ? undefined : nowIso,
+            revocationReason:
+              reason === "__REINSTATE__" ? undefined : reason || "Revoked by organizer",
+          }
+        : c
+    ),
+  });
+}
+
+export function upsertServerCheckpoint(
+  checkpoint: EventCheckpoint
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.checkpoints.some((c) => c.id === checkpoint.id);
+  const next = exists
+    ? current.checkpoints.map((c) => (c.id === checkpoint.id ? checkpoint : c))
+    : [...current.checkpoints, checkpoint];
+  return saveState({ ...current, checkpoints: next });
+}
+
+export function deleteServerCheckpoint(checkpointId: string): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    checkpoints: current.checkpoints.filter((c) => c.id !== checkpointId),
+  });
+}
+
+export function syncServerCheckpointScans(
+  scans: Array<CheckpointScan | QueuedOfflineScan>
+): { state: ServerWorkspaceState; addedCount: number; skippedDuplicates: number } {
+  const current = getServerWorkspace();
+  const { merged, addedCount, skippedDuplicates } = deduplicateAndMergeCheckpointScans(
+    current.checkpointScans,
+    scans,
+    current.checkpoints
+  );
+  const saved = saveState({
+    ...current,
+    checkpointScans: merged,
+  });
+  return { state: saved, addedCount, skippedDuplicates };
+}
+
+export function setServerJudgeAssignments(
+  eventId: string,
+  assignments: JudgeAssignment[],
+  coiEnabled?: boolean
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    judgeAssignments: [
+      ...current.judgeAssignments.filter((a) => a.eventId !== eventId),
+      ...assignments,
+    ],
+    ...(typeof coiEnabled === "boolean"
+      ? {
+          coiEnabledByEvent: {
+            ...current.coiEnabledByEvent,
+            [eventId]: coiEnabled,
+          },
+        }
+      : {}),
+  });
+}
+
+export function upsertServerMentorTicket(ticket: MentorTicket): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.mentorTickets.some((t) => t.id === ticket.id);
+  const next = exists
+    ? current.mentorTickets.map((t) => (t.id === ticket.id ? { ...t, ...ticket } : t))
+    : [ticket, ...current.mentorTickets];
+  return saveState({ ...current, mentorTickets: next });
+}
+
+export function upsertServerMatchmakingProfile(
+  profile: MatchmakingProfile
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.matchmakingProfiles.some(
+    (p) =>
+      p.id === profile.id ||
+      (p.eventId === profile.eventId &&
+        p.email.toLowerCase() === profile.email.toLowerCase())
+  );
+  const next = exists
+    ? current.matchmakingProfiles.map((p) =>
+        p.id === profile.id ||
+        (p.eventId === profile.eventId &&
+          p.email.toLowerCase() === profile.email.toLowerCase())
+          ? profile
+          : p
+      )
+    : [profile, ...current.matchmakingProfiles];
+  return saveState({ ...current, matchmakingProfiles: next });
+}
+
+export function createServerJoinRequest(req: TeamJoinRequest): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    teamJoinRequests: [
+      req,
+      ...current.teamJoinRequests.filter(
+        (r) =>
+          !(
+            r.teamId === req.teamId &&
+            r.applicantEmail.toLowerCase() === req.applicantEmail.toLowerCase()
+          )
+      ),
+    ],
+  });
+}
+
+export function respondServerJoinRequest(
+  requestId: string,
+  status: "ACCEPTED" | "DECLINED"
+): { ok: boolean; error?: string; state: ServerWorkspaceState } {
+  const current = getServerWorkspace();
+  const target = current.teamJoinRequests.find((r) => r.id === requestId);
+  if (!target) return { ok: false, error: "Request not found.", state: current };
+
+  if (status === "ACCEPTED") {
+    const team = current.teams.find((t) => t.id === target.teamId);
+    const ev = current.events.find((e) => e.id === target.eventId);
+    if (!team || !ev) {
+      return { ok: false, error: "Team or event no longer exists.", state: current };
+    }
+    const guard = canAcceptTeamJoinRequest({
+      team,
+      event: ev,
+      applicantEmail: target.applicantEmail,
+    });
+    if (!guard.allowed) {
+      return { ok: false, error: guard.reason, state: current };
+    }
+    const joinedMember = buildJoinedMemberFromRequest(target);
+    const nextTeams = current.teams.map((t) =>
+      t.id === team.id ? { ...t, members: [...(t.members || []), joinedMember] } : t
+    );
+    const nextReqs = current.teamJoinRequests.map((r) =>
+      r.id === requestId ? { ...r, status } : r
+    );
+    return {
+      ok: true,
+      state: saveState({ ...current, teams: nextTeams, teamJoinRequests: nextReqs }),
+    };
+  }
+
+  const nextReqs = current.teamJoinRequests.map((r) =>
+    r.id === requestId ? { ...r, status } : r
+  );
+  return { ok: true, state: saveState({ ...current, teamJoinRequests: nextReqs }) };
+}
+
+export function upsertServerSponsorBounty(bounty: SponsorBounty): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const exists = current.sponsorBounties.some((b) => b.id === bounty.id);
+  const next = exists
+    ? current.sponsorBounties.map((b) => (b.id === bounty.id ? bounty : b))
+    : [bounty, ...current.sponsorBounties];
+  return saveState({ ...current, sponsorBounties: next });
+}
+
+export function deleteServerSponsorBounty(bountyId: string): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    sponsorBounties: current.sponsorBounties.filter((b) => b.id !== bountyId),
+  });
+}
+
+export function addServerEventAlert(alert: EventAlert): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    eventAlerts: [alert, ...current.eventAlerts.slice(0, 99)],
+  });
+}
+
 export function resetServerWorkspace(): void {
-  const empty: ServerWorkspaceState = {
-    events: [],
-    deletedEventIds: [],
-    teams: [],
-    submissions: [],
-    rubrics: [],
-    judgeScores: [],
-    finalizedLeaderboards: {},
-    organizers: [],
-    participants: [],
-    certificateIndex: [],
-  };
-  saveState(empty, "both");
+  saveState(EMPTY_WORKSPACE, "both");
 }

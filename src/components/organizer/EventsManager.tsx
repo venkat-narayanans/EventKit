@@ -9,6 +9,7 @@ import { Event } from "@/types";
 import { GateScannerModal } from "./GateScannerModal";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
+import { CheckpointManagerPanel } from "./CheckpointManagerPanel";
 import { LiquidStatOrb } from "./LiquidStatOrb";
 import {
   Menubar,
@@ -529,6 +530,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
       {/* ORGANIZER-MANAGED EVENT SUBMISSION PHASES */}
       {canManageEvents && <EventPhasesEditor event={openedEvent} />}
+
+      {/* MULTI-CHECKPOINT QR STATIONS */}
+      {(canManageEvents || canGateScan) && (
+        <CheckpointManagerPanel eventId={openedEvent.id} canEdit={canManageEvents} />
+      )}
 
       {/* REGISTERED TEAMS & NAME LIST (WITH LIVE GATE ATTENDANCE STATUS) */}
       {canViewNameList ? (

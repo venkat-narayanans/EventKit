@@ -17,9 +17,15 @@ import { CertificateDesigner } from "@/components/organizer/CertificateDesigner"
 import { LiquidStatOrb } from "@/components/organizer/LiquidStatOrb";
 import { ComplianceDossier } from "@/components/organizer/ComplianceDossier";
 import { LeaderboardManager } from "@/components/organizer/LeaderboardManager";
+import { MentorQueueManager } from "@/components/organizer/MentorQueueManager";
+import { VerifyCertificateClient } from "@/components/verify/VerifyCertificateClient";
 
 vi.mock("canvas-confetti", () => ({
   default: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
 // Mock qrcode canvas/dataUrl calls in jsdom
@@ -177,12 +183,22 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.change(input, { target: { value: signedPayload } });
     fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
 
-    expect(screen.getByText(/Present Marked: Vertex Labs/i)).toBeTruthy();
+    expect(screen.getByText(/(Main Entry Verified|Present Marked): Vertex Labs/i)).toBeTruthy();
 
     const updatedTeam = useStore.getState().teams.find((t) => t.id === team.id)!;
     expect(updatedTeam.checkedIn).toBe(true);
     const members = getNormalizedTeamMembers(updatedTeam);
     expect(members.every((m) => m.present === true)).toBe(true);
+
+    // Independent checkpoint scan (Day 1 Lunch) + duplicate scan blocking
+    fireEvent.click(screen.getByRole("button", { name: /Day 1 Lunch/i }));
+    fireEvent.change(input, { target: { value: signedPayload } });
+    fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
+    expect(screen.getByText(/Day 1 Lunch Verified: Vertex Labs/i)).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: signedPayload } });
+    fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
+    expect(screen.getByText(/Already Claimed \(Day 1 Lunch\): Vertex Labs/i)).toBeTruthy();
   });
 
   it("StudentPortal registers a squad and immediately displays an accessible Admit Pass", () => {
@@ -546,5 +562,70 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.click(screen.getByRole("button", { name: /Finalize Leaderboard/i }));
     expect(screen.getByText(/Top 3 Winners Locked/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Generate Winner Certificates \(3\)/i })).toBeTruthy();
+  });
+
+  it("renders MentorQueueManager lifecycle, VerifyCertificateClient states, and NAAC report cleanly", () => {
+    // 1. Mentor Queue: create ticket -> Claim -> Mark Resolved
+    useStore.getState().createMentorTicket({
+      eventId: createdEventId,
+      teamId: "t-help",
+      teamName: "Solaris Squad",
+      tableLocation: "Table C-4",
+      topicTag: "Backend & APIs",
+      description: "Need help with Supabase RLS policy",
+    });
+
+    render(<MentorQueueManager />);
+    expect(screen.getByText("Solaris Squad")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Claim Ticket/i }));
+    expect(screen.getAllByText("CLAIMED").length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole("button", { name: /Mark Resolved/i }));
+    expect(screen.getAllByText("RESOLVED").length).toBeGreaterThanOrEqual(2);
+    cleanup();
+
+    // 2. VerifyCertificateClient: valid, revoked, and nonexistent states without login
+    useStore.getState().logout();
+    useStore.getState().generateAllCertificates(
+      createdEventId,
+      [
+        {
+          id: "r-ver",
+          name: "Priya Nair",
+          email: "priya@iit.edu",
+          teamName: "Solaris Squad",
+          collegeName: "IIT Madras",
+          awardRole: "Participant",
+          certificateCode: "FST-VER-1001",
+          verificationHash: "abc12345hash",
+          issueDate: "2026-12-17",
+          source: "registration",
+        },
+      ],
+      "Campus Hackathon"
+    );
+
+    render(<VerifyCertificateClient code="FST-VER-1001" />);
+    expect(screen.getByText(/Cryptographically Verified Credential/i)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Add to LinkedIn/i })).toBeTruthy();
+    cleanup();
+
+    useStore.getState().revokeCertificate("FST-VER-1001", "Withdrawn by committee");
+    render(<VerifyCertificateClient code="FST-VER-1001" />);
+    expect(screen.getByRole("heading", { name: /Certificate Revoked/i })).toBeTruthy();
+    expect(screen.getByText(/Withdrawn by committee/i)).toBeTruthy();
+    cleanup();
+
+    render(<VerifyCertificateClient code="NONEXISTENT-999" />);
+    expect(screen.getByText(/Certificate Not Found in Registry/i)).toBeTruthy();
+    cleanup();
+
+    // 3. ComplianceDossier renders checkpoint & mentor totals with zero undefined/null
+    useStore.getState().loginAccount("coord@nitt.edu", "Password123");
+    useStore.getState().setSelectedEventId(createdEventId);
+    const { container } = render(<ComplianceDossier />);
+    expect(container.textContent).not.toContain("undefined");
+    expect(container.textContent).not.toContain("null");
+    expect(screen.getByText(/Checkpoint Verification Totals/i)).toBeTruthy();
+    expect(screen.getByText(/Mentor Helpdesk Support Metrics/i)).toBeTruthy();
   });
 });

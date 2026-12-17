@@ -1,16 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useStore, getOrganizerEvents, getEventPhases, getNormalizedTeamMembers } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
 import { normalizeJudgeScores, aggregateTeamRankings } from "@/lib/normalization";
+import { computeMentorQueueMetrics } from "@/lib/matchmaking";
+import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   GraduationCap,
   Award,
   Printer,
   ShieldCheck,
+  FileDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   Menubar,
@@ -55,11 +59,26 @@ export const ComplianceDossier: React.FC = () => {
     judgeScores,
     generatedCertificates,
     finalizedLeaderboards,
+    checkpoints,
+    checkpointScans,
+    mentorTickets,
     selectedEventId,
     setSelectedEventId,
     currentUser,
     setActiveSection,
   } = useStore();
+
+  const [showCustomizeDrawer, setShowCustomizeDrawer] = useState(false);
+  const [narrativeSummary, setNarrativeSummary] = useState("");
+  const [resourcePersonBio, setResourcePersonBio] = useState("");
+  const [geoPhotoNote, setGeoPhotoNote] = useState("");
+  const [sections, setSections] = useState({
+    institutions: true,
+    checkpoints: true,
+    mentorHelpdesk: true,
+    phases: true,
+    meritAudit: true,
+  });
 
   const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
@@ -92,6 +111,11 @@ export const ComplianceDossier: React.FC = () => {
   const eventRubrics = rubrics.filter((r) => r.eventId === currentEvent.id);
   const eventScores = judgeScores.filter((s) => s.eventId === currentEvent.id);
   const eventCerts = generatedCertificates.filter((c) => c.eventId === currentEvent.id);
+  const eventCheckpoints = checkpoints.filter((c) => c.eventId === currentEvent.id);
+  const eventScans = checkpointScans.filter((s) => s.eventId === currentEvent.id);
+  const eventMentorMetrics = computeMentorQueueMetrics(
+    mentorTickets.filter((t) => t.eventId === currentEvent.id)
+  );
   const phases = getEventPhases(currentEvent);
   const isFinalized = Boolean(finalizedLeaderboards[currentEvent.id]);
 
@@ -158,6 +182,31 @@ export const ComplianceDossier: React.FC = () => {
     setTimeout(cleanup, 1500);
   };
 
+  const handleExportWordDoc = () => {
+    const node = document.getElementById("festra-naac-dossier");
+    const bodyHtml = node ? node.innerHTML : "";
+    const docHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${currentEvent.title} — NAAC & IQAC Report</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; line-height: 1.45; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 11px; text-align: left; }
+  th { background: #f1f5f9; }
+</style>
+</head>
+<body>${bodyHtml}</body>
+</html>`;
+    void saveOrShareGeneratedFile({
+      filename: `${dossierRef}_${currentEvent.title.replace(/[^a-zA-Z0-9]+/g, "_")}_Report.doc`,
+      textContent: docHtml,
+      mimeType: "application/msword",
+      shareTitle: `${currentEvent.title} — NAAC Report`,
+    });
+  };
+
   return (
     <div className="space-y-4 py-2 sm:py-4 max-w-[920px] mx-auto print:max-w-none print:w-full print:py-0 print:space-y-0">
       {/* Screen Toolbar — Hidden cleanly during Print / PDF Export */}
@@ -191,6 +240,18 @@ export const ComplianceDossier: React.FC = () => {
           <Menubar>
             <MenubarMenu>
               <MenubarTrigger className="whitespace-nowrap gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
+                <span>Configure Sections</span>
+              </MenubarTrigger>
+              <MenubarContent align="end">
+                <MenubarItem onSelect={() => setShowCustomizeDrawer((v) => !v)}>
+                  <SlidersHorizontal className="h-4 w-4 text-blue-600" />
+                  <span>{showCustomizeDrawer ? "Hide Narrative & Toggles" : "Customize Report & Narrative"}</span>
+                </MenubarItem>
+              </MenubarContent>
+            </MenubarMenu>
+            <MenubarMenu>
+              <MenubarTrigger className="whitespace-nowrap gap-1.5">
                 <Printer className="h-3.5 w-3.5 text-blue-600" />
                 <span>Print / Export</span>
               </MenubarTrigger>
@@ -198,6 +259,10 @@ export const ComplianceDossier: React.FC = () => {
                 <MenubarItem onSelect={handlePrint}>
                   <Printer className="h-4 w-4 text-blue-600" />
                   <span>Print Complete A4 Report / PDF</span>
+                </MenubarItem>
+                <MenubarItem onSelect={handleExportWordDoc}>
+                  <FileDown className="h-4 w-4 text-emerald-600" />
+                  <span>Export Accreditation Report (.doc)</span>
                 </MenubarItem>
                 {canCertificates && (
                   <>
@@ -213,6 +278,72 @@ export const ComplianceDossier: React.FC = () => {
           </Menubar>
         </div>
       </div>
+
+      {/* Screen-Only Report Customizer & Narrative Panel */}
+      {showCustomizeDrawer && (
+        <div className="rounded-xl border border-blue-200 bg-white p-4 sm:p-5 space-y-4 shadow-xs text-xs print:hidden">
+          <div className="font-bold text-[#0B1120]">
+            Toggle Accreditation Sections &amp; Optional Narrative Fields
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["institutions", "Institutions Table"],
+                ["checkpoints", "Checkpoint Breakdown"],
+                ["mentorHelpdesk", "Mentor Helpdesk Stats"],
+                ["phases", "Milestones & Guidelines"],
+                ["meritAudit", "Rubric & Merit Audit"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSections((prev) => ({ ...prev, [key]: !prev[key] }))}
+                className={`rounded-lg border px-3 py-1.5 font-semibold transition ${
+                  sections[key]
+                    ? "border-blue-600 bg-blue-50 text-blue-700"
+                    : "border-slate-200 bg-slate-50 text-slate-500"
+                }`}
+              >
+                {sections[key] ? "✓ " : ""}{label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="font-semibold text-slate-700 block">Event Narrative Summary (Optional)</label>
+              <textarea
+                rows={2}
+                value={narrativeSummary}
+                onChange={(e) => setNarrativeSummary(e.target.value)}
+                placeholder="Objectives, key engineering themes, and student outcomes..."
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 block">Resource Person / Chief Guest Bio (Optional)</label>
+              <textarea
+                rows={2}
+                value={resourcePersonBio}
+                onChange={(e) => setResourcePersonBio(e.target.value)}
+                placeholder="Name, designation, organization of chief guest / jury chair..."
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-slate-700 block">Geo-Tagged Venue Evidence Note (Optional)</label>
+              <textarea
+                rows={2}
+                value={geoPhotoNote}
+                onChange={(e) => setGeoPhotoNote(e.target.value)}
+                placeholder="e.g. GPS Coordinates & Photo Archive Ref ID..."
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Official Institutional A4 Report Sheet */}
       <article
@@ -411,7 +542,77 @@ export const ComplianceDossier: React.FC = () => {
           </div>
         </section>
 
+        {/* Optional Narrative Summary & Guest Bio (renders cleanly even if blank) */}
+        {(narrativeSummary.trim() || resourcePersonBio.trim() || geoPhotoNote.trim()) && (
+          <section className="space-y-1.5 break-inside-avoid border border-slate-300 bg-slate-50/50 p-3 text-[11px]">
+            <div className="font-bold text-slate-900 uppercase tracking-wide text-[10px]">
+              Qualitative Summary &amp; Evidence Notes
+            </div>
+            {narrativeSummary.trim() && (
+              <p className="text-slate-700 leading-relaxed">
+                <strong>Summary:</strong> {narrativeSummary.trim()}
+              </p>
+            )}
+            {resourcePersonBio.trim() && (
+              <p className="text-slate-700 leading-relaxed">
+                <strong>Resource Person / Guest:</strong> {resourcePersonBio.trim()}
+              </p>
+            )}
+            {geoPhotoNote.trim() && (
+              <p className="text-slate-700 leading-relaxed">
+                <strong>Geo-Tagged Event Evidence:</strong> {geoPhotoNote.trim()}
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* Checkpoint & Mentor Telemetry Strip (when toggled) */}
+        {(sections.checkpoints && eventCheckpoints.length > 0) || sections.mentorHelpdesk ? (
+          <section className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 text-[11px] break-inside-avoid">
+            {sections.checkpoints && eventCheckpoints.length > 0 && (
+              <div className="border border-slate-300 p-3 space-y-1">
+                <div className="font-bold text-slate-800 uppercase text-[10px]">
+                  Checkpoint Verification Totals
+                </div>
+                <div className="space-y-0.5 text-slate-700 tabular-nums">
+                  {eventCheckpoints.map((cp) => {
+                    const count = eventScans.filter((s) => s.checkpointId === cp.id).length;
+                    return (
+                      <div key={cp.id} className="flex justify-between">
+                        <span>{cp.name}</span>
+                        <strong>{count} verified claims</strong>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {sections.mentorHelpdesk && (
+              <div className="border border-slate-300 p-3 space-y-1">
+                <div className="font-bold text-slate-800 uppercase text-[10px]">
+                  Mentor Helpdesk Support Metrics
+                </div>
+                <div className="space-y-0.5 text-slate-700 tabular-nums">
+                  <div className="flex justify-between">
+                    <span>Total Helpdesk Tickets</span>
+                    <strong>{eventMentorMetrics.total}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Resolved Tickets</span>
+                    <strong>{eventMentorMetrics.resolvedCount}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Average Resolution Time</span>
+                    <strong>{eventMentorMetrics.avgResolutionMinutes} min</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        ) : null}
+
         {/* 5. Participating Higher Education Institutions Table */}
+        {sections.institutions && (
         <section className="space-y-1.5">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
             4. Institution-Wise Participation &amp; Gate Attendance Summary
@@ -496,9 +697,10 @@ export const ComplianceDossier: React.FC = () => {
             )}
           </table>
         </section>
+        )}
 
         {/* 6. Program Milestones & Evaluation Phases */}
-        {(phases.length > 0 || (currentEvent.rules && currentEvent.rules.length > 0)) && (
+        {sections.phases && (phases.length > 0 || (currentEvent.rules && currentEvent.rules.length > 0)) && (
           <section className="space-y-1.5 break-inside-avoid">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
               5. Program Structure, Milestones &amp; Compliance Guidelines
@@ -559,7 +761,7 @@ export const ComplianceDossier: React.FC = () => {
         )}
 
         {/* 7. Jury Rubrics & Merit Audit Summary */}
-        {(eventRubrics.length > 0 || meritRankings.length > 0) && (
+        {sections.meritAudit && (eventRubrics.length > 0 || meritRankings.length > 0) && (
           <section className="space-y-1.5 break-inside-avoid">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
               6. Rubric Calibration &amp; Normalized Merit Audit (Z-Score Method)

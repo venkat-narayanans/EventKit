@@ -35,6 +35,14 @@ const SubmissionsManager = dynamic(
   () => import("@/components/organizer/SubmissionsManager").then((m) => m.SubmissionsManager),
   { ssr: false }
 );
+const MentorQueueManager = dynamic(
+  () => import("@/components/organizer/MentorQueueManager").then((m) => m.MentorQueueManager),
+  { ssr: false }
+);
+const SponsorAlertsManager = dynamic(
+  () => import("@/components/organizer/SponsorAlertsManager").then((m) => m.SponsorAlertsManager),
+  { ssr: false }
+);
 const JudgingRubricsStudio = dynamic(
   () => import("@/components/organizer/JudgingRubricsStudio").then((m) => m.JudgingRubricsStudio),
   { ssr: false }
@@ -154,10 +162,19 @@ export const HomeClient: React.FC<HomeClientProps> = ({
             setViewMode("portal");
           }
         } else if (data.role === "organizer" && data.organizer) {
+          const parsedLoc = parseAppLocation(
+            window.location.pathname,
+            window.location.search,
+            initialView,
+            initialEventId
+          );
+          const shouldNavigate =
+            oauthRole === "organizer" ||
+            (!currentUser && parsedLoc.viewMode === "landing");
           setOrganizerSession(
             data.organizer,
             data.organizerWorkspace,
-            Boolean(oauthRole === "organizer" || !currentUser)
+            shouldNavigate
           );
         }
 
@@ -334,10 +351,12 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               )}
               {activeSection === "scanner" && <GateScannerPage />}
               {activeSection === "submissions" && <SubmissionsManager />}
+              {activeSection === "mentors" && <MentorQueueManager />}
               {activeSection === "judging" && <JudgingRubricsStudio />}
               {activeSection === "leaderboard" && <LeaderboardManager />}
               {activeSection === "certificates" && <CertificateDesigner />}
               {activeSection === "compliance" && <ComplianceDossier />}
+              {activeSection === "sponsors" && <SponsorAlertsManager />}
               {activeSection === "volunteers" && <VolunteersManager />}
             </div>
           </div>

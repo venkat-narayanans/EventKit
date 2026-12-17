@@ -42,8 +42,10 @@ const ROLE_ORDER: VolunteerRoleId[] = [
   "registration_desk",
   "gate_only",
   "submissions_desk",
+  "mentor_desk",
   "judging_panel",
   "certificate_desk",
+  "sponsor_desk",
   "custom",
 ];
 

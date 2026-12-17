@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
+import { calculateWeightedScore } from "@/lib/normalization";
+import { canJudgeAccessTeam, generateRoundRobinAssignments } from "@/lib/judgingAccess";
 import {
   FileCheck2,
   Sliders,
@@ -16,6 +18,10 @@ import {
   Globe,
   Sparkles,
   ArrowRight,
+  ShieldAlert,
+  Users,
+  Shuffle,
+  Minus,
 } from "lucide-react";
 import {
   Menubar,
@@ -35,6 +41,11 @@ export const JudgingRubricsStudio: React.FC = () => {
     submissions,
     judgeScores,
     submitScore,
+    judgeAssignments,
+    coiEnabledByEvent,
+    setEventJudgeAssignments,
+    toggleEventCoi,
+    volunteers,
     selectedEventId,
     events,
     setActiveSection,
@@ -46,21 +57,54 @@ export const JudgingRubricsStudio: React.FC = () => {
   const eventRubrics = rubrics.filter((r) => r.eventId === currentEvent?.id);
   const eventTeams = teams.filter((t) => t.eventId === currentEvent?.id);
   const stationRole = loadLocalStationState().role;
+  const canManageEvents = hasPermission(currentUser, "manage_events", stationRole);
   const canLeaderboard = hasPermission(currentUser, "leaderboard", stationRole);
   const canSubmissions = hasPermission(currentUser, "submissions", stationRole);
   const canCertificates = hasPermission(currentUser, "certificates", stationRole);
 
-  // Mobile view tab toggle: "rubrics" vs "scoring"
+  // Mobile view tab toggle: "rubrics" vs "scoring" vs "assignments"
   const [mobileTab, setMobileTab] = useState<"rubrics" | "scoring">("scoring");
+  const [showAssignmentsPanel, setShowAssignmentsPanel] = useState(false);
 
   // Rubric creator state
   const [newRubricName, setNewRubricName] = useState("");
   const [newRubricDesc, setNewRubricDesc] = useState("");
   const [newRubricWeight, setNewRubricWeight] = useState(25);
 
+  // Filter eligible vs COI/unassigned teams for the active judge
+  const accessibleTeams = useMemo(() => {
+    if (!currentEvent) return [];
+    return eventTeams.filter(
+      (t) =>
+        canJudgeAccessTeam({
+          user: currentUser,
+          eventId: currentEvent.id,
+          team: t,
+          assignments: judgeAssignments,
+        }).allowed
+    );
+  }, [eventTeams, currentEvent, currentUser, judgeAssignments]);
+
+  const blockedTeams = useMemo(() => {
+    if (!currentEvent) return [];
+    return eventTeams
+      .map((t) => ({
+        team: t,
+        access: canJudgeAccessTeam({
+          user: currentUser,
+          eventId: currentEvent.id,
+          team: t,
+          assignments: judgeAssignments,
+        }),
+      }))
+      .filter((entry) => !entry.access.allowed);
+  }, [eventTeams, currentEvent, currentUser, judgeAssignments]);
+
   // Judge scoring state
-  const [selectedTeamId, setSelectedTeamId] = useState(eventTeams[0]?.id || "");
-  const [judgeName, setJudgeName] = useState("");
+  const [selectedTeamId, setSelectedTeamId] = useState(accessibleTeams[0]?.id || "");
+  const [judgeName, setJudgeName] = useState(
+    currentUser?.accountRole === "volunteer" ? currentUser.name : ""
+  );
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState("");
   const [isScoreSaved, setIsScoreSaved] = useState(false);
@@ -75,14 +119,54 @@ export const JudgingRubricsStudio: React.FC = () => {
   }
 
   const totalWeight = eventRubrics.reduce((acc, r) => acc + r.weightPercentage, 0);
-  const selectedTeam = eventTeams.find((t) => t.id === selectedTeamId) || eventTeams[0];
+  const selectedTeam =
+    accessibleTeams.find((t) => t.id === selectedTeamId) || accessibleTeams[0];
   const teamSubmission = submissions.find((s) => s.teamId === selectedTeam?.id);
+  const coiEnabled = coiEnabledByEvent[currentEvent.id] ?? true;
+  const eventAssignments = judgeAssignments.filter((a) => a.eventId === currentEvent.id);
 
-  // Compute live weighted score
-  const computedTotal = eventRubrics.reduce((acc, r) => {
-    const val = scores[r.id] ?? 8;
-    return acc + (val / r.maxPoints) * r.weightPercentage;
-  }, 0);
+  // Compute live weighted score via shared normalization helper
+  const defaultScoreMap: Record<string, number> = {};
+  eventRubrics.forEach((r) => {
+    defaultScoreMap[r.id] = scores[r.id] ?? 8;
+  });
+  const computedTotal = calculateWeightedScore(defaultScoreMap, eventRubrics);
+
+  const handleRoundRobinAssign = () => {
+    const judgeVolunteers = volunteers.filter(
+      (v) =>
+        v.active !== false &&
+        (v.assignedPermissions?.includes("judging") || v.volunteerRole === "judging_panel")
+    );
+    const judgePool = [
+      ...(judgeVolunteers.length > 0
+        ? judgeVolunteers.map((v) => ({
+            id: v.id,
+            name: v.name,
+            email: v.email,
+            institution: v.institution,
+          }))
+        : []),
+      ...(currentUser
+        ? [
+            {
+              id: currentUser.id,
+              name: currentUser.name,
+              email: currentUser.email,
+              institution: currentUser.institution,
+            },
+          ]
+        : []),
+    ];
+    const generated = generateRoundRobinAssignments({
+      eventId: currentEvent.id,
+      judges: judgePool,
+      teams: eventTeams,
+      enableCoiCheck: coiEnabled,
+      teamsPerJudge: Math.min(2, judgePool.length),
+    });
+    setEventJudgeAssignments(currentEvent.id, generated, coiEnabled);
+  };
 
   const handleAddRubric = (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,12 +185,19 @@ export const JudgingRubricsStudio: React.FC = () => {
   };
 
   const handleScoreChange = (rubricId: string, val: number) => {
-    setScores((prev) => ({ ...prev, [rubricId]: val }));
+    const clamped = Math.min(10, Math.max(0, Number(val.toFixed(1))));
+    setScores((prev) => ({ ...prev, [rubricId]: clamped }));
   };
 
-  const handleSaveEvaluation = (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveEvaluationCore = (advanceNext: boolean) => {
     if (!selectedTeam) return;
+    const access = canJudgeAccessTeam({
+      user: currentUser,
+      eventId: currentEvent.id,
+      team: selectedTeam,
+      assignments: judgeAssignments,
+    });
+    if (!access.allowed) return;
 
     const finalScores: Record<string, number> = {};
     eventRubrics.forEach((r) => {
@@ -117,13 +208,28 @@ export const JudgingRubricsStudio: React.FC = () => {
       eventId: currentEvent.id,
       teamId: selectedTeam.id,
       teamName: selectedTeam.teamName,
-      judgeName,
+      judgeName: judgeName.trim() || currentUser?.name || "Jury Panel",
       scores: finalScores,
       feedback,
     });
 
     setIsScoreSaved(true);
     setTimeout(() => setIsScoreSaved(false), 2500);
+
+    if (advanceNext && accessibleTeams.length > 1) {
+      const idx = accessibleTeams.findIndex((t) => t.id === selectedTeam.id);
+      const nextTeam = accessibleTeams[(idx + 1) % accessibleTeams.length];
+      if (nextTeam) {
+        setSelectedTeamId(nextTeam.id);
+        setScores({});
+        setFeedback("");
+      }
+    }
+  };
+
+  const handleSaveEvaluation = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveEvaluationCore(false);
   };
 
   return (
@@ -139,8 +245,23 @@ export const JudgingRubricsStudio: React.FC = () => {
           </p>
         </div>
 
-        {(canLeaderboard || canSubmissions || canCertificates) && (
-          <Menubar className="self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {canManageEvents && (
+            <button
+              type="button"
+              onClick={() => setShowAssignmentsPanel((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                showAssignmentsPanel
+                  ? "border-blue-600 bg-blue-50 text-blue-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5 text-blue-600" />
+              <span>Assignments &amp; COI ({eventAssignments.length})</span>
+            </button>
+          )}
+          {(canLeaderboard || canSubmissions || canCertificates) && (
+            <Menubar className="self-start sm:self-auto">
             <MenubarMenu>
               <MenubarTrigger>
                 <Trophy className="h-3.5 w-3.5 text-amber-500" />
@@ -168,8 +289,92 @@ export const JudgingRubricsStudio: React.FC = () => {
               </MenubarContent>
             </MenubarMenu>
           </Menubar>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* ORGANIZER PANEL: JUDGE ASSIGNMENTS & CONFLICT-OF-INTEREST GUARD */}
+      {canManageEvents && showAssignmentsPanel && (
+        <div className="rounded-2xl border border-blue-200 bg-white p-5 space-y-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-[#0B1120] flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4 text-blue-700" />
+                <span>Judge Assignments &amp; Conflict-of-Interest (COI) Filter</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Automatically distributes judges across teams and blocks scoring if judge &amp; squad share an institution or email domain.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleEventCoi(currentEvent.id, !coiEnabled)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  coiEnabled
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-slate-200 bg-slate-50 text-slate-600"
+                }`}
+              >
+                COI Guard: {coiEnabled ? "Enabled" : "Off"}
+              </button>
+              <button
+                type="button"
+                onClick={handleRoundRobinAssign}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                <span>Auto Round-Robin Assign</span>
+              </button>
+            </div>
+          </div>
+
+          {eventAssignments.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No panel assignments generated yet. Click <strong>Auto Round-Robin Assign</strong> to pair judges with squads cleanly.
+            </p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+              {eventAssignments.map((a) => {
+                const tm = eventTeams.find((t) => t.id === a.teamId);
+                return (
+                  <div
+                    key={a.id}
+                    className={`rounded-xl border p-3 flex items-center justify-between gap-2 ${
+                      a.isConflictBlocked
+                        ? "border-rose-200 bg-rose-50/70"
+                        : "border-slate-200 bg-slate-50/60"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">
+                        {tm?.teamName || a.teamId}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">
+                        Judge: {a.judgeName}
+                      </div>
+                      {a.isConflictBlocked && (
+                        <div className="text-[10px] font-semibold text-rose-700">
+                          COI Blocked: {a.conflictReason}
+                        </div>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        a.isConflictBlocked
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-emerald-100 text-emerald-700"
+                      }`}
+                    >
+                      {a.isConflictBlocked ? "Blocked" : "Assigned"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Mobile Tab Switcher */}
       <div className="flex lg:hidden rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs">
@@ -326,19 +531,28 @@ export const JudgingRubricsStudio: React.FC = () => {
             )}
 
             <form onSubmit={handleSaveEvaluation} className="space-y-4 text-xs">
+              {blockedTeams.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+                  <span>
+                    {blockedTeams.length} squad(s) hidden due to Judge Assignment / Conflict-of-Interest guard.
+                  </span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-slate-700 font-medium">Select Squad</label>
+                  <label className="text-slate-700 font-medium">Select Assigned Squad</label>
                   <select
-                    value={selectedTeamId}
+                    value={selectedTeam?.id || ""}
                     onChange={(e) => setSelectedTeamId(e.target.value)}
-                    disabled={eventTeams.length === 0}
+                    disabled={accessibleTeams.length === 0}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
                   >
-                    {eventTeams.length === 0 ? (
-                      <option value="">No registered squads yet</option>
+                    {accessibleTeams.length === 0 ? (
+                      <option value="">No eligible squads assigned</option>
                     ) : (
-                      eventTeams.map((t) => (
+                      accessibleTeams.map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.teamName} ({t.collegeName})
                         </option>
@@ -401,6 +615,35 @@ export const JudgingRubricsStudio: React.FC = () => {
 
               {/* Rubric Sliders with Large Touch Targets */}
               <div className="space-y-3 pt-1">
+                {eventRubrics.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-4 text-center space-y-2">
+                    <p className="text-xs text-slate-600">
+                      No rubric criteria configured yet for {currentEvent.title}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        [
+                          { name: "Technical Execution", desc: "Code quality, stability & live demo", w: 40 },
+                          { name: "Innovation & Problem Fit", desc: "Originality and real campus impact", w: 30 },
+                          { name: "UI/UX & Pitch Clarity", desc: "Design craft and clear explanation", w: 30 },
+                        ].forEach((preset) =>
+                          addRubric({
+                            eventId: currentEvent.id,
+                            name: preset.name,
+                            description: preset.desc,
+                            weightPercentage: preset.w,
+                            maxPoints: 10,
+                          })
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Load Standard Hackathon Rubrics (100%)</span>
+                    </button>
+                  </div>
+                )}
                 {eventRubrics.map((r) => {
                   const currentVal = scores[r.id] ?? 8;
                   return (
@@ -410,9 +653,27 @@ export const JudgingRubricsStudio: React.FC = () => {
                           <span className="text-sm font-bold text-blue-950">{r.name}</span>
                           <span className="ml-2 text-slate-500 text-[11px]">({r.weightPercentage}%)</span>
                         </div>
-                        <span className="text-lg font-extrabold text-blue-600">
-                          {currentVal} <span className="text-xs font-sans text-slate-400">/ 10</span>
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleScoreChange(r.id, currentVal - 0.5)}
+                            aria-label={`Decrease ${r.name}`}
+                            className="h-8 w-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="min-w-[54px] text-center text-base font-extrabold text-blue-600 tabular-nums">
+                            {currentVal} <span className="text-xs font-sans text-slate-400">/ 10</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleScoreChange(r.id, currentVal + 0.5)}
+                            aria-label={`Increase ${r.name}`}
+                            className="h-8 w-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
 
                       <input
@@ -440,12 +701,26 @@ export const JudgingRubricsStudio: React.FC = () => {
                 />
               </div>
 
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-blue-600 py-3.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
-              >
-                Submit Scorecard &amp; Update Leaderboard
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="submit"
+                  disabled={!selectedTeam}
+                  className="flex-1 rounded-xl bg-blue-600 py-3.5 px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition shadow-sm min-h-[44px]"
+                >
+                  Submit Scorecard
+                </button>
+                {accessibleTeams.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={!selectedTeam}
+                    onClick={() => saveEvaluationCore(true)}
+                    className="sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B1120] py-3.5 px-5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50 transition shadow-sm min-h-[44px]"
+                  >
+                    <span>Save &amp; Next Team</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
             </form>
           </div>
         </div>

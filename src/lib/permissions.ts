@@ -58,6 +58,16 @@ export const ALL_VOLUNTEER_PERMISSIONS: PermissionMeta[] = [
     label: "NAAC Compliance Dossier",
     description: "View and export institutional IQAC / NAAC event reports.",
   },
+  {
+    id: "mentor_queue",
+    label: "Mentor Helpdesk Queue",
+    description: "Claim, assist, and resolve live participant mentor support tickets.",
+  },
+  {
+    id: "sponsor_portal",
+    label: "Sponsor Bounties & Alerts",
+    description: "Manage sponsor tracks, bounties, and broadcast event alerts.",
+  },
 ];
 
 export interface VolunteerRolePreset {
@@ -103,6 +113,20 @@ export const VOLUNTEER_ROLE_PRESETS: Record<VolunteerRoleId, VolunteerRolePreset
     shortLabel: "Cert Desk",
     description: "Manage Certificate Studio, winner certificates, and NAAC compliance dossiers.",
     permissions: ["certificates", "leaderboard", "naac_dossier"],
+  },
+  mentor_desk: {
+    id: "mentor_desk",
+    label: "Mentor Helpdesk Staff",
+    shortLabel: "Mentor Desk",
+    description: "Strictly scoped to Mentor Queue tickets, claiming teams, and marking tickets resolved.",
+    permissions: ["mentor_queue"],
+  },
+  sponsor_desk: {
+    id: "sponsor_desk",
+    label: "Sponsor Partner Portal",
+    shortLabel: "Sponsor Portal",
+    description: "Upload sponsor bounties, inspect track submissions, and export track metrics.",
+    permissions: ["sponsor_portal", "submissions"],
   },
   custom: {
     id: "custom",
@@ -199,6 +223,9 @@ export function getAllowedSections(
   if (perms.has("submissions")) {
     sections.push("submissions");
   }
+  if (perms.has("mentor_queue")) {
+    sections.push("mentors");
+  }
   if (perms.has("judging")) {
     sections.push("judging");
   }
@@ -210,6 +237,9 @@ export function getAllowedSections(
   }
   if (perms.has("naac_dossier")) {
     sections.push("compliance");
+  }
+  if (perms.has("sponsor_portal")) {
+    sections.push("sponsors");
   }
 
   return sections;
@@ -228,8 +258,10 @@ export function getDefaultSectionForUser(
   const priorityOrder: DashboardSectionId[] = [
     "scanner",
     "events",
+    "mentors",
     "judging",
     "submissions",
+    "sponsors",
     "leaderboard",
     "certificates",
     "compliance",
@@ -276,15 +308,23 @@ export function canVolunteerPerformWorkspaceAction(
     case "checkInTeam":
     case "toggleCheckIn":
     case "toggleMemberPresence":
+    case "recordCheckpointScan":
+    case "syncOfflineCheckpointScans":
       return perms.has("gate_scanner") || perms.has("name_list") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit gate check-in or attendance updates." };
+    case "upsertCheckpoint":
+    case "deleteCheckpoint":
+      return perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Only organizers can manage event checkpoints." };
     case "submitMilestone":
       return perms.has("submissions") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit managing submissions." };
     case "upsertRubric":
     case "deleteRubric":
+    case "upsertJudgeAssignment":
     case "submitJudgeScore":
       return perms.has("judging") || perms.has("manage_events")
         ? { allowed: true }
@@ -294,9 +334,24 @@ export function canVolunteerPerformWorkspaceAction(
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit finalizing the leaderboard." };
     case "syncCertificateIndex":
+    case "revokeCertificate":
       return perms.has("certificates") || perms.has("manage_events")
         ? { allowed: true }
-        : { allowed: false, error: "Your volunteer role does not permit generating certificates." };
+        : { allowed: false, error: "Your volunteer role does not permit generating or revoking certificates." };
+    case "claimMentorTicket":
+    case "resolveMentorTicket":
+      return perms.has("mentor_queue") || perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Your role does not permit claiming or resolving mentor tickets." };
+    case "upsertSponsorBounty":
+    case "deleteSponsorBounty":
+      return perms.has("sponsor_portal") || perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Your role does not permit managing sponsor bounties." };
+    case "broadcastEventAlert":
+      return perms.has("sponsor_portal") || perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Your role does not permit broadcasting event alerts." };
     case "syncWorkspace":
       return { allowed: true };
     default:

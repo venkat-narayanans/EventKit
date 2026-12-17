@@ -20,7 +20,9 @@ export type VolunteerPermission =
   | "judging"
   | "leaderboard"
   | "certificates"
-  | "naac_dossier";
+  | "naac_dossier"
+  | "mentor_queue"
+  | "sponsor_portal";
 
 export type VolunteerRoleId =
   | "registration_desk"
@@ -28,6 +30,8 @@ export type VolunteerRoleId =
   | "submissions_desk"
   | "judging_panel"
   | "certificate_desk"
+  | "mentor_desk"
+  | "sponsor_desk"
   | "custom";
 
 export interface EventPhase {
@@ -72,6 +76,7 @@ export interface OrganizerAccount {
   volunteerRole?: VolunteerRoleId;
   assignedPermissions?: VolunteerPermission[];
   assignedEventIds?: string[];
+  assignedCheckpointIds?: string[];
   active?: boolean;
 }
 
@@ -295,6 +300,8 @@ export interface GeneratedCertificate {
   recipient: CertificateRecipient;
   generatedAt: string;
   emailSentAt?: string;
+  revokedAt?: string;
+  revocationReason?: string;
   templateVersionId?: string;
   templateSnapshot: CertificateConfig;
 }
@@ -318,4 +325,155 @@ export interface CertificateVerificationRecord {
   certificateCode: string;
   verificationHash: string;
   issueDate: string;
+  revokedAt?: string;
+  revocationReason?: string;
+}
+
+// =========================================================================
+// PRIORITY 1: MULTI-CHECKPOINT QR SCANNING & OFFLINE QUEUE
+// =========================================================================
+
+export type CheckpointType =
+  | "entry"
+  | "meal"
+  | "swag"
+  | "mentor"
+  | "hardware"
+  | "custom";
+
+export interface EventCheckpoint {
+  id: string;
+  eventId: string;
+  name: string;
+  type: CheckpointType;
+  maxScansPerAttendee: number; // default 1 for Claimed-Once checks (Lunch, Swag, Main Entry)
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CheckpointScan {
+  id: string;
+  checkpointId: string;
+  eventId: string;
+  teamId: string;
+  attendeeId: string; // ticketId or member.id
+  attendeeName?: string;
+  teamName: string;
+  scannedByUserId?: string;
+  scannedAt: string;
+  clientScanId: string; // UUID for idempotent offline deduplication
+  syncedAt?: string;
+}
+
+export interface QueuedOfflineScan {
+  clientScanId: string;
+  checkpointId: string;
+  eventId: string;
+  rawPayload: string;
+  teamId: string;
+  teamName: string;
+  ticketId: string;
+  scannedByUserId?: string;
+  scannedAt: string;
+}
+
+// =========================================================================
+// PRIORITY 2: JUDGE ASSIGNMENTS & CONFLICT OF INTEREST
+// =========================================================================
+
+export interface JudgeAssignment {
+  id: string;
+  eventId: string;
+  judgeId: string; // userId or lowercase normalized name/email
+  judgeName: string;
+  judgeEmail?: string;
+  judgeInstitution?: string;
+  teamId: string;
+  isConflictBlocked: boolean;
+  conflictReason?: string;
+  assignedAt: string;
+}
+
+// =========================================================================
+// PRIORITY 6: MENTOR QUEUE & HELPDESK SYSTEM
+// =========================================================================
+
+export type MentorTicketStatus = "OPEN" | "CLAIMED" | "RESOLVED";
+
+export interface MentorTicket {
+  id: string;
+  eventId: string;
+  teamId: string;
+  teamName: string;
+  tableLocation: string;
+  topicTag: string; // e.g. Backend, AI/ML, UI/UX, Pitch, Hardware
+  description: string;
+  status: MentorTicketStatus;
+  claimedByMentorId?: string;
+  claimedByMentorName?: string;
+  createdAt: string;
+  claimedAt?: string;
+  resolvedAt?: string;
+}
+
+// =========================================================================
+// PRIORITY 7: TEAM FORMATION & MATCHMAKING BOARD
+// =========================================================================
+
+export interface MatchmakingProfile {
+  id: string;
+  eventId: string;
+  participantId?: string;
+  name: string;
+  email: string;
+  college: string;
+  skills: string[];
+  bio: string;
+  lookingForTeam: boolean;
+  updatedAt: string;
+}
+
+export type JoinRequestStatus = "PENDING" | "ACCEPTED" | "DECLINED";
+
+export interface TeamJoinRequest {
+  id: string;
+  eventId: string;
+  teamId: string;
+  teamName: string;
+  applicantName: string;
+  applicantEmail: string;
+  applicantCollege: string;
+  skills: string[];
+  note: string;
+  status: JoinRequestStatus;
+  createdAt: string;
+}
+
+// =========================================================================
+// PRIORITY 8: SPONSOR PORTAL & AUTOMATED ALERTS
+// =========================================================================
+
+export interface SponsorBounty {
+  id: string;
+  eventId: string;
+  sponsorName: string;
+  bountyTitle: string;
+  problemStatement: string;
+  prizeAmount: string;
+  contactEmail?: string;
+  logoText?: string;
+  createdAt: string;
+}
+
+export type AlertChannel = "in_app" | "email" | "webhook" | "whatsapp";
+
+export interface EventAlert {
+  id: string;
+  eventId: string;
+  title: string;
+  message: string;
+  category: "phase_deadline" | "judging_callout" | "meal_announcement" | "general";
+  channel: AlertChannel;
+  createdBy: string;
+  createdAt: string;
 }

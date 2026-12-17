@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { CertificateBatchType, GeneratedCertificate, RegisteredTeam } from "@/types";
+import { useStore } from "@/lib/store";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
@@ -15,6 +16,7 @@ import {
 import {
   ArrowLeft,
   Award,
+  Ban,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -30,6 +32,7 @@ import {
   Lock,
   Mail,
   Printer,
+  RotateCcw,
   Search,
   Send,
   Sparkles,
@@ -65,6 +68,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   onGoToLeaderboard,
   onMarkEmailsSent,
 }) => {
+  const { revokeCertificate, reinstateCertificate } = useStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [columns, setColumns] = useState<2 | 3>(3);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -736,7 +740,12 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                           ? `Rank #${cert.recipient.leaderboardRank}`
                           : `#${String(idx + 1).padStart(2, "0")}`}
                       </div>
-                      {isSent && (
+                      {cert.revokedAt ? (
+                        <div className="absolute top-2.5 right-2.5 rounded-lg bg-rose-600/95 px-2 py-0.5 text-[10px] font-bold text-white flex items-center gap-1 backdrop-blur-sm">
+                          <Ban className="h-3 w-3" />
+                          <span>REVOKED</span>
+                        </div>
+                      ) : isSent && (
                         <div className="absolute top-2.5 right-2.5 rounded-lg bg-emerald-600/90 px-2 py-0.5 text-[10px] font-bold text-white flex items-center gap-1 backdrop-blur-sm">
                           <CheckCircle2 className="h-3 w-3" />
                           <span>SENT</span>
@@ -846,6 +855,26 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         >
                           <ExternalLink className="h-3 w-3" />
                         </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            cert.revokedAt
+                              ? reinstateCertificate(cert.recipient.certificateCode)
+                              : revokeCertificate(cert.recipient.certificateCode, "Revoked by organizer")
+                          }
+                          title={cert.revokedAt ? "Reinstate Credential" : "Revoke Credential"}
+                          className={`flex items-center justify-center rounded-lg border p-1.5 transition ${
+                            cert.revokedAt
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              : "border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100"
+                          }`}
+                        >
+                          {cert.revokedAt ? (
+                            <RotateCcw className="h-3 w-3" />
+                          ) : (
+                            <Ban className="h-3 w-3" />
+                          )}
+                        </button>
                       </div>
                     </div>
                   </div>

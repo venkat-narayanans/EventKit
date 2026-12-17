@@ -35,6 +35,8 @@ import {
   VideoOff,
   Wifi,
   WifiOff,
+  RefreshCw,
+  Layers,
 } from "lucide-react";
 import {
   Menubar,
@@ -46,10 +48,38 @@ import {
   MenubarTrigger,
 } from "@/components/ui/menubar";
 
+function playScanTone(kind: "success" | "warning" | "error") {
+  if (typeof window === "undefined") return;
+  try {
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = kind === "error" ? "sawtooth" : "sine";
+    osc.frequency.value = kind === "success" ? 880 : kind === "warning" ? 520 : 240;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (kind === "error" ? 0.22 : 0.14));
+  } catch {
+    // Ignore audio context restrictions
+  }
+}
+
 export const GateScannerPage: React.FC = () => {
   const {
     events,
     teams,
+    checkpoints,
+    checkpointScans,
+    offlineScanQueue,
+    ensureDefaultCheckpointsForEvent,
+    recordCheckpointQrScan,
+    syncOfflineScanQueue,
     selectedEventId,
     setSelectedEventId,
     currentUser,
@@ -78,17 +108,26 @@ export const GateScannerPage: React.FC = () => {
 
   // Filter scope: specific event ID or "all"
   const [scopeEventId, setScopeEventId] = useState<string>(
-    selectedEventId || "all"
+    selectedEventId || myEvents[0]?.id || "all"
   );
   const activeEvent =
-    scopeEventId !== "all" ? myEvents.find((e) => e.id === scopeEventId) : undefined;
+    scopeEventId !== "all" ? myEvents.find((e) => e.id === scopeEventId) : myEvents[0];
 
+  const [selectedCheckpointId, setSelectedCheckpointId] = useState<string>("");
   const [scanInput, setScanInput] = useState("");
-  const [outcome, setOutcome] = useState<GateScanResult | null>(null);
+  const [outcome, setOutcome] = useState<
+    | (GateScanResult & {
+        checkpointName?: string;
+        previousScannedAt?: string;
+        queuedOffline?: boolean;
+      })
+    | null
+  >(null);
   const [inspectedTeamId, setInspectedTeamId] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
@@ -99,7 +138,37 @@ export const GateScannerPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    const onOnline = () => setIsOnline(true);
+    if (activeEvent?.id) {
+      ensureDefaultCheckpointsForEvent(activeEvent.id);
+    }
+  }, [activeEvent?.id, ensureDefaultCheckpointsForEvent]);
+
+  const activeCheckpoints = useMemo(() => {
+    const targetIds = scopeEventId === "all" ? myEventIds : new Set([scopeEventId]);
+    let list = checkpoints.filter((c) => targetIds.has(c.eventId));
+    if (
+      currentUser?.accountRole === "volunteer" &&
+      currentUser.assignedCheckpointIds &&
+      currentUser.assignedCheckpointIds.length > 0
+    ) {
+      const allowedCp = new Set(currentUser.assignedCheckpointIds);
+      list = list.filter((c) => allowedCp.has(c.id));
+    }
+    return list;
+  }, [checkpoints, scopeEventId, myEventIds, currentUser]);
+
+  const currentCheckpoint =
+    activeCheckpoints.find((c) => c.id === selectedCheckpointId) || activeCheckpoints[0];
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      const res = syncOfflineScanQueue();
+      if (res.syncedCount > 0) {
+        setSyncMessage(`Synced ${res.syncedCount} offline queued scan(s) cleanly.`);
+        setTimeout(() => setSyncMessage(null), 4000);
+      }
+    };
     const onOffline = () => setIsOnline(false);
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -107,7 +176,7 @@ export const GateScannerPage: React.FC = () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
     };
-  }, []);
+  }, [syncOfflineScanQueue]);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -132,6 +201,75 @@ export const GateScannerPage: React.FC = () => {
 
   const processTicketScan = useCallback(
     (rawPayload: string) => {
+      if (currentCheckpoint) {
+        const cpRes = recordCheckpointQrScan({
+          checkpointId: currentCheckpoint.id,
+          rawPayload,
+          isOnline,
+        });
+
+        if (cpRes.status === "success" && cpRes.team) {
+          if (currentCheckpoint.type === "entry") {
+            checkInTeamMembers(cpRes.team.id);
+          }
+          setInspectedTeamId(cpRes.team.id);
+          playScanTone("success");
+          void triggerScanHaptic("success");
+          setOutcome({
+            status: "success",
+            teamId: cpRes.team.id,
+            teamName: cpRes.team.teamName,
+            ticketId: cpRes.team.ticketId,
+            collegeName: cpRes.team.collegeName,
+            memberCount: getNormalizedTeamMembers(cpRes.team).length,
+            message: cpRes.queuedOffline
+              ? `${cpRes.team.teamName} queued offline for ${currentCheckpoint.name}. Will auto-sync on reconnect.`
+              : cpRes.message,
+            checkpointName: currentCheckpoint.name,
+            queuedOffline: cpRes.queuedOffline,
+          });
+          return;
+        }
+
+        if (cpRes.status === "already_claimed" && cpRes.team) {
+          setInspectedTeamId(cpRes.team.id);
+          playScanTone("warning");
+          void triggerScanHaptic("warning");
+          setOutcome({
+            status: "already_checked_in",
+            teamId: cpRes.team.id,
+            teamName: cpRes.team.teamName,
+            ticketId: cpRes.team.ticketId,
+            message: cpRes.message,
+            checkpointName: currentCheckpoint.name,
+            previousScannedAt: cpRes.previousScannedAt,
+          });
+          return;
+        }
+
+        if (cpRes.status === "payment_pending" && cpRes.team) {
+          playScanTone("warning");
+          void triggerScanHaptic("warning");
+          setOutcome({
+            status: "payment_pending",
+            teamName: cpRes.team.teamName,
+            ticketId: cpRes.team.ticketId,
+            message: cpRes.message,
+            checkpointName: currentCheckpoint.name,
+          });
+          return;
+        }
+
+        playScanTone("error");
+        void triggerScanHaptic("error");
+        setOutcome({
+          status: "invalid",
+          message: cpRes.message,
+          checkpointName: currentCheckpoint.name,
+        });
+        return;
+      }
+
       const targetEventId = scopeEventId === "all" ? undefined : scopeEventId;
       const result = evaluateGateScan(
         rawPayload,
@@ -141,20 +279,30 @@ export const GateScannerPage: React.FC = () => {
       );
 
       if (result.status === "success") {
-        // Automatically mark squad AND every member of the team Present in the Name List
         checkInTeamMembers(result.teamId);
         setInspectedTeamId(result.teamId);
+        playScanTone("success");
         void triggerScanHaptic("success");
       } else if (result.status === "already_checked_in") {
         setInspectedTeamId(result.teamId);
+        playScanTone("warning");
         void triggerScanHaptic("warning");
       } else {
+        playScanTone("error");
         void triggerScanHaptic("error");
       }
 
       setOutcome(result);
     },
-    [scopeEventId, myTeams, activeEvent?.title, checkInTeamMembers]
+    [
+      currentCheckpoint,
+      recordCheckpointQrScan,
+      isOnline,
+      scopeEventId,
+      myTeams,
+      activeEvent?.title,
+      checkInTeamMembers,
+    ]
   );
 
   // Keep a ref to latest processTicketScan so the RAF loop sees latest store state
@@ -310,15 +458,43 @@ export const GateScannerPage: React.FC = () => {
                 }`}
               >
                 {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-                {isOnline ? "Online" : "Offline Mode"}
+                {isOnline ? "Online" : `Offline — ${offlineScanQueue.length} scans queued`}
               </span>
+              {offlineScanQueue.length > 0 && isOnline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = syncOfflineScanQueue();
+                    setSyncMessage(
+                      `Synced ${res.syncedCount} offline scan(s)${
+                        res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} duplicates skipped)` : ""
+                      }.`
+                    );
+                    setTimeout(() => setSyncMessage(null), 4000);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 transition"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>Sync {offlineScanQueue.length} Queued</span>
+                </button>
+              )}
+              {!isOnline && offlineScanQueue.length > 0 && (
+                <span className="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                  Saved in IndexedDB
+                </span>
+              )}
             </div>
             <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              Gate QR Pass Scanner
+              Multi-Checkpoint QR Scanner
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              Scan any squad Admit Pass QR code to automatically mark every team member present in the Name List.
+              Select a checkpoint below (Entry, Meals, Swag) and scan squad QR passes—works cleanly offline with idempotent auto-sync.
             </p>
+            {syncMessage && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+                {syncMessage}
+              </div>
+            )}
           </div>
 
           <Menubar>
@@ -378,6 +554,54 @@ export const GateScannerPage: React.FC = () => {
             )}
           </Menubar>
         </div>
+
+        {/* Active Checkpoint Selector Strip */}
+        {activeCheckpoints.length > 0 && (
+          <div className="border-t border-slate-100 pt-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5 text-blue-600" />
+                Active Scan Checkpoint
+              </span>
+              {currentCheckpoint && (
+                <span className="text-slate-500 font-medium tabular-nums">
+                  {checkpointScans.filter((s) => s.checkpointId === currentCheckpoint.id).length}{" "}
+                  claimed at {currentCheckpoint.name}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {activeCheckpoints.map((cp) => {
+                const count = checkpointScans.filter((s) => s.checkpointId === cp.id).length;
+                const active = currentCheckpoint?.id === cp.id;
+                return (
+                  <button
+                    key={cp.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedCheckpointId(cp.id);
+                      setOutcome(null);
+                    }}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 border ${
+                      active
+                        ? "bg-[#0B1120] text-white border-[#0B1120] shadow-xs"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-200"
+                    }`}
+                  >
+                    <span>{cp.name}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                        active ? "bg-blue-600 text-white" : "bg-white text-slate-600"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Live Attendance Liquid Orbs */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100 place-items-center">
@@ -572,9 +796,9 @@ export const GateScannerPage: React.FC = () => {
                   )}
                   <span>
                     {outcome.status === "success"
-                      ? `Present Marked: ${outcome.teamName}`
+                      ? `${outcome.checkpointName ? `${outcome.checkpointName} Verified` : "Present Marked"}: ${outcome.teamName}`
                       : outcome.status === "already_checked_in"
-                      ? `Already Checked In: ${outcome.teamName}`
+                      ? `Already Claimed${outcome.checkpointName ? ` (${outcome.checkpointName})` : ""}: ${outcome.teamName}`
                       : outcome.status === "payment_pending"
                       ? `Payment Pending: ${outcome.teamName}`
                       : "Invalid Admit Pass"}

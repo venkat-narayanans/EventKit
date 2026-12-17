@@ -1,35 +1,58 @@
 import { NextResponse } from "next/server";
 import {
+  addServerEventAlert,
   checkInServerTeamMembers,
+  createServerJoinRequest,
+  deleteServerCheckpoint,
   deleteServerEvent,
   deleteServerRubric,
+  deleteServerSponsorBounty,
   ensureServerWorkspaceHydrated,
   flushServerWorkspaceToRemote,
   getOrganizerWorkspaceSnapshot,
   getPortalEventsSnapshot,
   getServerOrganizerByIdentity,
+  getServerWorkspace,
   lookupServerCertificateByCode,
   mergeClientWorkspace,
   registerServerTeam,
+  respondServerJoinRequest,
+  revokeServerCertificate,
+  setServerJudgeAssignments,
   setServerLeaderboardFinalized,
   submitServerJudgeScore,
   submitServerMilestone,
+  syncServerCheckpointScans,
   toggleServerCheckIn,
   toggleServerMemberPresence,
   upsertServerCertificateIndex,
+  upsertServerCheckpoint,
   upsertServerEvent,
+  upsertServerMatchmakingProfile,
+  upsertServerMentorTicket,
   upsertServerRubric,
+  upsertServerSponsorBounty,
 } from "@/lib/serverStore";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import { isSafeHttpUrl, readVerifiedCookieSession } from "@/lib/serverSecurity";
 import { canVolunteerPerformWorkspaceAction, hasPermission } from "@/lib/permissions";
+import { canJudgeAccessTeam } from "@/lib/judgingAccess";
 import {
   CertificateVerificationRecord,
+  CheckpointScan,
   Event,
+  EventAlert,
+  EventCheckpoint,
+  JudgeAssignment,
   JudgeScore,
+  MatchmakingProfile,
+  MentorTicket,
   MilestoneSubmission,
+  QueuedOfflineScan,
   RegisteredTeam,
   RubricDimension,
+  SponsorBounty,
+  TeamJoinRequest,
 } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -57,10 +80,17 @@ export async function GET(request: Request) {
     );
   }
 
-  // Public student portal only returns sanitized event catalog (no participant PII emails)
+  // Public student portal returns sanitized event catalog + non-PII bounties/alerts/matchmaking
   const events = getPortalEventsSnapshot();
+  const ws = getServerWorkspace();
   return NextResponse.json(
-    { ok: true, scope: "portal", events },
+    {
+      ok: true,
+      scope: "portal",
+      events,
+      sponsorBounties: ws.sponsorBounties,
+      eventAlerts: ws.eventAlerts.slice(0, 25),
+    },
     { headers: { "Cache-Control": "no-store, max-age=0" } }
   );
 }
@@ -98,6 +128,22 @@ export async function POST(request: Request) {
       judgeScore?: JudgeScore;
       finalized?: boolean;
       certificates?: CertificateVerificationRecord[];
+      certificateCode?: string;
+      revocationReason?: string;
+      checkpoint?: EventCheckpoint;
+      checkpointId?: string;
+      scan?: CheckpointScan;
+      scans?: Array<CheckpointScan | QueuedOfflineScan>;
+      assignments?: JudgeAssignment[];
+      coiEnabled?: boolean;
+      ticket?: MentorTicket;
+      profile?: MatchmakingProfile;
+      joinRequest?: TeamJoinRequest;
+      requestId?: string;
+      requestStatus?: "ACCEPTED" | "DECLINED";
+      bounty?: SponsorBounty;
+      bountyId?: string;
+      alert?: EventAlert;
       workspace?: Parameters<typeof mergeClientWorkspace>[0];
     };
 
@@ -284,6 +330,22 @@ export async function POST(request: Request) {
             { status: 400 }
           );
         }
+        const wsState = getServerWorkspace();
+        const team = wsState.teams.find((t) => t.id === body.judgeScore?.teamId);
+        if (actingOrganizer && team) {
+          const access = canJudgeAccessTeam({
+            user: actingOrganizer,
+            eventId: body.judgeScore.eventId,
+            team,
+            assignments: wsState.judgeAssignments,
+          });
+          if (!access.allowed) {
+            return NextResponse.json(
+              { ok: false, error: access.reason || "Judge access blocked for this team." },
+              { status: 403 }
+            );
+          }
+        }
         submitServerJudgeScore(body.judgeScore);
         await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true });
@@ -304,6 +366,143 @@ export async function POST(request: Request) {
         upsertServerCertificateIndex(list);
         await flushServerWorkspaceToRemote();
         return NextResponse.json({ ok: true, count: list.length });
+      }
+      case "revokeCertificate": {
+        if (!body.certificateCode) {
+          return NextResponse.json(
+            { ok: false, error: "Missing certificateCode." },
+            { status: 400 }
+          );
+        }
+        revokeServerCertificate(body.certificateCode, body.revocationReason);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "upsertCheckpoint": {
+        if (!body.checkpoint?.id || !body.checkpoint?.eventId || !body.checkpoint?.name) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid checkpoint payload." },
+            { status: 400 }
+          );
+        }
+        upsertServerCheckpoint(body.checkpoint);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "deleteCheckpoint": {
+        if (!body.checkpointId) {
+          return NextResponse.json(
+            { ok: false, error: "Missing checkpointId." },
+            { status: 400 }
+          );
+        }
+        deleteServerCheckpoint(body.checkpointId);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "recordCheckpointScan":
+      case "syncOfflineCheckpointScans": {
+        const incoming = body.scans || (body.scan ? [body.scan] : []);
+        const result = syncServerCheckpointScans(incoming);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({
+          ok: true,
+          addedCount: result.addedCount,
+          skippedDuplicates: result.skippedDuplicates,
+        });
+      }
+      case "upsertJudgeAssignment": {
+        if (!body.eventId || !Array.isArray(body.assignments)) {
+          return NextResponse.json(
+            { ok: false, error: "Missing eventId or assignments." },
+            { status: 400 }
+          );
+        }
+        setServerJudgeAssignments(body.eventId, body.assignments, body.coiEnabled);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "createMentorTicket":
+      case "claimMentorTicket":
+      case "resolveMentorTicket": {
+        if (!body.ticket?.id || !body.ticket?.eventId) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid mentor ticket payload." },
+            { status: 400 }
+          );
+        }
+        upsertServerMentorTicket(body.ticket);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "upsertMatchmakingProfile": {
+        if (!body.profile?.id || !body.profile?.eventId || !body.profile?.email) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid matchmaking profile." },
+            { status: 400 }
+          );
+        }
+        upsertServerMatchmakingProfile(body.profile);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "createJoinRequest": {
+        if (!body.joinRequest?.id || !body.joinRequest?.teamId) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid join request." },
+            { status: 400 }
+          );
+        }
+        createServerJoinRequest(body.joinRequest);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "respondJoinRequest": {
+        if (!body.requestId || !body.requestStatus) {
+          return NextResponse.json(
+            { ok: false, error: "Missing requestId or status." },
+            { status: 400 }
+          );
+        }
+        const result = respondServerJoinRequest(body.requestId, body.requestStatus);
+        if (!result.ok) {
+          return NextResponse.json({ ok: false, error: result.error }, { status: 400 });
+        }
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "upsertSponsorBounty": {
+        if (!body.bounty?.id || !body.bounty?.eventId || !body.bounty?.bountyTitle) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid sponsor bounty payload." },
+            { status: 400 }
+          );
+        }
+        upsertServerSponsorBounty(body.bounty);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "deleteSponsorBounty": {
+        if (!body.bountyId) {
+          return NextResponse.json(
+            { ok: false, error: "Missing bountyId." },
+            { status: 400 }
+          );
+        }
+        deleteServerSponsorBounty(body.bountyId);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
+      }
+      case "broadcastEventAlert": {
+        if (!body.alert?.id || !body.alert?.eventId || !body.alert?.title) {
+          return NextResponse.json(
+            { ok: false, error: "Invalid event alert payload." },
+            { status: 400 }
+          );
+        }
+        addServerEventAlert(body.alert);
+        await flushServerWorkspaceToRemote();
+        return NextResponse.json({ ok: true });
       }
       case "syncWorkspace": {
         mergeClientWorkspace(body.workspace || {});

@@ -8,9 +8,11 @@ import {
   GitBranch,
   GraduationCap,
   Layers,
+  MessageSquare,
   ScanLine,
   ShieldCheck,
   Trophy,
+  Building2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
@@ -46,6 +48,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
       { id: "events", label: "Events & Roster", icon: <Layers /> },
       { id: "scanner", label: "Gate Scanner", icon: <ScanLine /> },
       { id: "submissions", label: "Submissions", icon: <GitBranch /> },
+      { id: "mentors", label: "Mentor Queue", icon: <MessageSquare /> },
     ],
   },
   {
@@ -60,6 +63,7 @@ const NAV_GROUPS: NavGroupConfig[] = [
     label: "Institutional",
     items: [
       { id: "compliance", label: "NAAC Dossier", icon: <GraduationCap /> },
+      { id: "sponsors", label: "Sponsors & Alerts", icon: <Building2 /> },
       { id: "volunteers", label: "Team & Roles", icon: <ShieldCheck /> },
     ],
   },

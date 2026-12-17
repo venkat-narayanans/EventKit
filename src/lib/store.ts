@@ -9,6 +9,9 @@ import {
 import {
   Event,
   EventPhase,
+  EventCheckpoint,
+  CheckpointScan,
+  QueuedOfflineScan,
   RegisteredTeam,
   TeamMember,
   MilestoneSubmission,
@@ -16,6 +19,12 @@ import {
   ParticipantAccount,
   RubricDimension,
   JudgeScore,
+  JudgeAssignment,
+  MentorTicket,
+  MatchmakingProfile,
+  TeamJoinRequest,
+  SponsorBounty,
+  EventAlert,
   CertificateConfig,
   CanvasElement,
   CertificateRecipient,
@@ -24,6 +33,16 @@ import {
   VolunteerPermission,
   VolunteerRoleId,
 } from "@/types";
+import {
+  buildDefaultCheckpointsForEvent,
+  CheckpointScanEvaluation,
+  deduplicateAndMergeCheckpointScans,
+  evaluateCheckpointScan,
+} from "./checkpoints";
+import { canJudgeAccessTeam } from "./judgingAccess";
+import { buildJoinedMemberFromRequest, canAcceptTeamJoinRequest } from "./matchmaking";
+import { calculateWeightedScore } from "./normalization";
+import { dispatchEventAlert } from "./notifications";
 import {
   getDefaultSectionForUser,
   getWorkspaceOwnerId,
@@ -142,9 +161,21 @@ export async function fetchPortalEventsFromServer(): Promise<boolean> {
       cache: "no-store",
     });
     if (!res.ok) return false;
-    const data = (await res.json()) as { ok?: boolean; events?: Event[] };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      events?: Event[];
+      sponsorBounties?: SponsorBounty[];
+      eventAlerts?: EventAlert[];
+    };
     if (data?.ok && Array.isArray(data.events)) {
-      useStore.getState().mergeServerWorkspace({ events: data.events }, "portal");
+      useStore.getState().mergeServerWorkspace(
+        {
+          events: data.events,
+          sponsorBounties: data.sponsorBounties,
+          eventAlerts: data.eventAlerts,
+        },
+        "portal"
+      );
       return true;
     }
     return false;
@@ -200,6 +231,8 @@ function toLightweightCertIndex(
     certificateCode: c.recipient.certificateCode,
     verificationHash: c.recipient.verificationHash,
     issueDate: c.recipient.issueDate,
+    revokedAt: c.revokedAt,
+    revocationReason: c.revocationReason,
   }));
 }
 
@@ -336,10 +369,12 @@ interface FestraStore {
     | "events"
     | "scanner"
     | "submissions"
+    | "mentors"
     | "judging"
     | "leaderboard"
     | "certificates"
     | "compliance"
+    | "sponsors"
     | "volunteers";
   setActiveSection: (section: FestraStore["activeSection"]) => void;
 
@@ -406,7 +441,87 @@ interface FestraStore {
   ) => GeneratedCertificate[];
   generateWinnerCertificatesFromLeaderboard: (eventId: string) => GeneratedCertificate[];
   markCertificateEmailsSent: (certIds: string[]) => void;
+  revokeCertificate: (certificateCode: string, reason?: string) => void;
+  reinstateCertificate: (certificateCode: string) => void;
   clearGeneratedCertificates: (eventId: string) => void;
+
+  // Priority 1: Multi-Checkpoint QR Scanning + Offline Queue
+  checkpoints: EventCheckpoint[];
+  checkpointScans: CheckpointScan[];
+  offlineScanQueue: QueuedOfflineScan[];
+  ensureDefaultCheckpointsForEvent: (eventId: string) => EventCheckpoint[];
+  upsertCheckpoint: (checkpoint: Omit<EventCheckpoint, "id" | "createdAt"> & { id?: string }) => EventCheckpoint;
+  toggleCheckpointActive: (checkpointId: string) => void;
+  deleteCheckpoint: (checkpointId: string) => void;
+  recordCheckpointQrScan: (params: {
+    checkpointId: string;
+    rawPayload: string;
+    isOnline: boolean;
+  }) => CheckpointScanEvaluation & { queuedOffline?: boolean };
+  syncOfflineScanQueue: () => { syncedCount: number; skippedDuplicates: number };
+
+  // Priority 2: Judge Assignments, Conflict-of-Interest & Leaderboard Freeze
+  judgeAssignments: JudgeAssignment[];
+  coiEnabledByEvent: Record<string, boolean>;
+  frozenLeaderboardSnapshots: Record<
+    string,
+    Array<{
+      teamId: string;
+      teamName: string;
+      projectTitle: string;
+      memberCount: number;
+      collegeName: string;
+      judgeCount: number;
+      avgRaw: number;
+      normalized: number;
+      feedback: string;
+      rank: number;
+    }>
+  >;
+  setEventJudgeAssignments: (
+    eventId: string,
+    assignments: JudgeAssignment[],
+    coiEnabled?: boolean
+  ) => void;
+  toggleEventCoi: (eventId: string, enabled: boolean) => void;
+
+  // Priority 6: Mentor Queue & Helpdesk Tickets
+  mentorTickets: MentorTicket[];
+  createMentorTicket: (ticket: {
+    eventId: string;
+    teamId: string;
+    teamName: string;
+    tableLocation: string;
+    topicTag: string;
+    description: string;
+  }) => MentorTicket;
+  claimMentorTicket: (ticketId: string, mentorId?: string, mentorName?: string) => void;
+  resolveMentorTicket: (ticketId: string) => void;
+
+  // Priority 7: Team Formation & Matchmaking Board
+  matchmakingProfiles: MatchmakingProfile[];
+  teamJoinRequests: TeamJoinRequest[];
+  upsertMatchmakingProfile: (
+    profile: Omit<MatchmakingProfile, "id" | "updatedAt"> & { id?: string }
+  ) => MatchmakingProfile;
+  sendTeamJoinRequest: (
+    req: Omit<TeamJoinRequest, "id" | "status" | "createdAt">
+  ) => TeamJoinRequest;
+  respondTeamJoinRequest: (
+    requestId: string,
+    status: "ACCEPTED" | "DECLINED"
+  ) => { ok: boolean; error?: string };
+
+  // Priority 8: Sponsor Bounties & Event Alerts
+  sponsorBounties: SponsorBounty[];
+  eventAlerts: EventAlert[];
+  upsertSponsorBounty: (
+    bounty: Omit<SponsorBounty, "id" | "createdAt"> & { id?: string }
+  ) => SponsorBounty;
+  deleteSponsorBounty: (bountyId: string) => void;
+  broadcastEventAlert: (
+    alert: Omit<EventAlert, "id" | "createdAt">
+  ) => EventAlert;
 
   // Reset to initial clean state
   resetAll: () => void;
@@ -420,6 +535,13 @@ interface FestraStore {
       rubrics?: RubricDimension[];
       judgeScores?: JudgeScore[];
       finalizedLeaderboards?: Record<string, boolean>;
+      checkpoints?: EventCheckpoint[];
+      checkpointScans?: CheckpointScan[];
+      judgeAssignments?: JudgeAssignment[];
+      coiEnabledByEvent?: Record<string, boolean>;
+      mentorTickets?: MentorTicket[];
+      sponsorBounties?: SponsorBounty[];
+      eventAlerts?: EventAlert[];
     },
     mode: "portal" | "organizer"
   ) => void;
@@ -547,9 +669,7 @@ export const useStore = create<FestraStore>()(
           const targetSection =
             organizer.accountRole === "volunteer"
               ? getDefaultSectionForUser(organizer)
-              : state.activeSection === "scanner"
-              ? ("scanner" as const)
-              : ("events" as const);
+              : state.activeSection || ("events" as const);
 
           return {
             accounts: updatedAccounts,
@@ -561,7 +681,7 @@ export const useStore = create<FestraStore>()(
               ? {
                   viewMode: "dashboard" as const,
                   activeSection: targetSection,
-                  selectedEventId: ownedEvents[0]?.id || "",
+                  selectedEventId: state.selectedEventId || ownedEvents[0]?.id || "",
                 }
               : {}),
           };
@@ -777,12 +897,17 @@ export const useStore = create<FestraStore>()(
           currentTeamsCount: 0,
           updatedAt: new Date().toISOString(),
         };
+        const defaultCheckpoints = buildDefaultCheckpointsForEvent(newId);
         set((state) => ({
           events: [newEvent, ...state.events],
+          checkpoints: [...state.checkpoints, ...defaultCheckpoints],
           selectedEventId: newId,
           activeSection: "events",
         }));
         syncToServer({ action: "upsertEvent", event: newEvent });
+        defaultCheckpoints.forEach((cp) =>
+          syncToServer({ action: "upsertCheckpoint", checkpoint: cp })
+        );
       },
       updateEvent: (id, updates) => {
         if (
@@ -1009,28 +1134,64 @@ export const useStore = create<FestraStore>()(
 
       judgeScores: [],
       submitScore: (scoreData) => {
-        const rawScore = Object.values(scoreData.scores).reduce((a, b) => a + b, 0) / (Object.keys(scoreData.scores).length || 1) * 10;
+        const state = get();
+        const team = state.teams.find((t) => t.id === scoreData.teamId);
+        if (team) {
+          const access = canJudgeAccessTeam({
+            user: state.currentUser,
+            eventId: scoreData.eventId,
+            team,
+            assignments: state.judgeAssignments,
+          });
+          if (!access.allowed) return;
+        }
+        const eventRubrics = state.rubrics.filter(
+          (r) => r.eventId === scoreData.eventId
+        );
+        const weightedTotal =
+          eventRubrics.length > 0
+            ? Math.round(calculateWeightedScore(scoreData.scores, eventRubrics))
+            : Math.round(
+                (Object.values(scoreData.scores).reduce((a, b) => a + b, 0) /
+                  (Object.keys(scoreData.scores).length || 1)) *
+                  10
+              );
         const newScore: JudgeScore = {
           ...scoreData,
           id: `sc-${Date.now()}`,
-          totalRaw: Math.min(100, Math.round(rawScore)),
-          normalizedScore: Math.min(100, Math.round(rawScore)),
+          totalRaw: Math.min(100, Math.max(0, weightedTotal)),
+          normalizedScore: Math.min(100, Math.max(0, weightedTotal)),
           evaluatedAt: new Date().toISOString(),
         };
-        set((state) => ({
-          judgeScores: [newScore, ...state.judgeScores.filter((s) => s.teamId !== scoreData.teamId || s.judgeName !== scoreData.judgeName)],
+        set((prev) => ({
+          judgeScores: [
+            newScore,
+            ...prev.judgeScores.filter(
+              (s) =>
+                s.teamId !== scoreData.teamId ||
+                s.judgeName !== scoreData.judgeName
+            ),
+          ],
         }));
         syncToServer({ action: "submitJudgeScore", judgeScore: newScore });
       },
 
       finalizedLeaderboards: {},
+      frozenLeaderboardSnapshots: {},
       toggleFinalizeLeaderboard: (eventId, finalized) => {
-        set((state) => ({
-          finalizedLeaderboards: {
-            ...state.finalizedLeaderboards,
-            [eventId]: finalized,
-          },
-        }));
+        set((state) => {
+          const nextFrozen = { ...state.frozenLeaderboardSnapshots };
+          if (!finalized) {
+            delete nextFrozen[eventId];
+          }
+          return {
+            finalizedLeaderboards: {
+              ...state.finalizedLeaderboards,
+              [eventId]: finalized,
+            },
+            frozenLeaderboardSnapshots: nextFrozen,
+          };
+        });
         syncToServer({ action: "finalizeLeaderboard", eventId, finalized });
       },
 
@@ -1237,10 +1398,415 @@ export const useStore = create<FestraStore>()(
           ),
         }));
       },
+      revokeCertificate: (certificateCode, reason) => {
+        const normalized = certificateCode.trim().toUpperCase();
+        const revokedAt = new Date().toISOString();
+        const finalReason = reason?.trim() || "Revoked by organizer";
+        set((state) => ({
+          generatedCertificates: state.generatedCertificates.map((c) =>
+            c.recipient.certificateCode.toUpperCase() === normalized
+              ? { ...c, revokedAt, revocationReason: finalReason }
+              : c
+          ),
+        }));
+        syncToServer({
+          action: "revokeCertificate",
+          certificateCode: normalized,
+          revocationReason: finalReason,
+        });
+      },
+      reinstateCertificate: (certificateCode) => {
+        const normalized = certificateCode.trim().toUpperCase();
+        set((state) => ({
+          generatedCertificates: state.generatedCertificates.map((c) =>
+            c.recipient.certificateCode.toUpperCase() === normalized
+              ? { ...c, revokedAt: undefined, revocationReason: undefined }
+              : c
+          ),
+        }));
+        syncToServer({
+          action: "revokeCertificate",
+          certificateCode: normalized,
+          revocationReason: "__REINSTATE__",
+        });
+      },
       clearGeneratedCertificates: (eventId) => {
         set((state) => ({
           generatedCertificates: state.generatedCertificates.filter((c) => c.eventId !== eventId),
         }));
+      },
+
+      checkpoints: [],
+      checkpointScans: [],
+      offlineScanQueue: [],
+      ensureDefaultCheckpointsForEvent: (eventId) => {
+        const existing = get().checkpoints.filter((c) => c.eventId === eventId);
+        if (existing.length > 0) return existing;
+        const defaults = buildDefaultCheckpointsForEvent(eventId);
+        set((state) => ({
+          checkpoints: [...state.checkpoints, ...defaults],
+        }));
+        defaults.forEach((cp) => syncToServer({ action: "upsertCheckpoint", checkpoint: cp }));
+        return defaults;
+      },
+      upsertCheckpoint: (data) => {
+        const existing = data.id
+          ? get().checkpoints.find((c) => c.id === data.id)
+          : undefined;
+        const cp: EventCheckpoint = {
+          id: existing?.id || `cp-${data.eventId}-${Date.now()}`,
+          eventId: data.eventId,
+          name: data.name.trim(),
+          type: data.type,
+          maxScansPerAttendee: Math.max(1, data.maxScansPerAttendee || 1),
+          isActive: data.isActive,
+          createdAt: existing?.createdAt || new Date().toISOString(),
+        };
+        set((state) => ({
+          checkpoints: existing
+            ? state.checkpoints.map((c) => (c.id === cp.id ? cp : c))
+            : [...state.checkpoints, cp],
+        }));
+        syncToServer({ action: "upsertCheckpoint", checkpoint: cp });
+        return cp;
+      },
+      toggleCheckpointActive: (checkpointId) => {
+        let updated: EventCheckpoint | undefined;
+        set((state) => ({
+          checkpoints: state.checkpoints.map((c) => {
+            if (c.id !== checkpointId) return c;
+            updated = { ...c, isActive: !c.isActive };
+            return updated;
+          }),
+        }));
+        if (updated) {
+          syncToServer({ action: "upsertCheckpoint", checkpoint: updated });
+        }
+      },
+      deleteCheckpoint: (checkpointId) => {
+        set((state) => ({
+          checkpoints: state.checkpoints.filter((c) => c.id !== checkpointId),
+        }));
+        syncToServer({ action: "deleteCheckpoint", checkpointId });
+      },
+      recordCheckpointQrScan: ({ checkpointId, rawPayload, isOnline }) => {
+        const state = get();
+        const checkpoint = state.checkpoints.find((c) => c.id === checkpointId);
+        if (!checkpoint) {
+          return {
+            status: "invalid",
+            message: "Selected checkpoint was not found.",
+          };
+        }
+
+        const evalResult = evaluateCheckpointScan({
+          rawPayload,
+          checkpoint,
+          teams: state.teams,
+          existingScans: state.checkpointScans,
+          scannedByUserId: state.currentUser?.id,
+        });
+
+        if (evalResult.status === "success" && evalResult.scanRecord && evalResult.team) {
+          const scanRecord = evalResult.scanRecord;
+          if (!isOnline) {
+            const queued: QueuedOfflineScan = {
+              clientScanId: scanRecord.clientScanId,
+              checkpointId: checkpoint.id,
+              eventId: checkpoint.eventId,
+              rawPayload,
+              teamId: evalResult.team.id,
+              teamName: evalResult.team.teamName,
+              ticketId: evalResult.team.ticketId,
+              scannedByUserId: scanRecord.scannedByUserId,
+              scannedAt: scanRecord.scannedAt,
+            };
+            set((prev) => ({
+              checkpointScans: [scanRecord, ...prev.checkpointScans],
+              offlineScanQueue: [...prev.offlineScanQueue, queued],
+            }));
+            return { ...evalResult, queuedOffline: true };
+          }
+
+          const syncedScan: CheckpointScan = {
+            ...scanRecord,
+            syncedAt: new Date().toISOString(),
+          };
+          set((prev) => ({
+            checkpointScans: [syncedScan, ...prev.checkpointScans],
+          }));
+          syncToServer({ action: "recordCheckpointScan", scan: syncedScan });
+          return { ...evalResult, scanRecord: syncedScan, queuedOffline: false };
+        }
+
+        return { ...evalResult, queuedOffline: false };
+      },
+      syncOfflineScanQueue: () => {
+        const state = get();
+        if (state.offlineScanQueue.length === 0) {
+          return { syncedCount: 0, skippedDuplicates: 0 };
+        }
+        const batch = [...state.offlineScanQueue];
+        const alreadySyncedIds = new Set(
+          state.checkpointScans.filter((s) => Boolean(s.syncedAt)).map((s) => s.clientScanId)
+        );
+        const { merged } = deduplicateAndMergeCheckpointScans(
+          state.checkpointScans,
+          batch,
+          state.checkpoints
+        );
+        const nowIso = new Date().toISOString();
+        const batchIds = new Set(batch.map((b) => b.clientScanId));
+        const syncedCount = batch.filter((b) => !alreadySyncedIds.has(b.clientScanId)).length;
+        const skippedDuplicates = batch.length - syncedCount;
+        set({
+          checkpointScans: merged.map((m) =>
+            batchIds.has(m.clientScanId) && !m.syncedAt ? { ...m, syncedAt: nowIso } : m
+          ),
+          offlineScanQueue: [],
+        });
+        syncToServer({ action: "syncOfflineCheckpointScans", scans: batch });
+        return { syncedCount, skippedDuplicates };
+      },
+
+      judgeAssignments: [],
+      coiEnabledByEvent: {},
+      setEventJudgeAssignments: (eventId, assignments, coiEnabled) => {
+        set((state) => ({
+          judgeAssignments: [
+            ...state.judgeAssignments.filter((a) => a.eventId !== eventId),
+            ...assignments,
+          ],
+          ...(typeof coiEnabled === "boolean"
+            ? {
+                coiEnabledByEvent: {
+                  ...state.coiEnabledByEvent,
+                  [eventId]: coiEnabled,
+                },
+              }
+            : {}),
+        }));
+        syncToServer({
+          action: "upsertJudgeAssignment",
+          eventId,
+          assignments,
+          coiEnabled,
+        });
+      },
+      toggleEventCoi: (eventId, enabled) => {
+        set((state) => ({
+          coiEnabledByEvent: {
+            ...state.coiEnabledByEvent,
+            [eventId]: enabled,
+          },
+        }));
+        const currentAssignments = get().judgeAssignments.filter((a) => a.eventId === eventId);
+        syncToServer({
+          action: "upsertJudgeAssignment",
+          eventId,
+          assignments: currentAssignments,
+          coiEnabled: enabled,
+        });
+      },
+
+      mentorTickets: [],
+      createMentorTicket: ({ eventId, teamId, teamName, tableLocation, topicTag, description }) => {
+        const ticket: MentorTicket = {
+          id: `mt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          eventId,
+          teamId,
+          teamName,
+          tableLocation: tableLocation.trim() || "Table 1",
+          topicTag: topicTag.trim() || "General",
+          description: description.trim(),
+          status: "OPEN",
+          createdAt: new Date().toISOString(),
+        };
+        set((state) => ({
+          mentorTickets: [ticket, ...state.mentorTickets],
+        }));
+        syncToServer({ action: "createMentorTicket", ticket });
+        return ticket;
+      },
+      claimMentorTicket: (ticketId, mentorId, mentorName) => {
+        let updated: MentorTicket | undefined;
+        const user = get().currentUser;
+        set((state) => ({
+          mentorTickets: state.mentorTickets.map((t) => {
+            if (t.id !== ticketId) return t;
+            updated = {
+              ...t,
+              status: "CLAIMED",
+              claimedByMentorId: mentorId || user?.id || "mentor",
+              claimedByMentorName: mentorName || user?.name || "Floor Mentor",
+              claimedAt: new Date().toISOString(),
+            };
+            return updated;
+          }),
+        }));
+        if (updated) {
+          syncToServer({ action: "claimMentorTicket", ticket: updated });
+        }
+      },
+      resolveMentorTicket: (ticketId) => {
+        let updated: MentorTicket | undefined;
+        set((state) => ({
+          mentorTickets: state.mentorTickets.map((t) => {
+            if (t.id !== ticketId) return t;
+            updated = {
+              ...t,
+              status: "RESOLVED",
+              resolvedAt: new Date().toISOString(),
+            };
+            return updated;
+          }),
+        }));
+        if (updated) {
+          syncToServer({ action: "resolveMentorTicket", ticket: updated });
+        }
+      },
+
+      matchmakingProfiles: [],
+      teamJoinRequests: [],
+      upsertMatchmakingProfile: (data) => {
+        const existing = get().matchmakingProfiles.find(
+          (p) =>
+            p.eventId === data.eventId &&
+            p.email.toLowerCase() === data.email.trim().toLowerCase()
+        );
+        const profile: MatchmakingProfile = {
+          id: existing?.id || data.id || `mm-${Date.now()}`,
+          eventId: data.eventId,
+          participantId: data.participantId,
+          name: data.name.trim(),
+          email: data.email.trim().toLowerCase(),
+          college: data.college.trim(),
+          skills: data.skills,
+          bio: data.bio.trim(),
+          lookingForTeam: data.lookingForTeam,
+          updatedAt: new Date().toISOString(),
+        };
+        set((state) => ({
+          matchmakingProfiles: existing
+            ? state.matchmakingProfiles.map((p) => (p.id === existing.id ? profile : p))
+            : [profile, ...state.matchmakingProfiles],
+        }));
+        syncToServer({ action: "upsertMatchmakingProfile", profile });
+        return profile;
+      },
+      sendTeamJoinRequest: (reqData) => {
+        const req: TeamJoinRequest = {
+          ...reqData,
+          id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          status: "PENDING",
+          createdAt: new Date().toISOString(),
+        };
+        set((state) => ({
+          teamJoinRequests: [
+            req,
+            ...state.teamJoinRequests.filter(
+              (r) =>
+                !(
+                  r.teamId === req.teamId &&
+                  r.applicantEmail.toLowerCase() === req.applicantEmail.toLowerCase()
+                )
+            ),
+          ],
+        }));
+        syncToServer({ action: "createJoinRequest", joinRequest: req });
+        return req;
+      },
+      respondTeamJoinRequest: (requestId, status) => {
+        const state = get();
+        const target = state.teamJoinRequests.find((r) => r.id === requestId);
+        if (!target) return { ok: false, error: "Request not found." };
+
+        if (status === "ACCEPTED") {
+          const team = state.teams.find((t) => t.id === target.teamId);
+          const ev = state.events.find((e) => e.id === target.eventId);
+          if (!team || !ev) {
+            return { ok: false, error: "Squad or event not found." };
+          }
+          const guard = canAcceptTeamJoinRequest({
+            team,
+            event: ev,
+            applicantEmail: target.applicantEmail,
+          });
+          if (!guard.allowed) {
+            return { ok: false, error: guard.reason };
+          }
+          const newMember = buildJoinedMemberFromRequest(target);
+          set((prev) => ({
+            teams: prev.teams.map((t) =>
+              t.id === team.id
+                ? { ...t, members: [...getNormalizedTeamMembers(t), newMember] }
+                : t
+            ),
+            teamJoinRequests: prev.teamJoinRequests.map((r) =>
+              r.id === requestId ? { ...r, status } : r
+            ),
+            matchmakingProfiles: prev.matchmakingProfiles.map((p) =>
+              p.eventId === target.eventId &&
+              p.email.toLowerCase() === target.applicantEmail.toLowerCase()
+                ? { ...p, lookingForTeam: false }
+                : p
+            ),
+          }));
+        } else {
+          set((prev) => ({
+            teamJoinRequests: prev.teamJoinRequests.map((r) =>
+              r.id === requestId ? { ...r, status } : r
+            ),
+          }));
+        }
+
+        syncToServer({ action: "respondJoinRequest", requestId, requestStatus: status });
+        return { ok: true };
+      },
+
+      sponsorBounties: [],
+      eventAlerts: [],
+      upsertSponsorBounty: (data) => {
+        const existing = data.id
+          ? get().sponsorBounties.find((b) => b.id === data.id)
+          : undefined;
+        const bounty: SponsorBounty = {
+          id: existing?.id || `bounty-${Date.now()}`,
+          eventId: data.eventId,
+          sponsorName: data.sponsorName.trim(),
+          bountyTitle: data.bountyTitle.trim(),
+          problemStatement: data.problemStatement.trim(),
+          prizeAmount: data.prizeAmount.trim() || "Special Track Prize",
+          contactEmail: data.contactEmail?.trim(),
+          logoText: data.logoText?.trim() || data.sponsorName.trim().slice(0, 2).toUpperCase(),
+          createdAt: existing?.createdAt || new Date().toISOString(),
+        };
+        set((state) => ({
+          sponsorBounties: existing
+            ? state.sponsorBounties.map((b) => (b.id === bounty.id ? bounty : b))
+            : [bounty, ...state.sponsorBounties],
+        }));
+        syncToServer({ action: "upsertSponsorBounty", bounty });
+        return bounty;
+      },
+      deleteSponsorBounty: (bountyId) => {
+        set((state) => ({
+          sponsorBounties: state.sponsorBounties.filter((b) => b.id !== bountyId),
+        }));
+        syncToServer({ action: "deleteSponsorBounty", bountyId });
+      },
+      broadcastEventAlert: (data) => {
+        const alert: EventAlert = {
+          ...data,
+          id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          createdAt: new Date().toISOString(),
+        };
+        set((state) => ({
+          eventAlerts: [alert, ...state.eventAlerts],
+        }));
+        void dispatchEventAlert(alert);
+        syncToServer({ action: "broadcastEventAlert", alert });
+        return alert;
       },
 
       resetAll: () => {
@@ -1251,6 +1817,17 @@ export const useStore = create<FestraStore>()(
           rubrics: [],
           judgeScores: [],
           volunteers: [],
+          checkpoints: [],
+          checkpointScans: [],
+          offlineScanQueue: [],
+          judgeAssignments: [],
+          coiEnabledByEvent: {},
+          frozenLeaderboardSnapshots: {},
+          mentorTickets: [],
+          matchmakingProfiles: [],
+          teamJoinRequests: [],
+          sponsorBounties: [],
+          eventAlerts: [],
           selectedEventId: "",
           certConfig: DEFAULT_CERT_CONFIG,
           customRecipients: {},
@@ -1265,6 +1842,10 @@ export const useStore = create<FestraStore>()(
           if (mode === "portal") {
             return {
               events: Array.isArray(data.events) ? data.events : state.events,
+              ...(Array.isArray(data.sponsorBounties)
+                ? { sponsorBounties: data.sponsorBounties }
+                : {}),
+              ...(Array.isArray(data.eventAlerts) ? { eventAlerts: data.eventAlerts } : {}),
             };
           }
 
@@ -1302,6 +1883,24 @@ export const useStore = create<FestraStore>()(
             submissions: mergedSubs,
             rubrics: mergedRubrics,
             judgeScores: mergedScores,
+            checkpoints: mergeById(data.checkpoints, state.checkpoints),
+            checkpointScans: deduplicateAndMergeCheckpointScans(
+              state.checkpointScans,
+              data.checkpointScans || [],
+              mergeById(data.checkpoints, state.checkpoints)
+            ).merged,
+            judgeAssignments: mergeById(data.judgeAssignments, state.judgeAssignments),
+            ...(data.coiEnabledByEvent
+              ? {
+                  coiEnabledByEvent: {
+                    ...state.coiEnabledByEvent,
+                    ...data.coiEnabledByEvent,
+                  },
+                }
+              : {}),
+            mentorTickets: mergeById(data.mentorTickets, state.mentorTickets),
+            sponsorBounties: mergeById(data.sponsorBounties, state.sponsorBounties),
+            eventAlerts: mergeById(data.eventAlerts, state.eventAlerts),
             ...(data.finalizedLeaderboards
               ? {
                   finalizedLeaderboards: {
@@ -1338,6 +1937,17 @@ export const useStore = create<FestraStore>()(
           rubrics: state.rubrics,
           judgeScores: state.judgeScores,
           finalizedLeaderboards: state.finalizedLeaderboards,
+          frozenLeaderboardSnapshots: state.frozenLeaderboardSnapshots,
+          checkpoints: state.checkpoints,
+          checkpointScans: state.checkpointScans,
+          offlineScanQueue: state.offlineScanQueue,
+          judgeAssignments: state.judgeAssignments,
+          coiEnabledByEvent: state.coiEnabledByEvent,
+          mentorTickets: state.mentorTickets,
+          matchmakingProfiles: state.matchmakingProfiles,
+          teamJoinRequests: state.teamJoinRequests,
+          sponsorBounties: state.sponsorBounties,
+          eventAlerts: state.eventAlerts,
           certConfig: state.certConfig,
           customRecipients: state.customRecipients,
           compactCertificates,

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
+import { aggregateTeamRankings, normalizeJudgeScores } from "@/lib/normalization";
 import {
   Trophy,
   Sparkles,
@@ -15,6 +16,9 @@ import {
   CheckCircle2,
   Users,
   SlidersHorizontal,
+  Maximize2,
+  Minimize2,
+  ChevronRight,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { Count } from "@/kit";
@@ -38,11 +42,14 @@ export const LeaderboardManager: React.FC = () => {
     events,
     setActiveSection,
     finalizedLeaderboards,
+    frozenLeaderboardSnapshots,
     toggleFinalizeLeaderboard,
     generateWinnerCertificatesFromLeaderboard,
     currentUser,
   } = useStore();
   const [showNormalized, setShowNormalized] = useState(true);
+  const [isRevealMode, setIsRevealMode] = useState(false);
+  const [revealedCount, setRevealedCount] = useState(1);
 
   const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
@@ -52,6 +59,51 @@ export const LeaderboardManager: React.FC = () => {
     hasPermission(currentUser, "manage_events", stationRole) ||
     hasPermission(currentUser, "judging", stationRole) ||
     hasPermission(currentUser, "certificates", stationRole);
+
+  useEffect(() => {
+    // Capture a deterministic frozen snapshot whenever a leaderboard is locked
+    if (!currentEvent) return;
+    const isLocked = Boolean(finalizedLeaderboards[currentEvent.id]);
+    if (isLocked && !frozenLeaderboardSnapshots[currentEvent.id]) {
+      const evScores = judgeScores.filter((s) => s.eventId === currentEvent.id);
+      if (evScores.length === 0) return;
+      const evalInputs = evScores.map((sc) => ({
+        id: sc.id,
+        judgeId: sc.judgeName.trim().toLowerCase() || "jury",
+        judgeName: sc.judgeName || "Jury",
+        teamId: sc.teamId,
+        teamName: sc.teamName,
+        scores: sc.scores,
+        totalWeightedScore: sc.totalRaw,
+        evaluatedAt: sc.evaluatedAt,
+      }));
+      const aggregated = aggregateTeamRankings(normalizeJudgeScores(evalInputs));
+      const frozen = aggregated.map((agg) => {
+        const team = teams.find((t) => t.id === agg.teamId && t.eventId === currentEvent.id);
+        const sub = submissions.find((s) => s.eventId === currentEvent.id && s.teamId === agg.teamId);
+        const lastFeedback =
+          evScores.find((sc) => sc.teamId === agg.teamId && sc.feedback)?.feedback || "";
+        return {
+          teamId: agg.teamId,
+          teamName: agg.teamName,
+          projectTitle: sub?.problemStatement || `${agg.teamName} — Verified Project`,
+          memberCount: team?.members?.length || 1,
+          collegeName: team?.collegeName || "Participant Institution",
+          judgeCount: agg.judgeCount,
+          avgRaw: agg.averageRawScore,
+          normalized: Math.round(agg.averageNormalizedScore),
+          feedback: lastFeedback,
+          rank: agg.rank,
+        };
+      });
+      useStore.setState((prev) => ({
+        frozenLeaderboardSnapshots: {
+          ...prev.frozenLeaderboardSnapshots,
+          [currentEvent.id]: frozen,
+        },
+      }));
+    }
+  }, [currentEvent, finalizedLeaderboards, frozenLeaderboardSnapshots, judgeScores, teams, submissions]);
 
   if (!currentEvent) {
     return (
@@ -65,50 +117,47 @@ export const LeaderboardManager: React.FC = () => {
   const eventId = currentEvent.id;
   const eventScores = judgeScores.filter((s) => s.eventId === eventId);
   const isFinalized = Boolean(finalizedLeaderboards[eventId]);
+  const frozenSnapshot = isFinalized ? frozenLeaderboardSnapshots[eventId] : undefined;
 
-  // Aggregate scores per team
-  const teamScoreMap = new Map<
-    string,
-    { teamName: string; totalRaw: number; count: number; feedback: string }
-  >();
-
-  eventScores.forEach((sc) => {
-    const existing = teamScoreMap.get(sc.teamId) || {
+  // Use frozen snapshot when finalized so locked leaderboards freeze updates cleanly
+  let standings = frozenSnapshot ? [...frozenSnapshot] : [];
+  if (!frozenSnapshot) {
+    const evalInputs = eventScores.map((sc) => ({
+      id: sc.id,
+      judgeId: sc.judgeName.trim().toLowerCase() || "jury",
+      judgeName: sc.judgeName || "Jury",
+      teamId: sc.teamId,
       teamName: sc.teamName,
-      totalRaw: 0,
-      count: 0,
-      feedback: sc.feedback || "",
-    };
-    existing.totalRaw += sc.totalRaw;
-    existing.count += 1;
-    if (sc.feedback) existing.feedback = sc.feedback;
-    teamScoreMap.set(sc.teamId, existing);
-  });
-
-  const standings = Array.from(teamScoreMap.entries()).map(([teamId, data]) => {
-    const avgRaw = Number((data.totalRaw / data.count).toFixed(1));
-    const normalized = Math.min(100, Math.round(avgRaw * 1.01));
-    const team =
-      teams.find((t) => t.id === teamId && t.eventId === eventId) ||
-      teams.find((t) => t.teamName.toLowerCase() === data.teamName.toLowerCase());
-    const submission = submissions.find(
-      (s) =>
-        s.eventId === eventId &&
-        (s.teamId === teamId || s.teamName.toLowerCase() === data.teamName.toLowerCase())
-    );
-    return {
-      teamId,
-      teamName: data.teamName,
-      projectTitle: submission?.problemStatement || `${data.teamName} — Verified Project`,
-      memberCount: team?.members?.length || 1,
-      collegeName: team?.collegeName || "Participant Institution",
-      judgeCount: data.count,
-      avgRaw,
-      normalized,
-      feedback: data.feedback,
-      rank: 0,
-    };
-  });
+      scores: sc.scores,
+      totalWeightedScore: sc.totalRaw,
+      evaluatedAt: sc.evaluatedAt,
+    }));
+    const aggregated = aggregateTeamRankings(normalizeJudgeScores(evalInputs));
+    standings = aggregated.map((agg) => {
+      const team =
+        teams.find((t) => t.id === agg.teamId && t.eventId === eventId) ||
+        teams.find((t) => t.teamName.toLowerCase() === agg.teamName.toLowerCase());
+      const submission = submissions.find(
+        (s) =>
+          s.eventId === eventId &&
+          (s.teamId === agg.teamId || s.teamName.toLowerCase() === agg.teamName.toLowerCase())
+      );
+      const lastFeedback =
+        eventScores.find((sc) => sc.teamId === agg.teamId && sc.feedback)?.feedback || "";
+      return {
+        teamId: agg.teamId,
+        teamName: agg.teamName,
+        projectTitle: submission?.problemStatement || `${agg.teamName} — Verified Project`,
+        memberCount: team?.members?.length || 1,
+        collegeName: team?.collegeName || "Participant Institution",
+        judgeCount: agg.judgeCount,
+        avgRaw: agg.averageRawScore,
+        normalized: Math.round(agg.averageNormalizedScore),
+        feedback: lastFeedback,
+        rank: agg.rank,
+      };
+    });
+  }
 
   standings.sort((a, b) => (showNormalized ? b.normalized - a.normalized : b.avgRaw - a.avgRaw));
   standings.forEach((s, idx) => {
@@ -186,6 +235,16 @@ export const LeaderboardManager: React.FC = () => {
               <span>Actions</span>
             </MenubarTrigger>
             <MenubarContent align="end">
+              <MenubarItem
+                onSelect={() => {
+                  setRevealedCount(Math.min(1, standings.length));
+                  setIsRevealMode(true);
+                }}
+                disabled={standings.length === 0}
+              >
+                <Maximize2 className="h-4 w-4 text-blue-700" />
+                <span>Live Presentation Reveal</span>
+              </MenubarItem>
               <MenubarItem onSelect={handleConfetti}>
                 <Sparkles className="h-4 w-4 text-blue-700" />
                 <span>Celebrate Standings</span>
@@ -554,6 +613,103 @@ export const LeaderboardManager: React.FC = () => {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* LIVE FULL-SCREEN CEREMONY REVEAL MODE */}
+      {isRevealMode && standings.length > 0 && (
+        <div className="fixed inset-0 !mt-0 z-[100] bg-[#0B1120] text-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+            <div>
+              <div className="text-xs font-semibold text-blue-400">
+                Live Ceremony Reveal &middot; {currentEvent.title}
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Official Standings Podium
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {revealedCount < Math.min(3, standings.length) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRevealedCount((c) => Math.min(standings.length, c + 1));
+                    handleConfetti();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-500 transition"
+                >
+                  <span>Reveal Next Winner</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleConfetti}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-500 transition"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Celebrate Winners</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsRevealMode(false)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition"
+              >
+                <Minimize2 className="h-4 w-4" />
+                <span>Exit Reveal</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="max-w-5xl w-full mx-auto grid gap-5 grid-cols-1 md:grid-cols-3 my-auto py-8">
+            {standings.slice(0, 3).map((item, idx) => {
+              const isVisible = idx < revealedCount;
+              const accentClass =
+                idx === 0
+                  ? "border-blue-500 bg-blue-950/50"
+                  : idx === 1
+                  ? "border-slate-500 bg-slate-900/90"
+                  : "border-emerald-500 bg-emerald-950/40";
+              return (
+                <div
+                  key={item.teamId}
+                  className={`rounded-2xl border p-6 space-y-4 transition-all duration-500 ${accentClass} ${
+                    isVisible ? "opacity-100 translate-y-0" : "opacity-15 blur-sm translate-y-3"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">
+                      #{item.rank} &middot; {["1st Place", "2nd Place", "3rd Place"][idx]}
+                    </span>
+                    <span className="text-xs text-slate-400 tabular-nums">
+                      {item.judgeCount} {item.judgeCount === 1 ? "review" : "reviews"}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-extrabold text-white truncate">
+                      {isVisible ? item.teamName : "Hidden Contender"}
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-1 truncate">
+                      {isVisible ? item.projectTitle : "Click Reveal Next Winner"}
+                    </p>
+                  </div>
+                  <div className="pt-3 border-t border-white/10 flex items-baseline justify-between">
+                    <span className="text-xs text-slate-400">{item.collegeName}</span>
+                    <span className="text-3xl font-extrabold text-white tabular-nums">
+                      {isVisible ? (showNormalized ? item.normalized : item.avgRaw) : "--"}
+                      <span className="text-xs font-medium text-slate-400 ml-1">/ 100</span>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="text-center text-xs text-slate-400">
+            {isFinalized ? "Standings Locked & Audited by Organizer" : "Live Jury Preview Mode"}
           </div>
         </div>
       )}

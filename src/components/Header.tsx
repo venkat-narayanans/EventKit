@@ -38,6 +38,7 @@ import {
   Unlock,
   MonitorSmartphone,
   ShieldCheck,
+  MessageSquare,
 } from "lucide-react";
 
 interface HeaderProps {
@@ -84,10 +85,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
     { id: "events", label: "Events & Roster", icon: Layers },
     { id: "scanner", label: "Gate Scanner", icon: ScanLine },
     { id: "submissions", label: "Submissions", icon: GitBranch },
+    { id: "mentors", label: "Mentor Queue", icon: MessageSquare },
     { id: "judging", label: "Rubrics & Judging", icon: FileCheck2 },
     { id: "leaderboard", label: "Leaderboard", icon: Trophy },
     { id: "certificates", label: "Cert Studio", icon: Award },
     { id: "compliance", label: "NAAC Dossier", icon: GraduationCap },
+    { id: "sponsors", label: "Sponsors & Alerts", icon: Building2 },
     { id: "volunteers", label: "Team & Roles", icon: ShieldCheck },
   ] as const;
 
@@ -222,9 +225,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
   return (
     <header className="sticky top-0 z-40 w-full apple-glass transition-colors duration-200 print:hidden">
       {/* Top Application Bar */}
-      <div className="flex w-full items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+      <div className="flex flex-wrap sm:flex-nowrap w-full items-center justify-between gap-2 sm:gap-3 px-3 py-2.5 sm:px-5">
         {/* Left: Brand & Organizer Event Context */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 sm:flex-initial">
           <button
             type="button"
             onClick={() => {
@@ -239,15 +242,15 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-blue-600 text-white font-extrabold tracking-tight text-lg shadow-sm">
               F
             </div>
-            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900">
+            <span className="font-extrabold tracking-tight text-xl sm:text-2xl tracking-wide text-slate-900">
               FESTRA<span className="text-blue-600">.</span>
             </span>
           </button>
 
           <div className="hidden sm:block h-4 w-px bg-slate-300/60 shrink-0" />
 
-          {/* Event Dropdown Picker + Create Track Button */}
-          <div className="flex items-center gap-1.5 min-w-0">
+          {/* Desktop Event Dropdown Picker */}
+          <div className="hidden sm:flex items-center gap-1.5 min-w-0">
             <div className="relative flex items-center">
               <select
                 value={selectedEventId}
@@ -262,7 +265,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
                 }}
                 disabled={myEvents.length === 0}
                 aria-label="Select Event Track"
-                className="appearance-none rounded-full apple-glass-pill px-3 py-1.5 pr-7 text-xs font-semibold text-slate-800 hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer max-w-[130px] sm:max-w-[190px] lg:max-w-[230px] truncate transition-colors shadow-xs disabled:opacity-60 disabled:cursor-default"
+                className="appearance-none rounded-full apple-glass-pill px-3 py-1.5 pr-7 text-xs font-semibold text-slate-800 hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 cursor-pointer max-w-[190px] lg:max-w-[230px] truncate transition-colors shadow-xs disabled:opacity-60 disabled:cursor-default"
               >
                 {myEvents.length === 0 ? (
                   <option value="">No events yet</option>
@@ -310,7 +313,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-1 rounded-full apple-glass-pill pl-2.5 pr-1 py-0.5 text-xs">
+            <div className="hidden sm:flex items-center gap-1 rounded-full apple-glass-pill pl-2.5 pr-1 py-0.5 text-xs">
               <MonitorSmartphone className="h-3.5 w-3.5 text-blue-600 shrink-0 hidden sm:block" />
               <select
                 aria-label="Device Station Mode"
@@ -430,6 +433,48 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
           </form>
         </div>
       )}
+
+      {/* Mobile Event Context Selector (< sm) so Top Bar never collides at 375px */}
+      <div className="flex sm:hidden items-center justify-between gap-2 border-t border-slate-200/70 px-3 py-1.5">
+        <div className="relative flex items-center flex-1 min-w-0">
+          <select
+            value={selectedEventId}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              setSelectedEventId(nextId);
+              pushAppUrl({
+                view: "dashboard",
+                section: activeSection,
+                eventId: nextId || undefined,
+              });
+            }}
+            disabled={myEvents.length === 0}
+            aria-label="Select Event Track Mobile"
+            className="w-full appearance-none rounded-full apple-glass-pill px-3 py-1 pr-7 text-xs font-semibold text-slate-800 truncate"
+          >
+            {myEvents.length === 0 ? (
+              <option value="">No events yet</option>
+            ) : (
+              myEvents.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.title}
+                </option>
+              ))
+            )}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-500" />
+        </div>
+        {canManageEvents && (
+          <button
+            type="button"
+            onClick={onOpenCreateEvent}
+            className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white shrink-0"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Event</span>
+          </button>
+        )}
+      </div>
 
       {/* Mobile Subnav (for Organizer Studio) — desktop uses OrganizerSideNav */}
       <div className="md:hidden border-t border-black/[0.06] bg-white/50 backdrop-blur-xl px-3 sm:px-6">

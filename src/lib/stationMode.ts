@@ -5,10 +5,12 @@ export type DashboardSectionId =
   | "events"
   | "scanner"
   | "submissions"
+  | "mentors"
   | "judging"
   | "leaderboard"
   | "certificates"
   | "compliance"
+  | "sponsors"
   | "volunteers";
 
 export interface StationMeta {
@@ -29,10 +31,12 @@ export const STATION_MODES: Record<StationRole, StationMeta> = {
       "events",
       "scanner",
       "submissions",
+      "mentors",
       "judging",
       "leaderboard",
       "certificates",
       "compliance",
+      "sponsors",
       "volunteers",
     ],
     defaultSection: "events",
