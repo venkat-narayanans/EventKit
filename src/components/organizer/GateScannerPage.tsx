@@ -535,7 +535,7 @@ export const GateScannerPage: React.FC = () => {
                   value={scanInput}
                   onChange={(e) => setScanInput(e.target.value)}
                   placeholder="e.g. CF-TKT-6751 or FESTRA|TKT|..."
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -607,7 +607,7 @@ export const GateScannerPage: React.FC = () => {
                     {inspectedTeam.teamName}
                   </h3>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
-                    <span className="inline-flex items-center gap-1 font-mono font-bold text-slate-800">
+                    <span className="inline-flex items-center gap-1 font-bold text-slate-800 tabular-nums">
                       <Ticket className="h-3.5 w-3.5 text-blue-600" />
                       {inspectedTeam.ticketId}
                     </span>
@@ -732,7 +732,7 @@ export const GateScannerPage: React.FC = () => {
                         <div className="font-bold text-xs sm:text-sm text-slate-900 truncate">
                           {tm.teamName}
                         </div>
-                        <div className="text-xs text-slate-500 font-mono">{tm.ticketId}</div>
+                        <div className="text-xs text-slate-500 tabular-nums">{tm.ticketId}</div>
                       </div>
                       <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                         {presentCount}/{members.length} Present

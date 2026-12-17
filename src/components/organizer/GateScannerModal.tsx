@@ -274,7 +274,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
                 value={scanInput}
                 onChange={(e) => setScanInput(e.target.value)}
                 placeholder="Paste FESTRA|TKT|... or type CF-TKT-..."
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-mono text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
               <button
                 type="submit"
@@ -318,7 +318,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
               <p className="text-xs opacity-90">{outcome.message}</p>
               {outcome.status === "success" && (
                 <div className="flex items-center gap-3 text-[11px] font-semibold pt-1">
-                  <span className="font-mono">{outcome.ticketId}</span>
+                  <span className="tabular-nums">{outcome.ticketId}</span>
                   <span>•</span>
                   <span className="inline-flex items-center gap-1">
                     <Users className="h-3.5 w-3.5" />

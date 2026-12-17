@@ -537,8 +537,9 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     const { container } = render(<LeaderboardManager />);
     expect(container.innerHTML).not.toContain("font-fortnite");
+    expect(container.innerHTML).not.toContain("font-mono");
     expect(screen.getByText(/Leaderboard & Final Standings/i)).toBeTruthy();
-    expect(screen.getByText("Evaluated Squads")).toBeTruthy();
+    expect(screen.getByText("Evaluated squads")).toBeTruthy();
     expect(screen.getByText("All Evaluated Squads (2)")).toBeTruthy();
     expect(screen.getAllByText(/Nexus Protocol/i).length).toBeGreaterThan(0);
 

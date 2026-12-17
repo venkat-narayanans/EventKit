@@ -796,7 +796,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                           </div>
                         )}
 
-                        <div className="font-mono text-[10px] text-slate-400">
+                        <div className="text-[11px] font-medium text-slate-400 tabular-nums">
                           ID: {cert.recipient.certificateCode}
                         </div>
                       </div>
@@ -898,7 +898,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                       <> • Project: {activeLightboxCert.recipient.projectTitle}</>
                     )}{" "}
                   •{" "}
-                  <span className="font-mono text-blue-600 font-semibold">
+                  <span className="text-blue-600 font-semibold tabular-nums">
                     {activeLightboxCert.recipient.certificateCode}
                   </span>
                 </p>
@@ -1063,7 +1063,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         : `All ${activeList.length} Certificates Delivered to Registered Emails!`
                       : `Dispatching certificates...`}
                   </span>
-                  <span className="font-mono">{sendProgress}%</span>
+                  <span className="tabular-nums">{sendProgress}%</span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-emerald-200 overflow-hidden">
                   <div
@@ -1118,7 +1118,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                             <div className="font-bold text-slate-900">{batch.teamName}</div>
                             <div className="text-[10px] text-slate-500">Lead: {batch.leaderName}</div>
                           </td>
-                          <td className="px-3 py-2 font-mono text-blue-700">
+                          <td className="px-3 py-2 text-blue-700">
                             {batch.leaderEmail || "Missing Email"}
                           </td>
                           <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
@@ -1160,7 +1160,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                           <td className="px-3 py-2 font-bold text-slate-900">
                             {c.recipient.name}
                           </td>
-                          <td className="px-3 py-2 font-mono text-blue-700">
+                          <td className="px-3 py-2 text-blue-700">
                             {c.recipient.email}
                           </td>
                           <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">

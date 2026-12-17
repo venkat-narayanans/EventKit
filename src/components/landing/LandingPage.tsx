@@ -379,7 +379,7 @@ export const LandingPage: React.FC = () => {
             onClick={() => window.scrollTo?.({ top: 0, behavior: "smooth" })}
             className="flex items-center gap-2.5 group shrink-0"
           >
-            <div className="h-8 w-8 rounded-lg bg-[#0B1120] flex items-center justify-center text-white font-mono text-sm font-bold tracking-tight group-hover:bg-blue-700 transition-colors">
+            <div className="h-8 w-8 rounded-lg bg-[#0B1120] flex items-center justify-center text-white text-sm font-bold tracking-tight group-hover:bg-blue-700 transition-colors">
               FE
             </div>
             <span className="text-lg font-extrabold tracking-tight text-[#0B1120]">
@@ -511,7 +511,7 @@ export const LandingPage: React.FC = () => {
           </svg>
 
           <div className="relative max-w-4xl mx-auto space-y-6">
-            <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">
+            <div className="text-xs font-semibold text-blue-700">
               Campus Hackathon &amp; Technical Fest Platform
             </div>
 
@@ -567,7 +567,7 @@ export const LandingPage: React.FC = () => {
             >
               <label
                 htmlFor="hero-coordinator-email"
-                className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 pl-2"
+                className="block text-xs font-semibold text-slate-500 pl-2"
               >
                 Coordinator or Institutional Email
               </label>
@@ -621,7 +621,7 @@ export const LandingPage: React.FC = () => {
       {/* 5. INTERACTIVE MODULE SANDBOX (ALL 5 TOOLS IN ONE PLACE) */}
       <section id="showcase" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto space-y-6">
         <div className="max-w-2xl space-y-2">
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">
+          <div className="text-xs font-semibold text-blue-700">
             Hands-On Sandbox
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
@@ -648,7 +648,7 @@ export const LandingPage: React.FC = () => {
       <section id="auth" className="px-4 py-20 sm:py-24 max-w-xl mx-auto">
         <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,17,32,0.16)] space-y-6">
           <div className="text-center space-y-1.5">
-            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">
+            <div className="text-xs font-semibold text-blue-700">
               Instant Workspace Access
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
@@ -919,7 +919,7 @@ export const LandingPage: React.FC = () => {
       {/* 8. MINIMAL FAQ ACCORDION */}
       <section id="faq" className="px-4 pb-20 max-w-3xl mx-auto space-y-6">
         <div className="space-y-1.5 text-center sm:text-left">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+          <div className="text-xs font-semibold text-slate-500">
             Questions &amp; Compliance
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-slate-950">
@@ -977,7 +977,7 @@ export const LandingPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
             <div className="md:col-span-5 space-y-4">
               <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-[#0B1120] flex items-center justify-center text-white font-mono text-xs font-bold">
+                <div className="h-8 w-8 rounded-lg bg-[#0B1120] flex items-center justify-center text-white text-xs font-bold">
                   FE
                 </div>
                 <span className="text-lg font-extrabold tracking-tight text-[#0B1120]">
@@ -987,14 +987,14 @@ export const LandingPage: React.FC = () => {
               <p className="text-lg font-bold text-slate-900 max-w-sm leading-snug">
                 Precision operations for campus hackathons, technical symposiums, and IQAC teams.
               </p>
-              <div className="inline-flex items-center gap-2 text-[11px] font-mono text-slate-500">
+              <div className="inline-flex items-center gap-2 text-xs text-slate-500">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                 <span>Verified Attendance • Fair Judging • NAAC A4 PDF</span>
               </div>
             </div>
 
             <div className="md:col-span-2 space-y-3">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-xs font-semibold text-slate-500">
                 Product
               </div>
               <ul className="space-y-2 font-medium text-slate-700">
@@ -1022,7 +1022,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="md:col-span-2 space-y-3">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-xs font-semibold text-slate-500">
                 Verification
               </div>
               <ul className="space-y-2 font-medium text-slate-700">
@@ -1050,7 +1050,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="md:col-span-3 space-y-3">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-xs font-semibold text-slate-500">
                 Get Started
               </div>
               <p className="text-slate-600 leading-relaxed text-[11px]">

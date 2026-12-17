@@ -427,7 +427,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   Registration URL Link
                 </label>
                 <div className="flex items-center gap-2">
-                  <div className="flex-1 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700 select-all">
+                  <div className="flex-1 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 select-all">
                     {targetUrl}
                   </div>
                   <button
@@ -579,7 +579,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
                     Scan with any phone camera to explore &amp; register
                   </div>
-                  <div className="text-[10px] font-mono text-slate-400 break-all max-w-sm">
+                  <div className="text-[11px] text-slate-400 break-all max-w-sm">
                     {targetUrl}
                   </div>
                 </div>
@@ -600,9 +600,9 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                       <div className="font-bold text-blue-600 text-sm">{selectedEvent.prizes?.pool || "Awards & Certs"}</div>
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-[9px] uppercase font-bold text-slate-400">Registration Fee</div>
-                      <div className="font-bold text-emerald-600 font-mono">
-                        {selectedEvent.isPaid ? `₹${selectedEvent.ticketPrice} / Squad` : "FREE ENTRY"}
+                      <div className="text-[10px] font-semibold text-slate-400">Registration Fee</div>
+                      <div className="font-bold text-emerald-600 tabular-nums">
+                        {selectedEvent.isPaid ? `₹${selectedEvent.ticketPrice} / Squad` : "Free Entry"}
                       </div>
                     </div>
                   </div>

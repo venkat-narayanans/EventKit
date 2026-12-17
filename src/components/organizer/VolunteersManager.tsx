@@ -516,7 +516,7 @@ export const VolunteersManager: React.FC = () => {
                     ? "Leave blank to keep existing password"
                     : "Min 8 chars, letter + number"
                 }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -724,7 +724,7 @@ export const VolunteersManager: React.FC = () => {
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
                           <Mail className="h-3 w-3 shrink-0" />
-                          <span className="truncate font-mono">{vol.email}</span>
+                          <span className="truncate">{vol.email}</span>
                           <button
                             type="button"
                             onClick={() => {

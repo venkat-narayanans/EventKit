@@ -205,8 +205,8 @@ export const LandingInteractiveShowcase: React.FC<{
                       <QrCode className="h-14 w-14 text-white" />
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-[11px] uppercase font-semibold text-slate-500">Admit Token</div>
-                      <div className="font-mono font-bold text-base text-blue-600">CF-TKT-6751</div>
+                      <div className="text-[11px] font-semibold text-slate-500">Admit Token</div>
+                      <div className="font-bold text-base text-blue-600 tabular-nums">CF-TKT-6751</div>
                       <div className="text-[11px] text-slate-500">Ready for Gate Check-In</div>
                     </div>
                   </div>
@@ -228,7 +228,7 @@ export const LandingInteractiveShowcase: React.FC<{
                   <div className="text-xs font-bold text-blue-600 uppercase">
                     Scan with any phone to register
                   </div>
-                  <div className="text-[11px] text-slate-500 font-mono">
+                  <div className="text-[11px] text-slate-500">
                     festra.io/?view=portal&amp;event=hack-ai-2026
                   </div>
                 </div>
@@ -357,23 +357,23 @@ export const LandingInteractiveShowcase: React.FC<{
                   <span className="text-xs font-bold text-slate-600 uppercase">
                     Balanced Panel Result
                   </span>
-                  <span className="text-xs font-bold text-emerald-700 font-mono">
+                  <span className="text-xs font-semibold text-emerald-700">
                     Fairness Guaranteed
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[11px] uppercase font-semibold text-slate-500">Panel Comparison</div>
-                    <div className="text-2xl sm:text-3xl font-extrabold text-slate-950 font-mono tabular-nums">
+                    <div className="text-xs font-medium text-slate-500">Panel Comparison</div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-slate-950 tabular-nums">
                       {judgeScore >= mean ? "Above Avg" : "Below Avg"}
                     </div>
                     <div className="text-[11px] text-slate-500">Compared to this room&apos;s {mean}/10 average</div>
                   </div>
 
                   <div className="rounded-xl bg-white p-4 border border-blue-100 space-y-1">
-                    <div className="text-[11px] uppercase font-semibold text-slate-500">Final Balanced Rating</div>
-                    <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 font-mono tabular-nums">
+                    <div className="text-xs font-medium text-slate-500">Final Balanced Rating</div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600 tabular-nums">
                       {normalizedOutOf100} / 100
                     </div>
                     <div className="text-[11px] text-slate-500">Fair rank score across every panel</div>

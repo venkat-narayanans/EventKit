@@ -162,7 +162,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                 <strong>{event.title}</strong>
                 {markPresentNow ? " and marked Present." : "."}
               </p>
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-4 py-2 font-mono text-sm font-bold text-blue-700 mt-1">
+              <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-4 py-2 text-sm font-bold text-blue-700 tabular-nums mt-1">
                 <Ticket className="h-4 w-4 text-emerald-600" />
                 <span>{createdTeam.ticketId}</span>
               </div>
@@ -317,7 +317,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                     placeholder="e.g. DESK-104 or UTR"
                     value={utrNumber}
                     onChange={(e) => setUtrNumber(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
               </div>

@@ -53,7 +53,7 @@ export const ContactFormClient: React.FC = () => {
         <p className="text-xs sm:text-sm text-emerald-800 max-w-md mx-auto">
           {receipt.message}
         </p>
-        <div className="inline-block rounded-full bg-white border border-emerald-200 px-3 py-1 font-mono text-xs font-bold text-emerald-700">
+        <div className="inline-block rounded-full bg-white border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700 tabular-nums">
           Reference: {receipt.ticketRef}
         </div>
         <div className="pt-2">

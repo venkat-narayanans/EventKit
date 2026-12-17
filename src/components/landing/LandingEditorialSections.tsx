@@ -49,7 +49,7 @@ export const OutcomeSummaryBand: React.FC<{ onSetup: () => void }> = ({ onSetup 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
         {/* Left: 3 Staggered Capsule Proof Metrics */}
         <div className="lg:col-span-5 space-y-3.5">
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700 pb-1">
+          <div className="text-xs font-semibold text-blue-700 pb-1">
             Built for high-turnout campus fests
           </div>
 
@@ -203,7 +203,7 @@ export const VolunteerRolesBand: React.FC<{ onGoToAuth: (tab?: "signup" | "login
 
       <div className="relative max-w-5xl mx-auto text-center space-y-8">
         <div className="space-y-3 max-w-2xl mx-auto">
-          <div className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-blue-400">
+          <div className="text-xs font-semibold text-blue-400">
             Role-Scoped Floor Accounts
           </div>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1]">

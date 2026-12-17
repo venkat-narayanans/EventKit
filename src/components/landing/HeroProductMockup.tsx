@@ -49,7 +49,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
         {/* Window Chrome Header */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5 text-xs font-bold text-slate-800">
-            <span className="h-6 w-6 rounded-md bg-[#0B1120] text-white font-mono text-[11px] inline-flex items-center justify-center">
+            <span className="h-6 w-6 rounded-md bg-[#0B1120] text-white text-[11px] font-bold inline-flex items-center justify-center">
               FE
             </span>
             <span>Festra Live Workspace</span>
@@ -61,12 +61,12 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
 
           <div className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-1 text-[11px] text-slate-500">
             <span className="text-emerald-600 font-semibold">https://</span>
-            <span className="font-mono font-medium text-slate-700">
+            <span className="font-medium text-slate-700">
               festra.campus.edu/hackcampus-2026
             </span>
           </div>
 
-          <span className="font-mono text-[11px] font-semibold text-slate-500 hidden sm:inline">
+          <span className="text-[11px] font-semibold text-slate-500 tabular-nums hidden sm:inline">
             50 Squads Enrolled
           </span>
         </div>
@@ -115,7 +115,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               <div className="lg:col-span-6 rounded-xl border border-blue-200/80 bg-white p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
-                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                    <div className="text-[11px] font-semibold text-blue-700">
                       Student Digital Admit Pass
                     </div>
                     <div className="text-sm font-bold text-slate-950">
@@ -136,13 +136,13 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                     <div className="absolute inset-x-1 h-0.5 bg-blue-600 shadow-[0_0_8px_2px_rgba(37,99,235,0.65)] animate-festra-scanline" />
                   </div>
                   <div className="space-y-1 min-w-0">
-                    <div className="font-mono text-xs font-bold text-slate-900">
+                    <div className="text-xs font-bold text-slate-900 tabular-nums">
                       CF-TKT-6751-NX
                     </div>
                     <div className="text-xs text-slate-600">
                       Checked in at <strong>Gate B • Mech Block</strong>
                     </div>
-                    <div className="font-mono text-[11px] text-emerald-700 font-semibold">
+                    <div className="text-[11px] text-emerald-700 font-semibold tabular-nums">
                       ● 4 / 4 Squad Members Marked Present
                     </div>
                   </div>
@@ -152,10 +152,10 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               {/* Live Gate Turnout Feed */}
               <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">
+                  <div className="text-xs font-semibold text-slate-500">
                     Auditorium Turnout Meter
                   </div>
-                  <span className="font-mono text-xs font-bold text-blue-700">46 / 50 Squads</span>
+                  <span className="text-xs font-bold text-blue-700 tabular-nums">46 / 50 Squads</span>
                 </div>
 
                 <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
@@ -165,17 +165,17 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between rounded-lg bg-emerald-50/70 border border-emerald-200 px-3 py-2.5">
                     <div className="font-bold text-slate-900">Nexus Protocol</div>
-                    <span className="font-mono text-[11px] font-bold text-emerald-700">
+                    <span className="text-[11px] font-bold text-emerald-700 tabular-nums">
                       0.4s scan • Verified
                     </span>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2.5">
                     <div className="font-semibold text-slate-700">Aura Vision (3 Members)</div>
-                    <span className="font-mono text-[11px] text-slate-500">Checked in 1m ago</span>
+                    <span className="text-[11px] text-slate-500">Checked in 1m ago</span>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/70 px-3 py-2.5">
                     <div className="font-semibold text-slate-700">Circuit Breakers</div>
-                    <span className="font-mono text-[11px] text-slate-500">Checked in 3m ago</span>
+                    <span className="text-[11px] text-slate-500">Checked in 3m ago</span>
                   </div>
                 </div>
               </div>
@@ -218,7 +218,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                   <div className="text-xs font-bold text-slate-900">
                     Fair Panel Balancing (Auto-Adjusted)
                   </div>
-                  <span className="font-mono text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-sm">
+                  <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
                     Strict vs Generous
                   </span>
                 </div>
@@ -229,7 +229,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                       <span className="font-bold text-slate-900">
                         #1 Nexus Protocol <span className="text-slate-500 font-normal">(Strict Panel)</span>
                       </span>
-                      <span className="font-mono font-bold text-blue-700">94.6 / 100</span>
+                      <span className="font-bold text-blue-700 tabular-nums">94.6 / 100</span>
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div className="h-full w-[94%] rounded-full bg-blue-700 transition-all duration-700" />
@@ -241,7 +241,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                       <span className="font-bold text-slate-800">
                         #2 Aura Vision <span className="text-slate-500 font-normal">(Generous Panel)</span>
                       </span>
-                      <span className="font-mono font-bold text-slate-700">91.2 / 100</span>
+                      <span className="font-bold text-slate-700 tabular-nums">91.2 / 100</span>
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div className="h-full w-[91%] rounded-full bg-emerald-600 transition-all duration-700" />
@@ -258,7 +258,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
               {/* Winner Certificate Card */}
               <div className="lg:col-span-6 rounded-xl border border-amber-200 bg-white p-5 shadow-xs space-y-3 relative overflow-hidden">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-sm">
+                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
                     Verified Certificate
                   </span>
                   <Sparkles className="h-4 w-4 text-amber-500 animate-festra-sparkle" />
@@ -273,7 +273,7 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                 <p className="text-xs text-slate-600">
                   Presented to <strong>Aditya Sharma</strong> for 1st Place in HackCampus 24h AI using your uploaded crest &amp; dean signature.
                 </p>
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-mono text-emerald-700 font-semibold">
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-emerald-700 font-semibold">
                   <span>✓ QR /verify/CF-904 Active</span>
                   <ShieldCheck className="h-4 w-4" />
                 </div>
@@ -286,23 +286,23 @@ export const HeroProductMockup: React.FC<{ onActionClick?: () => void }> = ({
                     <FileText className="h-4 w-4 text-blue-700" />
                     <span>NAAC Criteria 3.3.2 &amp; 5.3.3 A4 PDF</span>
                   </div>
-                  <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-sm">
-                    PRINT READY
+                  <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
+                    Print Ready
                   </span>
                 </div>
 
                 <div className="space-y-2 text-xs text-slate-700">
                   <div className="flex items-center justify-between">
                     <span>Participating Colleges Breakdown</span>
-                    <span className="font-mono font-bold text-emerald-700">14 HEIs ✓</span>
+                    <span className="font-bold text-emerald-700 tabular-nums">14 HEIs ✓</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Verified Attendance Roster</span>
-                    <span className="font-mono font-bold text-emerald-700">184 Students ✓</span>
+                    <span className="font-bold text-emerald-700 tabular-nums">184 Students ✓</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span>Coordinator &amp; Dean Signatories</span>
-                    <span className="font-mono font-bold text-emerald-700">Formatted ✓</span>
+                    <span className="font-bold text-emerald-700">Formatted ✓</span>
                   </div>
                 </div>
               </div>

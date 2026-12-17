@@ -259,7 +259,7 @@ export const SubmissionsManager: React.FC = () => {
                 placeholder="https://github.com/org/repo"
                 value={githubRepoUrl}
                 onChange={(e) => setGithubRepoUrl(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:border-blue-500 focus:bg-white"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
               />
             </div>
             <div>
@@ -269,7 +269,7 @@ export const SubmissionsManager: React.FC = () => {
                 placeholder="https://demo.vercel.app"
                 value={liveDemoUrl}
                 onChange={(e) => setLiveDemoUrl(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:border-blue-500 focus:bg-white"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
               />
             </div>
             <div>
@@ -279,7 +279,7 @@ export const SubmissionsManager: React.FC = () => {
                 placeholder="https://cdn.example.com/deck.pdf"
                 value={deckUrl}
                 onChange={(e) => setDeckUrl(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 font-mono focus:outline-none focus:border-blue-500 focus:bg-white"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
               />
             </div>
           </div>
@@ -330,7 +330,7 @@ export const SubmissionsManager: React.FC = () => {
               >
                 {isVerifyingGit ? "Auditing GitHub..." : "Verify Live on GitHub"}
               </button>
-              <span className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-mono flex items-center gap-1">
+              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3 text-emerald-600" />
                 Plagiarism Check Passed
               </span>
@@ -488,7 +488,7 @@ export const SubmissionsManager: React.FC = () => {
                     {sub.techStack.map((tech, i) => (
                       <span
                         key={i}
-                        className="rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-mono text-slate-700"
+                        className="rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700"
                       >
                         {tech}
                       </span>

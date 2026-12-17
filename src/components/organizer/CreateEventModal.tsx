@@ -416,7 +416,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                     placeholder="e.g. acm@sbi"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600 font-mono"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
                   />
                 </div>
               </div>

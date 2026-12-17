@@ -242,8 +242,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                     <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
                       {ev.category.replace("_", " ")}
                     </span>
-                    <span className="text-xs font-bold text-emerald-600 font-mono">
-                      {ev.isPaid ? `₹${ev.ticketPrice} / Squad` : "FREE"}
+                    <span className="text-xs font-semibold text-emerald-600 tabular-nums">
+                      {ev.isPaid ? `₹${ev.ticketPrice} / Squad` : "Free"}
                     </span>
                   </div>
 
@@ -684,7 +684,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-slate-400">#{index + 1}</span>
+                            <span className="text-xs font-medium text-slate-400 tabular-nums">#{index + 1}</span>
                             <span className="font-bold text-sm text-slate-900 truncate">
                               {member.name}
                             </span>
@@ -707,7 +707,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
                         <div className="min-w-0">
                           <div className="font-semibold text-blue-950 truncate">{team.teamName}</div>
-                          <div className="font-mono text-slate-500">{team.ticketId}</div>
+                          <div className="text-xs font-medium text-slate-500 tabular-nums">{team.ticketId}</div>
                         </div>
                         <button
                           type="button"
@@ -749,7 +749,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           key={`${team.id}-${member.id}`}
                           className={isPresent ? "bg-emerald-50/30" : "hover:bg-slate-50/70"}
                         >
-                          <td className="px-4 py-3 font-mono text-slate-500">{index + 1}</td>
+                          <td className="px-4 py-3 text-slate-500 tabular-nums">{index + 1}</td>
                           <td className="px-4 py-3">
                             <div className="font-bold text-slate-900 text-sm">{member.name}</div>
                             <div className="text-[11px] text-slate-500">{member.email}</div>
@@ -769,7 +769,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <td className="px-4 py-3 text-slate-700">
                             {member.college || team.collegeName}
                           </td>
-                          <td className="px-4 py-3 font-mono font-semibold text-slate-700">
+                          <td className="px-4 py-3 font-semibold text-slate-700 tabular-nums">
                             {team.ticketId}
                           </td>
                           <td className="px-4 py-3 text-right">
@@ -870,7 +870,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <span>•</span>
                           <span>{team.collegeName}</span>
                           <span>•</span>
-                          <span className="font-mono text-[11px] text-slate-500">
+                          <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                             {team.ticketId}
                           </span>
                         </div>
@@ -910,7 +910,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-600 bg-white rounded-xl border border-slate-200 px-3.5 py-2.5">
                         <span className="inline-flex items-center gap-1.5">
                           <Ticket className="h-3.5 w-3.5 text-blue-600" />
-                          Ticket ID: <strong className="font-mono text-slate-900">{team.ticketId}</strong>
+                          Ticket ID: <strong className="font-semibold text-slate-900 tabular-nums">{team.ticketId}</strong>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Building2 className="h-3.5 w-3.5 text-blue-600" />
@@ -919,7 +919,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                         {team.utrNumber && (
                           <span className="inline-flex items-center gap-1.5">
                             <CreditCard className="h-3.5 w-3.5 text-emerald-600" />
-                            UTR Ref: <strong className="font-mono text-slate-900">{team.utrNumber}</strong>
+                            UTR Ref: <strong className="font-semibold text-slate-900 tabular-nums">{team.utrNumber}</strong>
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1.5">

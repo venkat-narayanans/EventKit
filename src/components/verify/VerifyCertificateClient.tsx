@@ -166,7 +166,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
                 placeholder="Enter Certificate Code..."
-                className="w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs font-mono focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
             <button
@@ -285,10 +285,10 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     <Hash className="h-3 w-3 text-blue-600" />
                     Verification Hash
                   </div>
-                  <div className="font-mono font-bold text-slate-900 truncate">
+                  <div className="font-bold text-slate-900 tabular-nums truncate">
                     {matchedCert.recipient.certificateCode}
                   </div>
-                  <div className="font-mono text-[10px] text-emerald-700 truncate">
+                  <div className="text-[11px] font-medium text-emerald-700 tabular-nums truncate">
                     {matchedCert.recipient.verificationHash}
                   </div>
                 </div>
@@ -322,7 +322,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 : (
                   <>
                     No issued certificate matching code{" "}
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-bold text-slate-900 tabular-nums">
                       {rawCode || "N/A"}
                     </span>{" "}
                     was found in this device&apos;s local registry. Generate certificates in the Organizer Cert Studio or enter a valid code above.

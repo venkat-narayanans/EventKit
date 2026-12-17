@@ -555,8 +555,8 @@ export const StudentPortal: React.FC = () => {
               />
             </div>
             <div className="flex-1 space-y-1 min-w-0">
-              <div className="text-xs uppercase font-bold text-slate-400">Admit Token</div>
-              <div className="font-mono font-bold text-base sm:text-lg text-blue-600 tracking-wide break-all">
+              <div className="text-xs font-semibold text-slate-400">Admit Token</div>
+              <div className="font-bold text-base sm:text-lg text-blue-600 tabular-nums break-all">
                 {passTicketId}
               </div>
               <div
@@ -712,7 +712,7 @@ export const StudentPortal: React.FC = () => {
           </div>
         </div>
 
-        <div className="border-t border-white/[0.08] pt-3 space-y-2 text-xs font-mono">
+        <div className="border-t border-white/[0.08] pt-3 space-y-2 text-xs">
           <div className="flex items-center justify-between">
             <span className="text-zinc-400">Repository:</span>
             <span className="text-blue-400 truncate max-w-[170px]">
@@ -929,7 +929,7 @@ export const StudentPortal: React.FC = () => {
                       <div className="text-sm font-bold text-slate-950 truncate">
                         {tm.teamName}
                       </div>
-                      <div className="font-mono text-xs font-bold text-emerald-700">
+                      <div className="text-xs font-bold text-emerald-700 tabular-nums">
                         {tm.ticketId}
                       </div>
                     </div>
@@ -982,8 +982,8 @@ export const StudentPortal: React.FC = () => {
                           <span>Pass: {latestPass.ticketId}</span>
                         </button>
                       )}
-                      <span className="rounded-full px-3 py-1 text-xs font-bold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {ev.isPaid ? `₹${ev.ticketPrice} / Squad` : "FREE ENTRY"}
+                      <span className="rounded-full px-3 py-1 text-xs font-semibold tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {ev.isPaid ? `₹${ev.ticketPrice} / Squad` : "Free Entry"}
                       </span>
                     </div>
                   </div>
@@ -1338,7 +1338,7 @@ export const StudentPortal: React.FC = () => {
 
                   <div className="border-t border-slate-200 pt-3 space-y-1">
                     <div className="text-xs uppercase font-bold text-slate-500">Pay via Official UPI ID:</div>
-                    <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs sm:text-sm">
+                    <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm tabular-nums">
                       <span className="text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
                       <button
                         onClick={() => handleCopyUpi(currentEvent.upiId || "fest@okicici")}
@@ -1558,7 +1558,7 @@ export const StudentPortal: React.FC = () => {
                           <span className="font-extrabold text-lg text-blue-950">₹{currentEvent.ticketPrice}</span>
                         </div>
                         <div className="text-xs text-slate-600">
-                          Pay via UPI ID: <span className="font-mono text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
+                          Pay via UPI ID: <span className="text-blue-600 font-bold tabular-nums">{currentEvent.upiId || "Contact organizer for UPI"}</span>
                         </div>
                         <div className="pt-1">
                           <label className="text-xs text-slate-700 font-medium">12-Digit Bank UTR / Reference ID</label>
@@ -1567,7 +1567,7 @@ export const StudentPortal: React.FC = () => {
                             placeholder="e.g. 432190887123"
                             value={utrNumber}
                             onChange={(e) => setUtrNumber(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1817,7 +1817,7 @@ export const StudentPortal: React.FC = () => {
                             placeholder="https://github.com/my-org/my-project"
                             value={subGithub}
                             onChange={(e) => setSubGithub(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                           />
                         </div>
 
@@ -1836,7 +1836,7 @@ export const StudentPortal: React.FC = () => {
                               placeholder="https://my-demo.vercel.app"
                               value={subDemo}
                               onChange={(e) => setSubDemo(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                             />
                           </div>
 
@@ -1854,7 +1854,7 @@ export const StudentPortal: React.FC = () => {
                               placeholder="https://slides.com/my-deck"
                               value={subDeck}
                               onChange={(e) => setSubDeck(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 font-mono focus:border-blue-600 focus:bg-white focus:outline-none"
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                             />
                           </div>
                         </div>

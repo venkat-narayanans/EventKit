@@ -247,8 +247,8 @@ export const ComplianceDossier: React.FC = () => {
         {/* Reference Ledger Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 border border-slate-300 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300 bg-slate-50/70 text-[11px]">
           <div className="px-3 py-2">
-            <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Dossier Ref</div>
-            <div className="font-mono font-semibold text-slate-900 mt-0.5">{dossierRef}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Dossier Ref</div>
+            <div className="font-semibold text-slate-900 tabular-nums mt-0.5">{dossierRef}</div>
           </div>
           <div className="px-3 py-2">
             <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">NAAC Criteria</div>

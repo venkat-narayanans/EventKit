@@ -896,7 +896,7 @@ export const CertificateDesigner: React.FC = () => {
                         >
                           -
                         </button>
-                        <span className="px-1.5 font-mono text-[11px] font-bold text-slate-800">
+                        <span className="px-1.5 text-[11px] font-bold text-slate-800 tabular-nums">
                           {selectedElement.fontSize}
                         </span>
                         <button
@@ -1446,7 +1446,7 @@ export const CertificateDesigner: React.FC = () => {
                             <div className="font-semibold text-slate-800 text-[11px] truncate">
                               {el.label}
                             </div>
-                            <div className="text-[9px] uppercase text-slate-400 font-mono">
+                            <div className="text-[10px] font-medium capitalize text-slate-400">
                               {getElementKind(el)}
                             </div>
                           </div>
@@ -1563,7 +1563,7 @@ export const CertificateDesigner: React.FC = () => {
                     >
                       <ChevronLeft className="h-3 w-3" />
                     </button>
-                    <span className="font-mono text-[10px] font-bold text-slate-600 px-0.5">
+                    <span className="text-[11px] font-semibold text-slate-600 tabular-nums px-0.5">
                       {allRecipients.length > 0 ? safePreviewIdx + 1 : 0}/{allRecipients.length}
                     </span>
                     <button
@@ -1601,7 +1601,7 @@ export const CertificateDesigner: React.FC = () => {
                       key={String(z)}
                       type="button"
                       onClick={() => setCanvasZoom(z)}
-                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold transition whitespace-nowrap shrink-0 ${
+                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums transition whitespace-nowrap shrink-0 ${
                         canvasZoom === z
                           ? "bg-blue-600 text-white shadow-sm"
                           : "text-slate-600 hover:bg-slate-100"
@@ -1647,7 +1647,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="text-sm font-bold text-blue-950 truncate">
                       {selectedElement.label}
                     </div>
-                    <div className="text-[10px] font-mono uppercase text-blue-600 font-bold">
+                    <div className="text-[11px] font-semibold capitalize text-blue-600">
                       {selectedKind} Layer
                     </div>
                   </div>
@@ -1752,7 +1752,7 @@ export const CertificateDesigner: React.FC = () => {
                         <div className="space-y-1">
                           <div className="flex justify-between text-[11px] text-slate-600">
                             <span className="font-semibold">Font Size</span>
-                            <span className="font-bold text-xs text-blue-600 font-mono">
+                            <span className="font-semibold text-xs text-blue-600 tabular-nums">
                               {selectedElement.fontSize}px
                             </span>
                           </div>
@@ -1855,7 +1855,7 @@ export const CertificateDesigner: React.FC = () => {
                         <div className="space-y-1">
                           <div className="flex justify-between text-[11px] text-slate-600">
                             <span className="font-semibold">Letter Spacing</span>
-                            <span className="font-mono text-blue-600 font-bold">
+                            <span className="font-semibold text-blue-600 tabular-nums">
                               {selectedElement.letterSpacing || 0}px
                             </span>
                           </div>
@@ -1979,7 +1979,7 @@ export const CertificateDesigner: React.FC = () => {
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px] text-slate-600">
                           <span>Width</span>
-                          <span className="font-mono font-bold text-blue-600">
+                          <span className="font-semibold text-blue-600 tabular-nums">
                             {selectedElement.widthPercent || 12}%
                           </span>
                         </div>
@@ -1999,7 +1999,7 @@ export const CertificateDesigner: React.FC = () => {
                       <div className="space-y-1">
                         <div className="flex justify-between text-[11px] text-slate-600">
                           <span>Height</span>
-                          <span className="font-mono font-bold text-blue-600">
+                          <span className="font-semibold text-blue-600 tabular-nums">
                             {selectedElement.heightPercent || 14}%
                           </span>
                         </div>
@@ -2021,7 +2021,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Corner Rounding</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {(selectedElement.borderRadius || 0) >= 90
                             ? "Circle"
                             : `${selectedElement.borderRadius || 0}px`}
@@ -2066,7 +2066,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Seal Size</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.widthPercent || 10}%
                         </span>
                       </div>
@@ -2094,7 +2094,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Width</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.widthPercent || 40}%
                         </span>
                       </div>
@@ -2114,7 +2114,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Thickness</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.heightPercent || 0.4}%
                         </span>
                       </div>
@@ -2171,7 +2171,7 @@ export const CertificateDesigner: React.FC = () => {
                         onChange={(e) =>
                           updateCertElement(selectedElement.id, { color: e.target.value })
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-900 tabular-nums"
                       />
                     </div>
                   </div>
@@ -2183,7 +2183,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>X Pos</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.xPercent}%
                         </span>
                       </div>
@@ -2205,7 +2205,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Y Pos</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.yPercent}%
                         </span>
                       </div>
@@ -2229,7 +2229,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Opacity</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {Math.round((selectedElement.opacity ?? 1) * 100)}%
                         </span>
                       </div>
@@ -2250,7 +2250,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-1">
                       <div className="flex justify-between text-[11px] text-slate-600">
                         <span>Rotate</span>
-                        <span className="font-mono font-bold text-blue-600">
+                        <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.rotation || 0}°
                         </span>
                       </div>
@@ -2337,7 +2337,7 @@ export const CertificateDesigner: React.FC = () => {
                 value={csvPasteText}
                 onChange={(e) => setCsvPasteText(e.target.value)}
                 placeholder={"Aarav Sharma, Team Alpha, IIT Madras, 1st Place Winner\nPriya Nair, CodePulse, NIT Trichy, Certificate of Participation\nVikram Patel"}
-                className="w-full rounded-xl border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:outline-none"
               />
               <div className="flex justify-end">
                 <button
@@ -2375,12 +2375,12 @@ export const CertificateDesigner: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {allRecipients.map((r, i) => (
                       <tr key={r.id} className="hover:bg-blue-50/40">
-                        <td className="px-3 py-2 font-mono text-slate-400">{i + 1}</td>
+                        <td className="px-3 py-2 text-slate-400 tabular-nums">{i + 1}</td>
                         <td className="px-3 py-2 font-bold text-slate-900">{r.name}</td>
                         <td className="px-3 py-2 text-slate-600">
                           {r.teamName} • {r.collegeName}
                         </td>
-                        <td className="px-3 py-2 font-mono text-blue-600 font-semibold">
+                        <td className="px-3 py-2 text-blue-600 font-semibold tabular-nums">
                           {r.certificateCode}
                         </td>
                       </tr>
