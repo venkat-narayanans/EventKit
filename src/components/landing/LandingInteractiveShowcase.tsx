@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   QrCode,
   GitBranch,
@@ -16,6 +17,9 @@ import {
   Code2,
   Trophy,
 } from "lucide-react";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { CountUp } from "@/components/ui/count-up";
+import { SpotlightCard } from "@/components/ui/spotlight-card";
 
 export const LandingInteractiveShowcase: React.FC<{
   onLaunchOrganizer: () => void;
@@ -48,76 +52,68 @@ export const LandingInteractiveShowcase: React.FC<{
     "Aditya Krishnan" | "Karthik Raja" | "Sneha Roy"
   >("Aditya Krishnan");
   const [certType, setCertType] = useState<"participation" | "winner">("winner");
+  const prefersReducedMotion = useReducedMotion();
+
+  const tabs = [
+    { id: "qr" as const, label: "1. QR Admit Passes", icon: QrCode },
+    { id: "git" as const, label: "2. Git Commit Radar", icon: GitBranch },
+    { id: "judging" as const, label: "3. Fair Panel Judging", icon: FileCheck2 },
+    { id: "certs" as const, label: "4. Certificate Studio", icon: Award },
+    { id: "naac" as const, label: "5. NAAC IQAC Dossier", icon: GraduationCap },
+  ];
 
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <SpotlightCard
+      spotlightColor="rgba(29, 78, 216, 0.045)"
+      spotlightSize={480}
+      className="rounded-3xl border border-slate-200 bg-white shadow-sm"
+    >
+      <BorderBeam
+        duration={18}
+        borderWidth={1.5}
+        colorFrom="rgba(29, 78, 216, 0.4)"
+        colorTo="rgba(5, 150, 105, 0.35)"
+      />
       {/* Top Interactive Tab Bar */}
-      <div className="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-6 py-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            onClick={() => setActiveTab("qr")}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
-              activeTab === "qr"
-                ? "bg-white text-blue-600 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <QrCode className="h-4 w-4" />
-            <span>1. QR Admit Passes</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("git")}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
-              activeTab === "git"
-                ? "bg-white text-blue-600 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <GitBranch className="h-4 w-4" />
-            <span>2. Git Commit Radar</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("judging")}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
-              activeTab === "judging"
-                ? "bg-white text-blue-600 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <FileCheck2 className="h-4 w-4" />
-            <span>3. Fair Panel Judging</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("certs")}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
-              activeTab === "certs"
-                ? "bg-white text-blue-600 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Award className="h-4 w-4" />
-            <span>4. Certificate Studio</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("naac")}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition whitespace-nowrap ${
-              activeTab === "naac"
-                ? "bg-white text-blue-600 shadow-sm border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <GraduationCap className="h-4 w-4" />
-            <span>5. NAAC IQAC Dossier</span>
-          </button>
+      <div className="border-b border-slate-200 bg-slate-50/80 px-3 sm:px-5 py-2.5">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1 sm:gap-1.5">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                  active
+                    ? "text-blue-700"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="showcase-tab-pill"
+                    transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                    className="absolute inset-0 rounded-xl bg-white shadow-sm border border-slate-200"
+                  />
+                )}
+                <Icon className="relative z-10 h-4 w-4" />
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Main Interactive Stage */}
-      <div className="p-5 sm:p-8">
+      <div className="p-5 sm:p-8 overflow-hidden">
+        <motion.div
+          key={activeTab}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8, filter: "blur(3px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        >
         {/* TAB 1: QR PASSES */}
         {activeTab === "qr" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
@@ -201,8 +197,9 @@ export const LandingInteractiveShowcase: React.FC<{
                   </div>
 
                   <div className="rounded-2xl bg-white p-3.5 flex items-center justify-between gap-3 text-slate-900">
-                    <div className="h-16 w-16 bg-slate-900 rounded-xl p-1 flex items-center justify-center flex-shrink-0">
+                    <div className="relative h-16 w-16 bg-slate-900 rounded-xl p-1 flex items-center justify-center flex-shrink-0 overflow-hidden">
                       <QrCode className="h-14 w-14 text-white" />
+                      <div className="pointer-events-none absolute inset-x-1 h-0.5 bg-blue-400 shadow-[0_0_8px_2px_rgba(96,165,250,0.75)] animate-festra-scanline" />
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-[11px] font-semibold text-slate-500">Admit Token</div>
@@ -512,15 +509,21 @@ export const LandingInteractiveShowcase: React.FC<{
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="text-[11px] text-slate-500 font-semibold">Total Participants</div>
-                    <div className="font-extrabold text-xl text-slate-950 tabular-nums">142</div>
+                    <div className="font-extrabold text-xl text-slate-950 tabular-nums">
+                      <CountUp to={142} durationMs={750} />
+                    </div>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="text-[11px] text-slate-500 font-semibold">Outside Colleges</div>
-                    <div className="font-extrabold text-xl text-blue-600 tabular-nums">18</div>
+                    <div className="font-extrabold text-xl text-blue-600 tabular-nums">
+                      <CountUp to={18} durationMs={750} />
+                    </div>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="text-[11px] text-slate-500 font-semibold">Gender Diversity</div>
-                    <div className="font-extrabold text-xl text-emerald-600 tabular-nums">38% F</div>
+                    <div className="font-extrabold text-xl text-emerald-600 tabular-nums">
+                      <CountUp to={38} durationMs={750} suffix="% F" />
+                    </div>
                   </div>
                 </div>
 
@@ -533,7 +536,8 @@ export const LandingInteractiveShowcase: React.FC<{
             </div>
           </div>
         )}
+        </motion.div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 };

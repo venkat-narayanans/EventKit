@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import {
@@ -21,6 +22,13 @@ import {
   ChevronDown,
   ShieldCheck,
 } from "lucide-react";
+import { BlurText } from "@/components/ui/blur-text";
+import { DotGridBackdrop } from "@/components/ui/dot-grid-backdrop";
+import { AnimatedShinyText } from "@/components/ui/animated-shiny-text";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { SpotlightCard } from "@/components/ui/spotlight-card";
+import { Magnet } from "@/components/ui/magnet";
+import { FadeContent } from "@/components/ui/fade-content";
 import { LandingInteractiveShowcase } from "./LandingInteractiveShowcase";
 import { OutcomeSummaryBand, VolunteerRolesBand } from "./LandingEditorialSections";
 
@@ -54,6 +62,7 @@ export const LandingPage: React.FC = () => {
   } = useStore();
 
   // Sticky Scroll-Driven Hero State
+  const prefersReducedMotion = useReducedMotion();
   const heroRunwayRef = useRef<HTMLDivElement>(null);
   const [heroStepIdx, setHeroStepIdx] = useState(0);
 
@@ -372,7 +381,7 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FCFCFA] text-[#0B1120] font-sans selection:bg-blue-700 selection:text-white overflow-x-clip">
       {/* 1. MINIMALIST 3-ZONE STICKY NAVBAR */}
-      <header className="sticky top-0 z-50 w-full bg-[#FCFCFA]/92 backdrop-blur-md border-b border-slate-200/70">
+      <header className="sticky top-0 z-50 w-full bg-[#FCFCFA]/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_0_rgba(15,23,42,0.03)]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between gap-4">
           <button
             type="button"
@@ -394,7 +403,7 @@ export const LandingPage: React.FC = () => {
                 e.preventDefault();
                 scrollToSection("outcomes");
               }}
-              className="hover:text-[#0B1120] transition-colors"
+              className="relative py-1 hover:text-[#0B1120] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:origin-left after:scale-x-0 after:bg-blue-700 after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               Outcomes
             </a>
@@ -404,7 +413,7 @@ export const LandingPage: React.FC = () => {
                 e.preventDefault();
                 scrollToSection("showcase");
               }}
-              className="hover:text-[#0B1120] transition-colors"
+              className="relative py-1 hover:text-[#0B1120] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:origin-left after:scale-x-0 after:bg-blue-700 after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               Workflows
             </a>
@@ -414,7 +423,7 @@ export const LandingPage: React.FC = () => {
                 e.preventDefault();
                 scrollToSection("roles");
               }}
-              className="hover:text-[#0B1120] transition-colors"
+              className="relative py-1 hover:text-[#0B1120] transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:origin-left after:scale-x-0 after:bg-blue-700 after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               Volunteer Roles
             </a>
@@ -428,13 +437,15 @@ export const LandingPage: React.FC = () => {
             >
               Sign in
             </button>
-            <button
-              type="button"
-              onClick={() => goToAuth("signup")}
-              className="rounded-lg bg-[#0B1120] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
-            >
-              Host an Event
-            </button>
+            <Magnet strength={0.12} maxOffset={4}>
+              <button
+                type="button"
+                onClick={() => goToAuth("signup")}
+                className="rounded-lg bg-[#0B1120] px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
+              >
+                Host an Event
+              </button>
+            </Magnet>
           </div>
 
           <button
@@ -447,37 +458,45 @@ export const LandingPage: React.FC = () => {
           </button>
         </div>
 
-        {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-[#FCFCFA] px-5 py-5 space-y-4 shadow-lg">
-            <div className="flex flex-col space-y-3 text-sm font-semibold text-slate-800">
-              <button type="button" onClick={() => scrollToSection("outcomes")} className="text-left py-1">
-                Outcomes
-              </button>
-              <button type="button" onClick={() => scrollToSection("showcase")} className="text-left py-1">
-                Workflows
-              </button>
-              <button type="button" onClick={() => scrollToSection("roles")} className="text-left py-1">
-                Volunteer Roles
-              </button>
-            </div>
-            <div className="pt-3 border-t border-slate-200 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => goToAuth("login")}
-                className="flex-1 py-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                onClick={() => goToAuth("signup")}
-                className="flex-1 py-2.5 rounded-lg bg-[#0B1120] text-xs font-bold text-white"
-              >
-                Host an Event
-              </button>
-            </div>
-          </div>
-        )}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="md:hidden overflow-hidden border-t border-slate-200 bg-[#FCFCFA] px-5 py-5 space-y-4 shadow-lg"
+            >
+              <div className="flex flex-col space-y-3 text-sm font-semibold text-slate-800">
+                <button type="button" onClick={() => scrollToSection("outcomes")} className="text-left py-1">
+                  Outcomes
+                </button>
+                <button type="button" onClick={() => scrollToSection("showcase")} className="text-left py-1">
+                  Workflows
+                </button>
+                <button type="button" onClick={() => scrollToSection("roles")} className="text-left py-1">
+                  Volunteer Roles
+                </button>
+              </div>
+              <div className="pt-3 border-t border-slate-200 flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => goToAuth("login")}
+                  className="flex-1 py-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToAuth("signup")}
+                  className="flex-1 py-2.5 rounded-lg bg-[#0B1120] text-xs font-bold text-white"
+                >
+                  Host an Event
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* 2. SCROLL-DRIVEN EDITORIAL HERO (STICKY PINNED 3-STEP TEXT REVEAL) */}
@@ -485,10 +504,13 @@ export const LandingPage: React.FC = () => {
         ref={heroRunwayRef}
         className="relative h-auto md:h-[215vh]"
       >
-        <section className="md:sticky md:top-20 md:min-h-[calc(100vh-5rem)] flex flex-col justify-center px-4 sm:px-6 pt-12 pb-14 md:py-10 max-w-5xl mx-auto text-center relative">
-          {/* Subtle architectural blueprint corner markers */}
+        <section className="md:sticky md:top-20 md:min-h-[calc(100vh-5rem)] flex flex-col justify-center px-4 sm:px-6 pt-12 pb-14 md:py-10 max-w-6xl mx-auto text-center relative overflow-hidden">
+          {/* Interactive subtle React Bits DotGrid backdrop */}
+          <DotGridBackdrop className="-z-10" />
+
+          {/* Subtle breathing architectural blueprint corner markers */}
           <svg
-            className="pointer-events-none hidden lg:block absolute top-12 left-0 text-blue-700/20"
+            className="pointer-events-none hidden lg:block absolute top-12 left-4 text-blue-700/20 animate-festra-float"
             width="64"
             height="64"
             viewBox="0 0 64 64"
@@ -499,7 +521,7 @@ export const LandingPage: React.FC = () => {
             <circle cx="48" cy="16" r="5" fill="#059669" fillOpacity="0.35" />
           </svg>
           <svg
-            className="pointer-events-none hidden lg:block absolute bottom-12 right-0 text-slate-900/15"
+            className="pointer-events-none hidden lg:block absolute bottom-12 right-4 text-slate-900/15 animate-festra-float-reverse"
             width="72"
             height="72"
             viewBox="0 0 72 72"
@@ -511,31 +533,56 @@ export const LandingPage: React.FC = () => {
           </svg>
 
           <div className="relative max-w-4xl mx-auto space-y-6">
-            <div className="text-xs font-semibold text-blue-700">
-              Campus Hackathon &amp; Technical Fest Platform
-            </div>
-
-            <h1 className="text-[31px] sm:text-5xl md:text-[58px] font-extrabold tracking-[-0.03em] text-[#0B1120] leading-[1.14]">
-              <span className="text-slate-500 font-semibold block">
-                Run every campus hackathon
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-white/85 backdrop-blur-sm px-3.5 py-1 shadow-xs"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
+              <AnimatedShinyText className="text-xs font-semibold text-blue-700">
+                Campus Hackathon &amp; Technical Fest Platform
+              </AnimatedShinyText>
+            </motion.div>
+
+            <h1 className="text-[26px] sm:text-5xl md:text-[58px] font-extrabold tracking-[-0.03em] text-[#0B1120] leading-[1.18] sm:leading-[1.14]">
+              <BlurText
+                text="Run every campus hackathon"
+                className="text-slate-500 font-semibold block"
+              />
               <span className="grid place-items-center mt-1.5 overflow-hidden py-1">
                 {HERO_SCROLL_STEPS.map((step, idx) => {
                   const isActive = idx === heroStepIdx;
-                  const stateClass = isActive
-                    ? "opacity-100 translate-y-0 blur-0"
-                    : idx < heroStepIdx
-                    ? "opacity-0 -translate-y-4 blur-[2px] pointer-events-none"
-                    : "opacity-0 translate-y-4 blur-[2px] pointer-events-none";
                   return (
-                    <span
+                    <motion.span
                       key={step.code}
                       aria-hidden={!isActive}
-                      className={`col-start-1 row-start-1 relative inline-block text-[#0B1120] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${stateClass}`}
+                      initial={false}
+                      animate={{
+                        opacity: isActive ? 1 : 0,
+                        y: isActive ? 0 : idx < heroStepIdx ? -14 : 14,
+                        filter: isActive ? "blur(0px)" : "blur(3px)",
+                      }}
+                      transition={{
+                        duration: prefersReducedMotion ? 0 : 0.48,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className={`col-start-1 row-start-1 relative inline-block text-[#0B1120] whitespace-nowrap sm:whitespace-normal ${
+                        isActive ? "" : "pointer-events-none"
+                      }`}
                     >
                       <span className="relative z-10">{step.phrase}</span>
-                      <span className="absolute left-0 right-0 bottom-1 h-2.5 bg-blue-600/20 rounded-full" />
-                    </span>
+                      <motion.span
+                        aria-hidden="true"
+                        initial={false}
+                        animate={{ scaleX: isActive ? 1 : 0.4, opacity: isActive ? 1 : 0 }}
+                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                        className="absolute left-0 right-0 bottom-0.5 sm:bottom-1 h-2 sm:h-2.5 origin-left bg-blue-600/20 rounded-full"
+                      />
+                    </motion.span>
                   );
                 })}
               </span>
@@ -545,53 +592,85 @@ export const LandingPage: React.FC = () => {
               {HERO_SCROLL_STEPS.map((step, idx) => {
                 const isActive = idx === heroStepIdx;
                 return (
-                  <p
+                  <motion.p
                     key={step.code}
                     aria-hidden={!isActive}
-                    className={`col-start-1 row-start-1 text-base sm:text-lg text-slate-600 leading-relaxed transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      isActive
-                        ? "opacity-100 translate-y-0"
-                        : "opacity-0 translate-y-2 pointer-events-none"
+                    initial={false}
+                    animate={{
+                      opacity: isActive ? 1 : 0,
+                      y: isActive ? 0 : 8,
+                    }}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.42,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className={`col-start-1 row-start-1 text-base sm:text-lg text-slate-600 leading-relaxed ${
+                      isActive ? "" : "pointer-events-none"
                     }`}
                   >
                     {step.detail}
-                  </p>
+                  </motion.p>
+                );
+              })}
+            </div>
+
+            {/* Subtle visual hairline step indicator */}
+            <div aria-hidden="true" className="hidden md:flex items-center justify-center gap-1.5 pt-0.5">
+              {HERO_SCROLL_STEPS.map((step, idx) => {
+                const isActive = idx === heroStepIdx;
+                return (
+                  <span
+                    key={step.code}
+                    className={`h-1 rounded-full transition-all duration-500 ${
+                      isActive ? "w-8 bg-blue-700/80" : "w-2 bg-slate-300"
+                    }`}
+                  />
                 );
               })}
             </div>
 
             {/* Single Clean Coordinator Quick-Start Bar */}
-            <form
+            <motion.form
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.5, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
               onSubmit={handleHeroQuickSubmit}
               className="mx-auto max-w-lg pt-2 space-y-2 text-left"
             >
               <label
                 htmlFor="hero-coordinator-email"
-                className="block text-xs font-semibold text-slate-500 pl-2"
+                className="block text-xs font-semibold text-slate-500 pl-1 sm:pl-2"
               >
                 Coordinator or Institutional Email
               </label>
-              <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white p-1.5 shadow-[0_18px_40px_-20px_rgba(11,17,32,0.2)] focus-within:border-blue-700 transition-colors">
+              <div className="flex items-center gap-1.5 sm:gap-2 rounded-xl border border-slate-300 bg-white/95 backdrop-blur-sm p-1.5 shadow-[0_18px_40px_-20px_rgba(11,17,32,0.2)] focus-within:border-blue-700 focus-within:ring-4 focus-within:ring-blue-600/10 transition-all">
                 <input
                   id="hero-coordinator-email"
                   type="email"
                   placeholder="coordinator@college.edu"
                   value={heroQuickEmail}
                   onChange={(e) => setHeroQuickEmail(e.target.value)}
-                  className="flex-1 min-w-0 bg-transparent px-3.5 py-2.5 text-sm text-[#0B1120] placeholder:text-slate-400 focus:outline-none"
+                  className="flex-1 min-w-0 bg-transparent px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-[13px] sm:text-sm text-[#0B1120] placeholder:text-slate-400 focus:outline-none"
                 />
-                <button
-                  type="submit"
-                  aria-label="Start Organizer Setup"
-                  className="h-11 px-5 rounded-lg bg-blue-700 text-white text-xs sm:text-sm font-bold hover:bg-blue-800 transition-colors inline-flex items-center gap-2 shrink-0"
-                >
-                  <span>Start Free</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                <Magnet strength={0.14} maxOffset={4}>
+                  <button
+                    type="submit"
+                    aria-label="Start Organizer Setup"
+                    className="group h-10 sm:h-11 px-3.5 sm:px-5 rounded-lg bg-blue-700 text-white text-xs sm:text-sm font-bold hover:bg-blue-800 transition-colors inline-flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
+                  >
+                    <span>Start Free</span>
+                    <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+                  </button>
+                </Magnet>
               </div>
-            </form>
+            </motion.form>
 
-            <div className="flex flex-wrap items-center justify-center gap-6 pt-1 text-xs font-semibold text-slate-500">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.5, delay: 0.22 }}
+              className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-6 pt-1 text-xs font-semibold text-slate-500"
+            >
               <button
                 type="button"
                 onClick={() => scrollToSection("showcase")}
@@ -599,7 +678,7 @@ export const LandingPage: React.FC = () => {
               >
                 Explore interactive workflows ↓
               </button>
-              <span className="text-slate-300">•</span>
+              <span className="hidden sm:inline text-slate-300">•</span>
               <button
                 type="button"
                 onClick={() => {
@@ -610,7 +689,7 @@ export const LandingPage: React.FC = () => {
               >
                 Student Portal Sign-In →
               </button>
-            </div>
+            </motion.div>
           </div>
         </section>
       </div>
@@ -619,136 +698,178 @@ export const LandingPage: React.FC = () => {
       <OutcomeSummaryBand onSetup={() => goToAuth("signup")} />
 
       {/* 5. INTERACTIVE MODULE SANDBOX (ALL 5 TOOLS IN ONE PLACE) */}
-      <section id="showcase" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto space-y-6">
-        <div className="max-w-2xl space-y-2">
-          <div className="text-xs font-semibold text-blue-700">
-            Hands-On Sandbox
+      <FadeContent>
+        <section id="showcase" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto space-y-6">
+          <div className="max-w-2xl space-y-2">
+            <div className="text-xs font-semibold text-blue-700">
+              Hands-On Sandbox
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
+              Test every module live
+            </h2>
+            <p className="text-sm text-slate-600">
+              Try the QR pass viewer, Git commit check, Fair Panel Judging slider, Certificate Studio, and NAAC dossier preview directly below.
+            </p>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950">
-            Test every module live
-          </h2>
-          <p className="text-sm text-slate-600">
-            Try the QR pass viewer, Git commit check, Fair Panel Judging slider, Certificate Studio, and NAAC dossier preview directly below.
-          </p>
-        </div>
 
-        <LandingInteractiveShowcase
-          onLaunchOrganizer={() => goToAuth("signup")}
-          onOpenStudentPortal={() => {
-            setAuthRole("participant");
-            goToAuth("signup");
-          }}
-        />
-      </section>
+          <LandingInteractiveShowcase
+            onLaunchOrganizer={() => goToAuth("signup")}
+            onOpenStudentPortal={() => {
+              setAuthRole("participant");
+              goToAuth("signup");
+            }}
+          />
+        </section>
+      </FadeContent>
 
       {/* 6. ROLE-SCOPED VOLUNTEER DESKS (HIGH-CONTRAST OBSIDIAN BAND) */}
       <VolunteerRolesBand onGoToAuth={goToAuth} />
 
       {/* 7. ACCOUNT ONBOARDING & AUTHENTICATION (#auth) */}
-      <section id="auth" className="px-4 py-20 sm:py-24 max-w-xl mx-auto">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,17,32,0.16)] space-y-6">
-          <div className="text-center space-y-1.5">
-            <div className="text-xs font-semibold text-blue-700">
-              Instant Workspace Access
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
-              {authTab === "signup" ? "Create Your Festra Account" : "Sign In to Festra"}
-            </h2>
-            <p className="text-xs text-slate-500">
-              {authTab === "signup"
-                ? "Set up your institution account and start organizing events right away."
-                : "Enter your credentials to access your events, volunteer stations, and participant rosters."}
-            </p>
-          </div>
+      <FadeContent>
+        <section id="auth" className="px-4 py-20 sm:py-24 max-w-xl mx-auto">
+          <SpotlightCard
+            spotlightColor="rgba(29, 78, 216, 0.055)"
+            spotlightSize={420}
+            className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,17,32,0.16)]"
+          >
+            <BorderBeam
+              duration={16}
+              borderWidth={1.5}
+              colorFrom="rgba(29, 78, 216, 0.48)"
+              colorTo="rgba(5, 150, 105, 0.4)"
+            />
+            <div className="space-y-6">
+              <div className="text-center space-y-1.5">
+                <div className="text-xs font-semibold text-blue-700">
+                  Instant Workspace Access
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950">
+                  {authTab === "signup" ? "Create Your Festra Account" : "Sign In to Festra"}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {authTab === "signup"
+                    ? "Set up your institution account and start organizing events right away."
+                    : "Enter your credentials to access your events, volunteer stations, and participant rosters."}
+                </p>
+              </div>
 
-          <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold text-slate-600">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthRole("organizer");
-                setAuthError(null);
-              }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authRole === "organizer"
-                  ? "bg-[#0B1120] text-white shadow-xs"
-                  : "hover:text-slate-950"
-              }`}
-            >
-              Organizer / College
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthRole("participant");
-                setAuthError(null);
-              }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authRole === "participant"
-                  ? "bg-[#0B1120] text-white shadow-xs"
-                  : "hover:text-slate-950"
-              }`}
-            >
-              Participant / Student (Free)
-            </button>
-          </div>
-
-          {currentParticipant && authRole === "participant" && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-              <span className="text-emerald-900 font-medium">
-                Signed in as <strong>{currentParticipant.name}</strong>
-              </span>
-              <div className="flex items-center gap-2">
+              <div className="flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-bold text-slate-600">
                 <button
                   type="button"
                   onClick={() => {
-                    setViewMode("portal");
-                    pushAppUrl({ view: "portal" });
+                    setAuthRole("organizer");
+                    setAuthError(null);
                   }}
-                  className="font-bold text-blue-700 hover:underline"
+                  className={`relative flex-1 py-2 rounded-lg transition-colors ${
+                    authRole === "organizer"
+                      ? "text-white"
+                      : "hover:text-slate-950"
+                  }`}
                 >
-                  Open Portal →
+                  {authRole === "organizer" && (
+                    <motion.span
+                      layoutId="auth-role-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-[#0B1120] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">Organizer / College</span>
                 </button>
                 <button
                   type="button"
-                  onClick={logoutParticipant}
-                  className="font-semibold text-slate-500 hover:text-slate-800"
+                  onClick={() => {
+                    setAuthRole("participant");
+                    setAuthError(null);
+                  }}
+                  className={`relative flex-1 py-2 rounded-lg transition-colors ${
+                    authRole === "participant"
+                      ? "text-white"
+                      : "hover:text-slate-950"
+                  }`}
                 >
-                  Log Out
+                  {authRole === "participant" && (
+                    <motion.span
+                      layoutId="auth-role-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-[#0B1120] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">Participant / Student (Free)</span>
                 </button>
               </div>
-            </div>
-          )}
 
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthTab("signup");
-                setAuthError(null);
-              }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authTab === "signup"
-                  ? "bg-white text-blue-700 shadow-xs"
-                  : "hover:text-slate-900"
-              }`}
-            >
-              Create Account
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthTab("login");
-                setAuthError(null);
-              }}
-              className={`flex-1 py-2 rounded-lg transition ${
-                authTab === "login"
-                  ? "bg-white text-blue-700 shadow-xs"
-                  : "hover:text-slate-900"
-              }`}
-            >
-              Log In
-            </button>
-          </div>
+              {currentParticipant && authRole === "participant" && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-emerald-900 font-medium">
+                    Signed in as <strong>{currentParticipant.name}</strong>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewMode("portal");
+                        pushAppUrl({ view: "portal" });
+                      }}
+                      className="font-bold text-blue-700 hover:underline"
+                    >
+                      Open Portal →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={logoutParticipant}
+                      className="font-semibold text-slate-500 hover:text-slate-800"
+                    >
+                      Log Out
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab("signup");
+                    setAuthError(null);
+                  }}
+                  className={`relative flex-1 py-2 rounded-lg transition-colors ${
+                    authTab === "signup"
+                      ? "text-blue-700"
+                      : "hover:text-slate-900"
+                  }`}
+                >
+                  {authTab === "signup" && (
+                    <motion.span
+                      layoutId="auth-tab-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">Create Account</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab("login");
+                    setAuthError(null);
+                  }}
+                  className={`relative flex-1 py-2 rounded-lg transition-colors ${
+                    authTab === "login"
+                      ? "text-blue-700"
+                      : "hover:text-slate-900"
+                  }`}
+                >
+                  {authTab === "login" && (
+                    <motion.span
+                      layoutId="auth-tab-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">Log In</span>
+                </button>
+              </div>
 
           {authError && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
@@ -913,51 +1034,67 @@ export const LandingPage: React.FC = () => {
               )}
             </form>
           )}
-        </div>
-      </section>
+            </div>
+          </SpotlightCard>
+        </section>
+      </FadeContent>
 
       {/* 8. MINIMAL FAQ ACCORDION */}
-      <section id="faq" className="px-4 pb-20 max-w-3xl mx-auto space-y-6">
-        <div className="space-y-1.5 text-center sm:text-left">
-          <div className="text-xs font-semibold text-slate-500">
-            Questions &amp; Compliance
+      <FadeContent>
+        <section id="faq" className="px-4 pb-20 max-w-3xl mx-auto space-y-6">
+          <div className="space-y-1.5 text-center sm:text-left">
+            <div className="text-xs font-semibold text-slate-500">
+              Questions &amp; Compliance
+            </div>
+            <h2 className="text-3xl font-extrabold tracking-tight text-slate-950">
+              Common Questions
+            </h2>
           </div>
-          <h2 className="text-3xl font-extrabold tracking-tight text-slate-950">
-            Common Questions
-          </h2>
-        </div>
 
-        <div className="space-y-2.5">
-          {faqItems.map((item, idx) => {
-            const isOpen = openFaqIndex === idx;
-            return (
-              <div
-                key={idx}
-                className="rounded-xl border border-slate-200 bg-white overflow-hidden transition"
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                  className="w-full flex items-center justify-between p-4 sm:p-5 text-left text-sm font-bold text-slate-900 hover:text-blue-700 transition"
-                  aria-expanded={isOpen}
+          <div className="space-y-2.5">
+            {faqItems.map((item, idx) => {
+              const isOpen = openFaqIndex === idx;
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-xl border bg-white overflow-hidden transition-colors duration-200 ${
+                    isOpen ? "border-blue-200 shadow-xs" : "border-slate-200 hover:border-slate-300"
+                  }`}
                 >
-                  <span className="pr-4">{item.q}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-slate-400 flex-shrink-0 transition-transform duration-200 ${
-                      isOpen ? "rotate-180 text-blue-700" : ""
-                    }`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="px-4 sm:px-5 pb-5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
-                    {item.a}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                    className="w-full flex items-center justify-between p-4 sm:p-5 text-left text-sm font-bold text-slate-900 hover:text-blue-700 transition"
+                    aria-expanded={isOpen}
+                  >
+                    <span className="pr-4">{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-400 flex-shrink-0 transition-transform duration-300 ${
+                        isOpen ? "rotate-180 text-blue-700" : ""
+                      }`}
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="px-4 sm:px-5 pb-5 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                          {item.a}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </FadeContent>
 
       {/* 9. SWEEPING CURVED ARCHITECTURAL TWO-TONE FOOTER */}
       <footer className="relative bg-[#EFF2F7] text-slate-600 pt-16 sm:pt-20 pb-12 px-4 sm:px-6 text-xs overflow-hidden">

@@ -283,6 +283,32 @@ body {
   animation-play-state: paused;
 }
 
+@keyframes festra-border-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animate-festra-border-spin {
+  animation: festra-border-spin var(--festra-beam-duration, 14s) linear infinite;
+}
+
+@keyframes festra-shiny-text {
+  0%, 90%, 100% {
+    background-position: calc(-100% - var(--festra-shiny-width, 110px)) 0;
+  }
+  30%, 60% {
+    background-position: calc(100% + var(--festra-shiny-width, 110px)) 0;
+  }
+}
+
+.animate-festra-shiny-text {
+  animation: festra-shiny-text 6s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-festra-float,
   .animate-festra-float-reverse,
@@ -291,7 +317,9 @@ body {
   .animate-festra-dash,
   .animate-festra-scanline,
   .animate-festra-sparkle,
-  .animate-festra-marquee-y {
+  .animate-festra-marquee-y,
+  .animate-festra-border-spin,
+  .animate-festra-shiny-text {
     animation: none !important;
   }
   *,
