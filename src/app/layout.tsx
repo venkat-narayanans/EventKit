@@ -93,6 +93,25 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(appSchema) }}
         />
+        <Script id="festra-pwa-boot" strategy="beforeInteractive">
+          {`
+            (function() {
+              if (typeof window === 'undefined') return;
+              window.__festraDeferredInstallPrompt = null;
+              window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                window.__festraDeferredInstallPrompt = e;
+                window.dispatchEvent(new Event('festra-install-ready'));
+              });
+              window.addEventListener('appinstalled', function() {
+                window.__festraDeferredInstallPrompt = null;
+              });
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function() {});
+              }
+            })();
+          `}
+        </Script>
         {children}
 
         {gaMeasurementId && (

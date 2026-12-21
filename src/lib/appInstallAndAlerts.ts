@@ -6,14 +6,32 @@ export interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+declare global {
+  interface Window {
+    __festraDeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 const SEEN_ALERTS_KEY = "festra-portal-seen-alerts";
 const READ_ALERTS_KEY = "festra-portal-read-alerts";
+
+export function getEarlyCapturedInstallPrompt(): BeforeInstallPromptEvent | null {
+  if (typeof window === "undefined") return null;
+  return window.__festraDeferredInstallPrompt || null;
+}
+
+export function clearEarlyCapturedInstallPrompt(): void {
+  if (typeof window !== "undefined") {
+    window.__festraDeferredInstallPrompt = null;
+  }
+}
 
 export function detectDeviceEnvironment() {
   if (typeof window === "undefined") {
     return {
       isIos: false,
       isAndroid: false,
+      isInAppBrowser: false,
       isMobile: false,
       isStandalone: false,
       isNative: false,
@@ -26,6 +44,8 @@ export function detectDeviceEnvironment() {
     /iPad|iPhone|iPod/i.test(ua) ||
     (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
   const isAndroid = /Android/i.test(ua);
+  const isInAppBrowser =
+    /FBAN|FBAV|Instagram|Line|MicroMessenger|Snapchat|Twitter|LinkedInApp|; wv\)/i.test(ua);
   const isNative = isNativeMobileApp();
   const isStandalone =
     isNative ||
@@ -36,6 +56,7 @@ export function detectDeviceEnvironment() {
   return {
     isIos,
     isAndroid,
+    isInAppBrowser,
     isMobile: isIos || isAndroid || window.innerWidth < 768,
     isStandalone,
     isNative,
@@ -65,18 +86,79 @@ export async function registerFestraServiceWorker(): Promise<ServiceWorkerRegist
   }
 }
 
-export async function requestStudentNotificationPermission(): Promise<
-  NotificationPermission | "unsupported"
-> {
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export async function subscribeToWebPush(eventId?: string | null): Promise<boolean> {
+  if (
+    typeof window === "undefined" ||
+    typeof fetch !== "function" ||
+    (typeof process !== "undefined" && Boolean(process.env?.VITEST))
+  ) {
+    return false;
+  }
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  if (!vapidPublicKey) return false;
+
+  try {
+    const reg = await registerFestraServiceWorker();
+    if (!reg || !reg.pushManager) return false;
+
+    const existing = await reg.pushManager.getSubscription();
+    const subscription =
+      existing ||
+      (await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as unknown as BufferSource,
+      }));
+
+    const json = subscription.toJSON();
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return false;
+
+    const res = await fetch("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subscription: {
+          endpoint: json.endpoint,
+          keys: {
+            p256dh: json.keys.p256dh,
+            auth: json.keys.auth,
+          },
+        },
+        eventId: eventId || undefined,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function requestStudentNotificationPermission(
+  eventId?: string | null
+): Promise<NotificationPermission | "unsupported"> {
   if (typeof window === "undefined" || typeof window.Notification === "undefined") {
     return "unsupported";
   }
   await registerFestraServiceWorker();
   if (window.Notification.permission === "granted") {
+    void subscribeToWebPush(eventId);
     return "granted";
   }
   try {
     const perm = await window.Notification.requestPermission();
+    if (perm === "granted") {
+      void subscribeToWebPush(eventId);
+    }
     return perm;
   } catch {
     return "denied";

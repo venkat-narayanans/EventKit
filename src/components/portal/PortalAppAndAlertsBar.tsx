@@ -6,9 +6,11 @@ import {
   BellRing,
   Check,
   CheckCheck,
+  Copy,
   Download,
   ExternalLink,
   Megaphone,
+  MoreVertical,
   Share,
   Smartphone,
   Sparkles,
@@ -17,7 +19,9 @@ import {
 import type { Event, EventAlert } from "@/types";
 import {
   BeforeInstallPromptEvent,
+  clearEarlyCapturedInstallPrompt,
   detectDeviceEnvironment,
+  getEarlyCapturedInstallPrompt,
   getReadAlertIds,
   getSeenAlertIds,
   getStoreDownloadLinks,
@@ -27,6 +31,7 @@ import {
   registerFestraServiceWorker,
   requestStudentNotificationPermission,
   showOsAlertNotification,
+  subscribeToWebPush,
 } from "@/lib/appInstallAndAlerts";
 import { triggerScanHaptic } from "@/lib/mobileNative";
 
@@ -61,7 +66,8 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [installDismissed, setInstallDismissed] = useState(false);
-  const [showIosGuide, setShowIosGuide] = useState(false);
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
+  const [isUrlCopied, setIsUrlCopied] = useState(false);
   const [installFeedback, setInstallFeedback] = useState<string | null>(null);
   const [notifPermission, setNotifPermission] = useState<
     NotificationPermission | "unsupported"
@@ -78,6 +84,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
         : {
             isIos: false,
             isAndroid: false,
+            isInAppBrowser: false,
             isMobile: false,
             isStandalone: false,
             isNative: false,
@@ -91,9 +98,18 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
   useEffect(() => {
     setMounted(true);
     setReadIds(getReadAlertIds());
+
+    const earlyPrompt = getEarlyCapturedInstallPrompt();
+    if (earlyPrompt) {
+      setDeferredPrompt(earlyPrompt);
+    }
+
     if (typeof window !== "undefined") {
       if (typeof window.Notification !== "undefined") {
         setNotifPermission(window.Notification.permission);
+        if (window.Notification.permission === "granted") {
+          void subscribeToWebPush(activeEventId);
+        }
       } else {
         setNotifPermission("unsupported");
       }
@@ -106,20 +122,27 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
+    const onEarlyReady = () => {
+      const captured = getEarlyCapturedInstallPrompt();
+      if (captured) setDeferredPrompt(captured);
+    };
     const onAppInstalled = () => {
+      clearEarlyCapturedInstallPrompt();
       setDeferredPrompt(null);
+      setIsInstallModalOpen(false);
       setInstallFeedback("FESTRA app installed on your home screen!");
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+    window.addEventListener("festra-install-ready", onEarlyReady);
     window.addEventListener("appinstalled", onAppInstalled);
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+      window.removeEventListener("festra-install-ready", onEarlyReady);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
-  }, []);
+  }, [activeEventId]);
 
-  // Filter relevant live alerts: active event alerts, or enrolled/visible event alerts in catalog
   const visibleAlerts = useMemo(() => {
     const enrolledSet = new Set(enrolledEventIds);
     const catalogSet = new Set(events.map((e) => e.id));
@@ -133,7 +156,6 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
     );
   }, [alerts, activeEventId, enrolledEventIds, events]);
 
-  // Trigger live OS / In-App toast notification whenever a brand-new alert arrives
   useEffect(() => {
     if (!mounted || visibleAlerts.length === 0) return;
     if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
@@ -145,8 +167,6 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
 
     if (!didInitialHydrateSeenRef.current) {
       didInitialHydrateSeenRef.current = true;
-      // On initial page open, don't replay ancient historical alerts as OS popups,
-      // but DO show banner inside portal & mark only past alerts seen if many exist
       if (unseen.length > 0) {
         markAlertsSeen(unseen.map((a) => a.id));
         const newestAgeMs = Date.now() - new Date(unseen[0].createdAt).getTime();
@@ -175,26 +195,24 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
 
   const handleInstallAppClick = async () => {
     setInstallFeedback(null);
-    if (deferredPrompt) {
+    const activePrompt = deferredPrompt || getEarlyCapturedInstallPrompt();
+    if (activePrompt) {
       try {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
+        await activePrompt.prompt();
+        const choice = await activePrompt.userChoice;
         if (choice.outcome === "accepted") {
+          clearEarlyCapturedInstallPrompt();
           setDeferredPrompt(null);
-          setInstallFeedback("Installing FESTRA on your device...");
+          setIsInstallModalOpen(false);
+          setInstallFeedback("Installing FESTRA app on your device...");
           return;
         }
       } catch {
-        // Fallback below
+        // Show clear manual install modal below
       }
     }
 
-    if (env.isIos) {
-      setShowIosGuide(true);
-      return;
-    }
-
-    if (storeLinks.androidPlayUrl || storeLinks.androidApkUrl) {
+    if (!env.isIos && (storeLinks.androidPlayUrl || storeLinks.androidApkUrl)) {
       window.open(
         storeLinks.androidPlayUrl || storeLinks.androidApkUrl,
         "_blank",
@@ -203,23 +221,38 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
       return;
     }
 
-    setInstallFeedback(
-      env.isAndroid
-        ? 'Tap browser menu (⋮) -> "Add to Home screen" or "Install app" to download FESTRA onto your phone.'
-        : 'Click the Install icon in your browser address bar or Chrome Menu -> "Install FESTRA".'
-    );
+    // Always open a clear guided modal when native prompt isn't directly available
+    // (iOS Safari, in-app QR WebView, Incognito, Firefox, or previously dismissed prompt)
+    setIsInstallModalOpen(true);
+  };
+
+  const handleCopyPortalUrl = async () => {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setIsUrlCopied(true);
+      setTimeout(() => setIsUrlCopied(false), 2500);
+    } catch {
+      // Ignore clipboard restrictions
+    }
   };
 
   const handleEnableNotifications = async () => {
-    const res = await requestStudentNotificationPermission();
+    const res = await requestStudentNotificationPermission(activeEventId);
     setNotifPermission(res);
     if (res === "granted") {
       setInstallFeedback(
-        "Notifications enabled! Meal calls, phase deadlines, and judging alerts will alert your device."
+        "Notifications active! Meal announcements, phase deadlines, and judging calls will alert your phone even when minimized."
       );
     } else if (res === "denied") {
       setInstallFeedback(
-        "Browser notifications are blocked in site settings. You will still see all live banners inside the Student Portal."
+        "Browser notifications are blocked in site settings. You will still see all live alerts inside the Student Portal."
+      );
+    } else {
+      setInstallFeedback(
+        env.isIos
+          ? "Add FESTRA to your iPhone Home Screen first (Share -> Add to Home Screen), then open from the icon to enable iOS push alerts."
+          : "Notifications will appear live inside the portal banner above."
       );
     }
   };
@@ -240,6 +273,128 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
 
   return (
     <div className="space-y-3">
+      {/* GUIDED INSTALL MODAL WHEN BROWSER REQUIRES MANUAL SHARE/MENU TAP */}
+      {isInstallModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+          onClick={() => setIsInstallModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4 text-left"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white">
+                  <Smartphone className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-[#0B1120]">
+                    {env.isIos ? "Install on iPhone / iPad" : "Install FESTRA App"}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Works offline + receives event floor notifications
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsInstallModalOpen(false)}
+                aria-label="Close install instructions"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {env.isInAppBrowser && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                <p className="font-semibold">
+                  You opened this QR inside an in-app viewer (such as WhatsApp, Instagram, or a scanner popup).
+                </p>
+                <p>
+                  Tap the browser menu and select <strong>Open in {env.isIos ? "Safari" : "Chrome"}</strong> first, or copy the link below and open it in {env.isIos ? "Safari" : "Chrome"}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPortalUrl()}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-amber-300 px-3 py-1.5 font-bold text-amber-900"
+                >
+                  {isUrlCopied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>{isUrlCopied ? "Link Copied" : "Copy Portal Link"}</span>
+                </button>
+              </div>
+            )}
+
+            {env.isIos ? (
+              <ol className="space-y-2.5 text-xs text-slate-700">
+                <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <span>
+                    In <strong>Safari</strong>, tap the{" "}
+                    <span className="inline-flex items-center gap-1 font-bold text-blue-700">
+                      <Share className="h-3.5 w-3.5" /> Share
+                    </span>{" "}
+                    button at the bottom or top bar.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <span>
+                    Scroll down and tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="h-5 w-5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <span>
+                    Launch <strong>FESTRA</strong> from your Home Screen and tap <strong>Turn On Alerts</strong> to receive lunch &amp; deadline notifications.
+                  </span>
+                </li>
+              </ol>
+            ) : (
+              <ol className="space-y-2.5 text-xs text-slate-700">
+                <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <span>
+                    In <strong>Chrome / Edge</strong>, tap the{" "}
+                    <span className="inline-flex items-center gap-0.5 font-bold text-blue-700">
+                      <MoreVertical className="h-3.5 w-3.5" /> Menu
+                    </span>{" "}
+                    (or the install icon in the address bar).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
+                  <span className="h-5 w-5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <span>
+                    Select <strong>Install app</strong> (or <strong>Add to Home screen</strong>). Note: Private/Incognito tabs disable app installation.
+                  </span>
+                </li>
+              </ol>
+            )}
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setIsInstallModalOpen(false)}
+                className="rounded-xl bg-[#0B1120] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* FLOATING LIVE ALERT TOAST WHEN NEW ALERT ARRIVES */}
       {liveToastAlert && (
         <div
@@ -271,7 +426,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
         </div>
       )}
 
-      {/* MOBILE APP INSTALL & NOTIFICATION SETUP CARD (SHOWN AFTER QR SCAN IN MOBILE/WEB BROWSER) */}
+      {/* MOBILE APP INSTALL & NOTIFICATION SETUP CARD */}
       {showInstallStrip && (
         <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/90 via-white to-emerald-50/60 px-4 py-3.5 shadow-xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -289,7 +444,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Install FESTRA directly onto your phone after scanning the registration QR to receive meal calls, phase deadlines, and gate passes on your home screen.
+                  Install FESTRA directly onto your phone after scanning the registration QR to receive meal calls, phase deadlines, and gate passes offline.
                 </p>
               </div>
             </div>
@@ -302,10 +457,10 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>
-                  {env.isIos
+                  {deferredPrompt
+                    ? "Install App Now"
+                    : env.isIos
                     ? "Install on iPhone / iPad"
-                    : deferredPrompt
-                    ? "Install Android App"
                     : "Download / Install App"}
                 </span>
               </button>
@@ -356,8 +511,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
             </div>
           </div>
 
-          {/* Step-by-step iOS Safari Home Screen Install Guide */}
-          {(showIosGuide || env.isIos) && (
+          {env.isIos && (
             <div className="rounded-xl border border-blue-100 bg-white/95 px-3.5 py-2.5 text-xs text-slate-700 flex flex-wrap items-center gap-2">
               <Sparkles className="h-3.5 w-3.5 text-blue-600 shrink-0" />
               <span>
@@ -365,7 +519,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                 <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
                   <Share className="h-3 w-3" /> Share
                 </span>{" "}
-                &rarr; <strong>Add to Home Screen</strong> &rarr; open FESTRA from your home screen and allow notifications.
+                &rarr; <strong>Add to Home Screen</strong> &rarr; open FESTRA from your home screen to enable push notifications.
               </span>
             </div>
           )}
@@ -378,7 +532,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
         </div>
       )}
 
-      {/* LIVE ANNOUNCEMENTS & NOTIFICATION INBOX (ALWAYS VISIBLE ABOVE CATALOG & EVENT DETAILS) */}
+      {/* LIVE ANNOUNCEMENTS & NOTIFICATION INBOX */}
       {(visibleAlerts.length > 0 || (mounted && env.isStandalone)) && (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

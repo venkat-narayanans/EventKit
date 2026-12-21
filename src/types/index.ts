@@ -477,3 +477,14 @@ export interface EventAlert {
   createdBy: string;
   createdAt: string;
 }
+
+export interface PushSubscriptionRecord {
+  id: string;
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  eventId?: string;
+  createdAt: string;
+}

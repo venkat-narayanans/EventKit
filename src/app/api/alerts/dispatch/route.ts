@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import * as webpush from "web-push";
 import {
   addServerEventAlert,
   ensureServerWorkspaceHydrated,
   flushServerWorkspaceToRemote,
   getServerOrganizerByIdentity,
+  getServerPushSubscriptions,
   getServerWorkspace,
+  removeServerPushSubscriptions,
 } from "@/lib/serverStore";
 import {
   checkRateLimit,
@@ -82,6 +85,59 @@ export async function POST(request: Request) {
 
     // Always persist so every Student Portal & Mobile App receives it immediately on sync
     addServerEventAlert(cleanAlert);
+
+    // Send true background Web Push notifications to all subscribed phones/browsers (Android & iOS PWA)
+    const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
+    const vapidSubject = process.env.VAPID_SUBJECT || "mailto:support@festra.app";
+
+    let pushSent = 0;
+    const expiredEndpoints: string[] = [];
+
+    if (
+      vapidPublic &&
+      vapidPrivate &&
+      !(typeof process !== "undefined" && Boolean(process.env?.VITEST))
+    ) {
+      const subscribers = getServerPushSubscriptions().filter(
+        (s) => !s.eventId || s.eventId === cleanAlert.eventId
+      );
+      if (subscribers.length > 0) {
+        webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
+        const pushPayload = JSON.stringify({
+          title: cleanAlert.title,
+          body: cleanAlert.message,
+          url: `/?view=portal&event=${encodeURIComponent(cleanAlert.eventId)}`,
+          tag: cleanAlert.id,
+        });
+
+        await Promise.all(
+          subscribers.map(async (sub) => {
+            try {
+              await webpush.sendNotification(
+                { endpoint: sub.endpoint, keys: sub.keys },
+                pushPayload,
+                { TTL: 3600 }
+              );
+              pushSent++;
+            } catch (err: unknown) {
+              const statusCode =
+                typeof err === "object" && err !== null && "statusCode" in err
+                  ? Number((err as { statusCode?: number }).statusCode)
+                  : 0;
+              if (statusCode === 404 || statusCode === 410) {
+                expiredEndpoints.push(sub.endpoint);
+              }
+            }
+          })
+        );
+
+        if (expiredEndpoints.length > 0) {
+          removeServerPushSubscriptions(expiredEndpoints);
+        }
+      }
+    }
+
     await flushServerWorkspaceToRemote();
 
     const ws = getServerWorkspace();
@@ -102,7 +158,7 @@ export async function POST(request: Request) {
     let webhookSent = false;
     let detailNote = `Broadcast live in Student Portal & App (${eventTeams.length} squad${
       eventTeams.length === 1 ? "" : "s"
-    }).`;
+    }${pushSent > 0 ? `, ${pushSent} background push sent` : ""}).`;
 
     // Optional external email delivery via Resend
     if (cleanAlert.channel === "email") {
@@ -190,6 +246,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       portalDelivered: true,
+      pushSent,
       emailSent,
       emailFailed,
       webhookSent,

@@ -651,6 +651,11 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     await waitFor(() => {
       expect(screen.getByText(/Get the FESTRA Mobile App \(iOS & Android\)/i)).toBeTruthy();
     });
+    // Clicking install without browser native prompt opens the clear guided Install modal
+    fireEvent.click(screen.getByRole("button", { name: /Download \/ Install App/i }));
+    expect(screen.getByText(/Works offline \+ receives event floor notifications/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Close install instructions/i }));
+
     expect(screen.getByText(/Lunch Counter Now Open/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Mark Read/i }));
     expect(screen.queryByText(/1 New/i)).toBeNull();

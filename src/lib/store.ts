@@ -79,14 +79,35 @@ function canSyncWithServer(): boolean {
 
 function syncToServer(payload: Record<string, unknown>): void {
   if (!canSyncWithServer()) return;
+  const enqueue = () => {
+    try {
+      useStore.getState().enqueueOfflineWorkspaceOp(payload);
+    } catch {
+      // Ignore during initial store creation
+    }
+  };
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    enqueue();
+    return;
+  }
+
   try {
     void fetch("/api/workspace", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (!res.ok && res.status >= 500) {
+          enqueue();
+        }
+      })
+      .catch(() => {
+        enqueue();
+      });
   } catch {
-    // Non-fatal in offline/test contexts
+    enqueue();
   }
 }
 
@@ -459,6 +480,9 @@ interface FestraStore {
     isOnline: boolean;
   }) => CheckpointScanEvaluation & { queuedOffline?: boolean };
   syncOfflineScanQueue: () => { syncedCount: number; skippedDuplicates: number };
+  offlineWorkspaceOps: Record<string, unknown>[];
+  enqueueOfflineWorkspaceOp: (payload: Record<string, unknown>) => void;
+  syncOfflineWorkspaceOps: () => Promise<number>;
 
   // Priority 2: Judge Assignments, Conflict-of-Interest & Leaderboard Freeze
   judgeAssignments: JudgeAssignment[];
@@ -1568,6 +1592,40 @@ export const useStore = create<FestraStore>()(
         syncToServer({ action: "syncOfflineCheckpointScans", scans: batch });
         return { syncedCount, skippedDuplicates };
       },
+      offlineWorkspaceOps: [],
+      enqueueOfflineWorkspaceOp: (payload) => {
+        set((state) => ({
+          offlineWorkspaceOps: [...state.offlineWorkspaceOps.slice(-199), payload],
+        }));
+      },
+      syncOfflineWorkspaceOps: async () => {
+        const pending = [...get().offlineWorkspaceOps];
+        if (pending.length === 0 || !canSyncWithServer()) return 0;
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return 0;
+
+        let synced = 0;
+        const remaining: Record<string, unknown>[] = [];
+        for (let i = 0; i < pending.length; i++) {
+          try {
+            const res = await fetch("/api/workspace", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(pending[i]),
+            });
+            if (res.ok || res.status < 500) {
+              synced++;
+            } else {
+              remaining.push(...pending.slice(i));
+              break;
+            }
+          } catch {
+            remaining.push(...pending.slice(i));
+            break;
+          }
+        }
+        set({ offlineWorkspaceOps: remaining });
+        return synced;
+      },
 
       judgeAssignments: [],
       coiEnabledByEvent: {},
@@ -1804,11 +1862,7 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           eventAlerts: [alert, ...state.eventAlerts],
         }));
-        if (alert.channel === "in_app") {
-          syncToServer({ action: "broadcastEventAlert", alert });
-        } else {
-          void dispatchEventAlert(alert);
-        }
+        void dispatchEventAlert(alert);
         return alert;
       },
 
@@ -1823,6 +1877,7 @@ export const useStore = create<FestraStore>()(
           checkpoints: [],
           checkpointScans: [],
           offlineScanQueue: [],
+          offlineWorkspaceOps: [],
           judgeAssignments: [],
           coiEnabledByEvent: {},
           frozenLeaderboardSnapshots: {},
@@ -1944,6 +1999,7 @@ export const useStore = create<FestraStore>()(
           checkpoints: state.checkpoints,
           checkpointScans: state.checkpointScans,
           offlineScanQueue: state.offlineScanQueue,
+          offlineWorkspaceOps: state.offlineWorkspaceOps,
           judgeAssignments: state.judgeAssignments,
           coiEnabledByEvent: state.coiEnabledByEvent,
           mentorTickets: state.mentorTickets,

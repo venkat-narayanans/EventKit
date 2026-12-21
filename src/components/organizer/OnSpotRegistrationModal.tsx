@@ -150,6 +150,12 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           </button>
         </div>
 
+        {typeof navigator !== "undefined" && navigator.onLine === false && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900">
+            Offline Mode: Walk-in registration &amp; check-in are saved locally and will sync automatically when Wi-Fi returns.
+          </div>
+        )}
+
         {createdTeam ? (
           <div className="space-y-4">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">

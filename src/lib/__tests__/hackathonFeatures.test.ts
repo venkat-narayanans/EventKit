@@ -489,5 +489,31 @@ describe("Hackathon Expansion Spec — Priorities 1 to 8", () => {
     expect(res.status).toBe(200);
     expect(data.ok).toBe(true);
     expect(data.portalDelivered).toBe(true);
+
+    // Web Push subscription registration & offline workspace ops queue
+    const pushMod = await import("@/app/api/push/subscribe/route");
+    const subReq = new Request("http://localhost:3000/api/push/subscribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        origin: "http://localhost:3000",
+        host: "localhost:3000",
+      },
+      body: JSON.stringify({
+        subscription: {
+          endpoint: "https://fcm.googleapis.com/fcm/send/test-sub-1",
+          keys: { p256dh: "test-p256dh-key", auth: "test-auth-secret" },
+        },
+        eventId: "evt-1",
+      }),
+    });
+    const subRes = await pushMod.POST(subReq);
+    expect(subRes.status).toBe(200);
+
+    useStore.getState().enqueueOfflineWorkspaceOp({
+      action: "registerTeam",
+      team: { id: "offline-tm-1" },
+    });
+    expect(useStore.getState().offlineWorkspaceOps.length).toBeGreaterThan(0);
   });
 });

@@ -121,10 +121,21 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   useEffect(() => {
     applyBrowserUrl();
     const cleanupNative = initNativeShellListeners();
+    const handleOnlineFlush = () => {
+      const store = useStore.getState();
+      if (store.offlineScanQueue.length > 0) {
+        store.syncOfflineScanQueue();
+      }
+      if (store.offlineWorkspaceOps.length > 0) {
+        void store.syncOfflineWorkspaceOps();
+      }
+    };
     window.addEventListener("popstate", applyBrowserUrl);
+    window.addEventListener("online", handleOnlineFlush);
     return () => {
       cleanupNative();
       window.removeEventListener("popstate", applyBrowserUrl);
+      window.removeEventListener("online", handleOnlineFlush);
     };
   }, [applyBrowserUrl]);
 

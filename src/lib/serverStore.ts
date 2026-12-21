@@ -15,6 +15,7 @@ import {
   MilestoneSubmission,
   OrganizerAccount,
   ParticipantAccount,
+  PushSubscriptionRecord,
   QueuedOfflineScan,
   RegisteredTeam,
   RubricDimension,
@@ -62,6 +63,7 @@ export interface ServerWorkspaceState {
   teamJoinRequests: TeamJoinRequest[];
   sponsorBounties: SponsorBounty[];
   eventAlerts: EventAlert[];
+  pushSubscriptions?: PushSubscriptionRecord[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -84,6 +86,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   teamJoinRequests: [],
   sponsorBounties: [],
   eventAlerts: [],
+  pushSubscriptions: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -149,6 +152,9 @@ function normalizeWorkspacePayload(
       ? parsed.sponsorBounties
       : [],
     eventAlerts: Array.isArray(parsed?.eventAlerts) ? parsed.eventAlerts : [],
+    pushSubscriptions: Array.isArray(parsed?.pushSubscriptions)
+      ? parsed.pushSubscriptions
+      : [],
   };
 }
 
@@ -1784,6 +1790,38 @@ export function addServerEventAlert(alert: EventAlert): ServerWorkspaceState {
   return saveState({
     ...current,
     eventAlerts: [alert, ...filtered].slice(0, 100),
+  });
+}
+
+export function getServerPushSubscriptions(): PushSubscriptionRecord[] {
+  const current = getServerWorkspace();
+  return Array.isArray(current.pushSubscriptions) ? current.pushSubscriptions : [];
+}
+
+export function upsertServerPushSubscription(
+  sub: PushSubscriptionRecord
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  const existing = Array.isArray(current.pushSubscriptions)
+    ? current.pushSubscriptions
+    : [];
+  const filtered = existing.filter((s) => s.endpoint !== sub.endpoint);
+  return saveState({
+    ...current,
+    pushSubscriptions: [sub, ...filtered].slice(0, 500),
+  });
+}
+
+export function removeServerPushSubscriptions(endpoints: string[]): void {
+  if (endpoints.length === 0) return;
+  const bad = new Set(endpoints);
+  const current = getServerWorkspace();
+  const existing = Array.isArray(current.pushSubscriptions)
+    ? current.pushSubscriptions
+    : [];
+  saveState({
+    ...current,
+    pushSubscriptions: existing.filter((s) => !bad.has(s.endpoint)),
   });
 }
 
