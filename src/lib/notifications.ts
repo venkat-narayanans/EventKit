@@ -4,28 +4,83 @@ export interface NotificationDispatchResult {
   ok: boolean;
   channel: AlertChannel;
   deliveredAt: string;
+  portalDelivered?: boolean;
+  emailSent?: number;
+  webhookSent?: boolean;
+  note?: string;
 }
 
 /**
- * Abstracted notification dispatcher contract so Email, WhatsApp, or Webhook
- * providers can be plugged in without touching event operations logic.
+ * Abstracted notification dispatcher contract so Portal, Email, or Webhook
+ * providers execute through a unified server-backed dispatch pipeline.
  */
 export interface NotificationProvider {
   channel: AlertChannel;
   dispatch: (alert: EventAlert) => Promise<NotificationDispatchResult>;
 }
 
-const defaultInAppProvider: NotificationProvider = {
+async function dispatchViaApi(alert: EventAlert): Promise<NotificationDispatchResult> {
+  const deliveredAt = new Date().toISOString();
+  if (
+    typeof window === "undefined" ||
+    typeof fetch !== "function" ||
+    (typeof process !== "undefined" && Boolean(process.env?.VITEST))
+  ) {
+    return {
+      ok: true,
+      channel: alert.channel,
+      deliveredAt,
+      portalDelivered: true,
+      note: "Broadcast live in Student Portal & Mobile App.",
+    };
+  }
+
+  const res = await fetch("/api/alerts/dispatch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ alert }),
+  });
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      channel: alert.channel,
+      deliveredAt,
+      note: "Saved locally; server sync will retry automatically.",
+    };
+  }
+
+  const data = (await res.json()) as Partial<NotificationDispatchResult>;
+  return {
+    ok: Boolean(data.ok),
+    channel: alert.channel,
+    deliveredAt,
+    portalDelivered: data.portalDelivered ?? true,
+    emailSent: data.emailSent ?? 0,
+    webhookSent: Boolean(data.webhookSent),
+    note: data.note || "Broadcast live in Student Portal & Mobile App.",
+  };
+}
+
+const portalProvider: NotificationProvider = {
   channel: "in_app",
-  dispatch: async () => ({
-    ok: true,
-    channel: "in_app",
-    deliveredAt: new Date().toISOString(),
-  }),
+  dispatch: dispatchViaApi,
+};
+
+const emailProvider: NotificationProvider = {
+  channel: "email",
+  dispatch: dispatchViaApi,
+};
+
+const webhookProvider: NotificationProvider = {
+  channel: "webhook",
+  dispatch: dispatchViaApi,
 };
 
 const providers = new Map<AlertChannel, NotificationProvider>([
-  ["in_app", defaultInAppProvider],
+  ["in_app", portalProvider],
+  ["email", emailProvider],
+  ["webhook", webhookProvider],
 ]);
 
 export function registerNotificationProvider(provider: NotificationProvider): void {
@@ -33,7 +88,7 @@ export function registerNotificationProvider(provider: NotificationProvider): vo
 }
 
 export async function dispatchEventAlert(alert: EventAlert): Promise<NotificationDispatchResult> {
-  const provider = providers.get(alert.channel) || defaultInAppProvider;
+  const provider = providers.get(alert.channel) || portalProvider;
   try {
     return await provider.dispatch(alert);
   } catch {

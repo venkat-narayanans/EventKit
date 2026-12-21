@@ -18,6 +18,7 @@ import { LiquidStatOrb } from "@/components/organizer/LiquidStatOrb";
 import { ComplianceDossier } from "@/components/organizer/ComplianceDossier";
 import { LeaderboardManager } from "@/components/organizer/LeaderboardManager";
 import { MentorQueueManager } from "@/components/organizer/MentorQueueManager";
+import { SponsorAlertsManager } from "@/components/organizer/SponsorAlertsManager";
 import { VerifyCertificateClient } from "@/components/verify/VerifyCertificateClient";
 
 vi.mock("canvas-confetti", () => ({
@@ -42,6 +43,13 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
   beforeEach(() => {
     cleanup();
+    if (!globalThis.ResizeObserver) {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    }
     window.history.replaceState({}, "", "/");
     useStore.getState().resetAll();
     useStore.setState({ accounts: [], currentUser: null, viewMode: "landing", activeSection: "events" });
@@ -499,10 +507,10 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
   it("renders redesigned LeaderboardManager with telemetry strip, podium cards, table, and finalize state", () => {
     if (!window.matchMedia) {
-      window.matchMedia = (() =>
+      window.matchMedia = ((query: string) =>
         ({
-          matches: true,
-          media: "",
+          matches: query.includes("prefers-reduced-motion"),
+          media: query,
           onchange: null,
           addListener: () => {},
           removeListener: () => {},
@@ -564,7 +572,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("button", { name: /Generate Winner Certificates \(3\)/i })).toBeTruthy();
   });
 
-  it("renders MentorQueueManager lifecycle, VerifyCertificateClient states, and NAAC report cleanly", () => {
+  it("renders MentorQueueManager lifecycle, VerifyCertificateClient states, and NAAC report cleanly", async () => {
     // 1. Mentor Queue: create ticket -> Claim -> Mark Resolved
     useStore.getState().createMentorTicket({
       eventId: createdEventId,
@@ -627,5 +635,24 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(container.textContent).not.toContain("null");
     expect(screen.getByText(/Checkpoint Verification Totals/i)).toBeTruthy();
     expect(screen.getByText(/Mentor Helpdesk Support Metrics/i)).toBeTruthy();
+    cleanup();
+
+    // 4. SponsorAlertsManager: 1-click presets ("Lunch Ready", "Phase Deadline") + no broken WhatsApp option,
+    //    then verifies StudentPortal displays the mobile app install banner and live alert notification!
+    render(<SponsorAlertsManager />);
+    expect(screen.queryByText(/WhatsApp Adapter/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Lunch Ready/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Send Event Alert/i }));
+    expect(useStore.getState().eventAlerts[0]?.title).toMatch(/Lunch Counter Now Open/i);
+    cleanup();
+
+    window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
+    render(<StudentPortal />);
+    await waitFor(() => {
+      expect(screen.getByText(/Get the FESTRA Mobile App \(iOS & Android\)/i)).toBeTruthy();
+    });
+    expect(screen.getByText(/Lunch Counter Now Open/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Mark Read/i }));
+    expect(screen.queryByText(/1 New/i)).toBeNull();
   });
 });

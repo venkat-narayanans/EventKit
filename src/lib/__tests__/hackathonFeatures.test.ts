@@ -447,4 +447,47 @@ describe("Hackathon Expansion Spec — Priorities 1 to 8", () => {
     useStore.getState().reinstateCertificate("FST-2026-REV1");
     expect(useStore.getState().generatedCertificates[0].revokedAt).toBeUndefined();
   });
+
+  // =========================================================================
+  // REAL-TIME ALERTS DISPATCH ROUTE & PHASE COUNTDOWN HELPERS
+  // =========================================================================
+  it("dispatches portal alerts cleanly via /api/alerts/dispatch and computes phase countdowns", async () => {
+    const { POST } = await import("@/app/api/alerts/dispatch/route");
+    const { formatPhaseDeadlineCountdown } = await import("@/lib/appInstallAndAlerts");
+
+    const soonIso = new Date(Date.now() + 45 * 60_000).toISOString();
+    const soon = formatPhaseDeadlineCountdown(soonIso);
+    expect(soon?.isUrgent).toBe(true);
+    expect(soon?.isExpired).toBe(false);
+    expect(soon?.label).toMatch(/Closing in/i);
+
+    const pastIso = new Date(Date.now() - 60_000).toISOString();
+    expect(formatPhaseDeadlineCountdown(pastIso)?.isExpired).toBe(true);
+
+    const req = new Request("http://localhost:3000/api/alerts/dispatch", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        origin: "http://localhost:3000",
+        host: "localhost:3000",
+      },
+      body: JSON.stringify({
+        alert: {
+          id: "al-api-lunch",
+          eventId: "evt-1",
+          title: "Lunch Counter Open",
+          message: "Meals open at Dining Hall B",
+          category: "meal_announcement",
+          channel: "in_app",
+          createdBy: "Organizer",
+          createdAt: new Date().toISOString(),
+        },
+      }),
+    });
+    const res = await POST(req);
+    const data = await res.json();
+    expect(res.status).toBe(200);
+    expect(data.ok).toBe(true);
+    expect(data.portalDelivered).toBe(true);
+  });
 });

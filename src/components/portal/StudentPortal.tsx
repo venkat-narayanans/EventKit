@@ -50,7 +50,9 @@ import {
 import { Phone, Notification, Badge } from "@/kit";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
+import { formatPhaseDeadlineCountdown } from "@/lib/appInstallAndAlerts";
 import { ParticipantAuthModal } from "./ParticipantAuthModal";
+import { PortalAppAndAlertsBar } from "./PortalAppAndAlertsBar";
 import { StudentCommunityHub } from "./StudentCommunityHub";
 
 export const StudentPortal: React.FC = () => {
@@ -58,6 +60,7 @@ export const StudentPortal: React.FC = () => {
     events,
     teams,
     submissions,
+    eventAlerts,
     registerTeam,
     submitMilestone,
     currentParticipant,
@@ -98,15 +101,16 @@ export const StudentPortal: React.FC = () => {
   } | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [phoneWidth, setPhoneWidth] = useState<number>(340);
+  const [livePhoneClock, setLivePhoneClock] = useState<string>("10:00");
   const [showMobileDeviceMockup, setShowMobileDeviceMockup] = useState(false);
   const [isSyncingEvents, setIsSyncingEvents] = useState(false);
 
-  const handleRefreshEvents = useCallback(async () => {
-    setIsSyncingEvents(true);
+  const handleRefreshEvents = useCallback(async (silent = false) => {
+    if (!silent) setIsSyncingEvents(true);
     try {
       await fetchPortalEventsFromServer();
     } finally {
-      setIsSyncingEvents(false);
+      if (!silent) setIsSyncingEvents(false);
     }
   }, []);
 
@@ -114,7 +118,27 @@ export const StudentPortal: React.FC = () => {
     if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
       return;
     }
-    void handleRefreshEvents();
+    void handleRefreshEvents(false);
+
+    // Real-time background polling for organizer notifications ("Lunch ready", phase deadlines, etc.)
+    const pollInterval = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void handleRefreshEvents(true);
+    }, 12_000);
+
+    const onVisibilityOrFocus = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      void handleRefreshEvents(true);
+    };
+
+    window.addEventListener("focus", onVisibilityOrFocus);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(pollInterval);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+    };
   }, [handleRefreshEvents]);
 
   useEffect(() => {
@@ -122,9 +146,23 @@ export const StudentPortal: React.FC = () => {
     const updateWidth = () => {
       setPhoneWidth(window.innerWidth < 400 ? 290 : 340);
     };
+    const updateClock = () => {
+      setLivePhoneClock(
+        new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        })
+      );
+    };
     updateWidth();
+    updateClock();
+    const clockTimer = window.setInterval(updateClock, 30_000);
     window.addEventListener("resize", updateWidth);
-    return () => window.removeEventListener("resize", updateWidth);
+    return () => {
+      window.clearInterval(clockTimer);
+      window.removeEventListener("resize", updateWidth);
+    };
   }, []);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
@@ -830,6 +868,12 @@ export const StudentPortal: React.FC = () => {
           defaultTab={authModalTab}
         />
         {renderParticipantAccountBar()}
+        <PortalAppAndAlertsBar
+          alerts={eventAlerts}
+          events={events}
+          enrolledEventIds={teams.map((t) => t.eventId)}
+          activeEventId={null}
+        />
 
         {/* Selection Hero Banner */}
         <div className="rounded-3xl border border-blue-100 bg-white p-6 sm:p-10 space-y-4 shadow-sm relative overflow-hidden">
@@ -1065,7 +1109,7 @@ export const StudentPortal: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={handleRefreshEvents}
+                onClick={() => void handleRefreshEvents(false)}
                 disabled={isSyncingEvents}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition disabled:opacity-60"
               >
@@ -1093,6 +1137,12 @@ export const StudentPortal: React.FC = () => {
         defaultTab={authModalTab}
       />
       {renderParticipantAccountBar()}
+      <PortalAppAndAlertsBar
+        alerts={eventAlerts}
+        events={events}
+        enrolledEventIds={teams.map((t) => t.eventId)}
+        activeEventId={currentEvent.id}
+      />
 
       {/* Top Navigation: Back to Selection Catalog */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
@@ -1674,12 +1724,26 @@ export const StudentPortal: React.FC = () => {
                               </div>
 
                               <div className="flex items-center gap-2">
-                                {phase.deadline && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-                                    <ClockIcon className="h-3 w-3 text-blue-500" />
-                                    <span>Due {new Date(phase.deadline).toLocaleDateString()}</span>
-                                  </span>
-                                )}
+                                {phase.deadline && (() => {
+                                  const countdown = formatPhaseDeadlineCountdown(phase.deadline);
+                                  return (
+                                    <span
+                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                        countdown?.isExpired
+                                          ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                          : countdown?.isUrgent
+                                          ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                          : "bg-slate-100 text-slate-600"
+                                      }`}
+                                    >
+                                      <ClockIcon className="h-3 w-3 text-blue-500" />
+                                      <span>
+                                        {countdown ? `${countdown.label} · ` : "Due "}
+                                        {new Date(phase.deadline).toLocaleDateString()}
+                                      </span>
+                                    </span>
+                                  );
+                                })()}
                                 {existingForPhase ? (
                                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                                     <CheckCircle2 className="h-3 w-3" />
@@ -1919,7 +1983,7 @@ export const StudentPortal: React.FC = () => {
               width={phoneWidth}
               frame="pro"
               dark
-              time="10:00"
+              time={livePhoneClock}
               className="shadow-xl transition duration-300 hover:scale-[1.01] max-w-full"
             >
               {issuedTicket && activeTab === "register" && (

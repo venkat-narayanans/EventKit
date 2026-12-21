@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { useStore, getOrganizerEvents } from "@/lib/store";
+import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import type { AlertChannel, EventAlert } from "@/types";
 import {
   Bell,
   Building2,
+  CheckCircle2,
   Download,
   Megaphone,
   Plus,
@@ -41,6 +42,12 @@ export const SponsorAlertsManager: React.FC = () => {
   const [alertCategory, setAlertCategory] =
     useState<EventAlert["category"]>("phase_deadline");
   const [alertChannel, setAlertChannel] = useState<AlertChannel>("in_app");
+  const [alertStatusNotice, setAlertStatusNotice] = useState<string | null>(null);
+
+  const eventPhases = useMemo(
+    () => (currentEvent ? getEventPhases(currentEvent) : []),
+    [currentEvent]
+  );
 
   const eventBounties = useMemo(
     () =>
@@ -86,6 +93,49 @@ export const SponsorAlertsManager: React.FC = () => {
     setProblemStatement("");
   };
 
+  const applyAlertPreset = (
+    preset: "lunch" | "phase_deadline" | "judging" | "stage"
+  ) => {
+    setAlertStatusNotice(null);
+    if (preset === "lunch") {
+      setAlertCategory("meal_announcement");
+      setAlertTitle("Lunch Counter Now Open");
+      setAlertMessage(
+        "Meals and refreshments are being served now. Present your digital QR pass at the dining checkpoint."
+      );
+      return;
+    }
+    if (preset === "phase_deadline") {
+      setAlertCategory("phase_deadline");
+      const firstPhase = eventPhases[0];
+      const deadlineLabel = firstPhase?.deadline
+        ? new Date(firstPhase.deadline).toLocaleString()
+        : "the cutoff time";
+      setAlertTitle(
+        firstPhase
+          ? `Phase ${firstPhase.order} (${firstPhase.title}) Deadline Reminder`
+          : "Phase 1 Submission Deadline Reminder"
+      );
+      setAlertMessage(
+        `Submit your GitHub repository, live demo, and deck in the Student Portal before ${deadlineLabel}.`
+      );
+      return;
+    }
+    if (preset === "judging") {
+      setAlertCategory("judging_callout");
+      setAlertTitle("Judging Rounds Starting Shortly");
+      setAlertMessage(
+        "Please be seated at your assigned table with your prototype open. Jury panels are beginning evaluations."
+      );
+      return;
+    }
+    setAlertCategory("general");
+    setAlertTitle("Important Stage Announcement");
+    setAlertMessage(
+      "All squad leads are requested to gather near the main auditorium stage in 10 minutes."
+    );
+  };
+
   const handleSendAlert = (e: React.FormEvent) => {
     e.preventDefault();
     if (!alertTitle.trim() || !alertMessage.trim()) return;
@@ -99,6 +149,14 @@ export const SponsorAlertsManager: React.FC = () => {
     });
     setAlertTitle("");
     setAlertMessage("");
+    setAlertStatusNotice(
+      alertChannel === "email"
+        ? "Alert live in Student Portal & App + email dispatch queued (requires RESEND_API_KEY in production)."
+        : alertChannel === "webhook"
+        ? "Alert live in Student Portal & App + webhook event dispatched."
+        : "Alert broadcast live! Students see it immediately in their Student Portal & installed mobile app."
+    );
+    window.setTimeout(() => setAlertStatusNotice(null), 5000);
   };
 
   const handleExportSponsorCsv = () => {
@@ -248,9 +306,47 @@ export const SponsorAlertsManager: React.FC = () => {
               <span>Dispatch Floor &amp; Deadline Alerts ({eventAlertList.length})</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Plugged into Festra&apos;s abstracted notification service for instant portal banners or external adapters.
+              Delivers live notifications directly to students&apos; portals and installed mobile apps without needing WhatsApp.
             </p>
           </div>
+
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => applyAlertPreset("lunch")}
+              className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+            >
+              Lunch Ready
+            </button>
+            <button
+              type="button"
+              onClick={() => applyAlertPreset("phase_deadline")}
+              className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-100 transition"
+            >
+              Phase Deadline
+            </button>
+            <button
+              type="button"
+              onClick={() => applyAlertPreset("judging")}
+              className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 hover:bg-blue-100 transition"
+            >
+              Judging Starting
+            </button>
+            <button
+              type="button"
+              onClick={() => applyAlertPreset("stage")}
+              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100 transition"
+            >
+              Stage Notice
+            </button>
+          </div>
+
+          {alertStatusNotice && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 flex items-start gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span>{alertStatusNotice}</span>
+            </div>
+          )}
 
           <form onSubmit={handleSendAlert} className="space-y-2.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
@@ -269,10 +365,9 @@ export const SponsorAlertsManager: React.FC = () => {
                 onChange={(e) => setAlertChannel(e.target.value as AlertChannel)}
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-800"
               >
-                <option value="in_app">In-App Live Feed</option>
-                <option value="email">Email Adapter</option>
-                <option value="webhook">Webhook Adapter</option>
-                <option value="whatsapp">WhatsApp Adapter</option>
+                <option value="in_app">Student Portal &amp; App (Live)</option>
+                <option value="email">Portal + Squad Lead Emails</option>
+                <option value="webhook">Portal + Webhook</option>
               </select>
             </div>
             <input

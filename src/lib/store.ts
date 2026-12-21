@@ -1804,8 +1804,11 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           eventAlerts: [alert, ...state.eventAlerts],
         }));
-        void dispatchEventAlert(alert);
-        syncToServer({ action: "broadcastEventAlert", alert });
+        if (alert.channel === "in_app") {
+          syncToServer({ action: "broadcastEventAlert", alert });
+        } else {
+          void dispatchEventAlert(alert);
+        }
         return alert;
       },
 

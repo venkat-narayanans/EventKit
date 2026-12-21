@@ -1780,9 +1780,10 @@ export function deleteServerSponsorBounty(bountyId: string): ServerWorkspaceStat
 
 export function addServerEventAlert(alert: EventAlert): ServerWorkspaceState {
   const current = getServerWorkspace();
+  const filtered = current.eventAlerts.filter((a) => a.id !== alert.id);
   return saveState({
     ...current,
-    eventAlerts: [alert, ...current.eventAlerts.slice(0, 99)],
+    eventAlerts: [alert, ...filtered].slice(0, 100),
   });
 }
 

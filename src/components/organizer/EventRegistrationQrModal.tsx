@@ -366,10 +366,10 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               <div className="space-y-0.5">
                 <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-full border border-blue-200">
                   <Smartphone className="h-3 w-3" />
-                  <span>Scan to Register</span>
+                  <span>Scan to Register &amp; Install App</span>
                 </span>
                 <p className="text-[11px] text-slate-500 pt-1">
-                  Works on iOS Camera, Google Lens, and WhatsApp Scanner
+                  Students scan on iOS or Android to register, install the FESTRA mobile app, and receive live notifications.
                 </p>
               </div>
             </div>
@@ -577,7 +577,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     )}
                   </div>
                   <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                    Scan with any phone camera to explore &amp; register
+                    Scan with iOS or Android camera to register, install app &amp; get alerts
                   </div>
                   <div className="text-[11px] text-slate-400 break-all max-w-sm">
                     {targetUrl}
