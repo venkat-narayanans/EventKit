@@ -54,7 +54,7 @@ export const MentorQueueManager: React.FC = () => {
           aria-label="Filter by topic"
           value={tagFilter}
           onChange={(e) => setTagFilter(e.target.value)}
-          className={`${field} w-auto`}
+          className={`${field} !w-auto`}
         >
           <option value="ALL">All topics</option>
           {MENTOR_TOPIC_TAGS.map((tag) => (

@@ -106,7 +106,7 @@ export const LeaderboardManager: React.FC = () => {
           aria-label="How scores are combined"
           value={showNormalized ? "normalized" : "raw"}
           onChange={(e) => setShowNormalized(e.target.value === "normalized")}
-          className={`${field} w-auto`}
+          className={`${field} !w-auto`}
         >
           <option value="normalized">Balanced scores</option>
           <option value="raw">Plain average</option>
