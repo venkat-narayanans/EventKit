@@ -1,11 +1,20 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { btn, Empty, field, PageHeader, Tabs } from "./ui";
+import { motion } from "framer-motion";
+import { Check, MapPin } from "lucide-react";
+import { WorkspaceMotion } from "./WorkspaceMotion";
+import { btn, Count, Empty, field, PageHeader } from "./ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { computeMentorQueueMetrics, MENTOR_TOPIC_TAGS } from "@/lib/matchmaking";
 import type { MentorTicketStatus } from "@/types";
+
+const COLUMNS: Array<{ status: MentorTicketStatus; title: string; none: string; dot: string }> = [
+  { status: "OPEN", title: "Waiting", none: "Nobody is waiting.", dot: "bg-amber-400" },
+  { status: "CLAIMED", title: "Being helped", none: "Nobody is being helped.", dot: "bg-blue-600" },
+  { status: "RESOLVED", title: "Done", none: "Nothing finished yet.", dot: "bg-emerald-500" },
+];
 
 export const MentorQueueManager: React.FC = () => {
   const {
@@ -20,7 +29,6 @@ export const MentorQueueManager: React.FC = () => {
   const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
 
-  const [statusFilter, setStatusFilter] = useState<"ALL" | MentorTicketStatus>("ALL");
   const [tagFilter, setTagFilter] = useState<string>("ALL");
 
   const eventTickets = useMemo(() => {
@@ -32,11 +40,10 @@ export const MentorQueueManager: React.FC = () => {
 
   const filteredTickets = useMemo(() => {
     return eventTickets.filter((t) => {
-      if (statusFilter !== "ALL" && t.status !== statusFilter) return false;
       if (tagFilter !== "ALL" && t.topicTag !== tagFilter) return false;
       return true;
     });
-  }, [eventTickets, statusFilter, tagFilter]);
+  }, [eventTickets, tagFilter]);
 
   if (!currentEvent) {
     return (
@@ -65,67 +72,84 @@ export const MentorQueueManager: React.FC = () => {
         </select>
       </PageHeader>
 
-      <Tabs
-        label="Requests"
-        value={statusFilter}
-        onChange={setStatusFilter}
-        items={[
-          { id: "ALL", label: "All", count: eventTickets.length },
-          { id: "OPEN", label: "Waiting", count: metrics.openCount },
-          { id: "CLAIMED", label: "Being helped", count: metrics.claimedCount },
-          { id: "RESOLVED", label: "Done", count: metrics.resolvedCount },
-        ]}
-      />
-      {metrics.resolvedCount > 0 && (
+      {metrics.resolvedCount > 0 && metrics.avgResolutionMinutes > 0 && (
         <p className="text-sm text-slate-600">
           It takes {metrics.avgResolutionMinutes} minutes on average to finish a request.
         </p>
       )}
 
-      {filteredTickets.length === 0 ? (
-        <Empty title="No requests here" text="Squads can ask for a mentor from the student portal." />
+      {eventTickets.length === 0 ? (
+        <Empty title="No requests yet" text="Squads can ask for a mentor from the student portal." />
       ) : (
-        <ul className="divide-y divide-slate-200 border-y border-slate-200">
-          {filteredTickets.map((ticket) => (
-            <li key={ticket.id} className="flex flex-col gap-3 py-5 md:flex-row md:items-center md:justify-between md:gap-8">
-              <div className="min-w-0">
-                <h2 className="text-lg font-semibold leading-snug">
-                  {ticket.teamName}
-                  <span className="ml-2 text-sm font-normal text-slate-600">{ticket.tableLocation}</span>
-                </h2>
-                <p className="mt-0.5 max-w-[65ch] text-sm text-slate-900">{ticket.description}</p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {ticket.topicTag}, asked at{" "}
-                  {new Date(ticket.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
-                  {ticket.claimedByMentorName &&
-                    `. ${ticket.claimedByMentorName} ${ticket.status === "RESOLVED" ? "helped" : "is helping"}.`}
-                </p>
-              </div>
-              {ticket.status === "RESOLVED" ? (
-                <span className="shrink-0 text-sm font-semibold text-emerald-700">Done</span>
-              ) : (
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => resolveMentorTicket(ticket.id)}
-                    className={ticket.status === "OPEN" ? btn.quiet : btn.secondary}
-                  >
-                    Mark done
-                  </button>
-                  {ticket.status === "OPEN" && (
-                    <button
-                      type="button"
-                      onClick={() => claimMentorTicket(ticket.id, currentUser?.id, currentUser?.name)}
-                      className={btn.primary}
-                    >
-                      I can help
-                    </button>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <WorkspaceMotion>
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            {COLUMNS.map((column) => {
+              const tickets = filteredTickets.filter((t) => t.status === column.status);
+              return (
+                <section key={column.status} className="rounded-3xl bg-slate-200/50 p-3">
+                  <h2 className="flex items-center gap-2 px-2 pb-3 pt-1 text-sm font-semibold">
+                    <span className={`h-2.5 w-2.5 rounded-full ${column.dot}`} aria-hidden="true" />
+                    {column.title}
+                    <span className="font-normal text-slate-600">
+                      <Count id={`${currentEvent.id}/${column.status}/${tagFilter}`} value={tickets.length} />
+                    </span>
+                  </h2>
+                  {tickets.length === 0 && <p className="px-2 pb-3 text-sm text-slate-600">{column.none}</p>}
+                  <ul className="space-y-3">
+                    {tickets.map((ticket) => (
+                      // The same card travels from one column to the next.
+                      <motion.li
+                        key={ticket.id}
+                        layout
+                        layoutId={`ticket-${ticket.id}`}
+                        className="ws-panel p-4"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="min-w-0 truncate font-semibold">{ticket.teamName}</h3>
+                          <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">
+                            {ticket.topicTag}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-sm text-slate-900">{ticket.description}</p>
+                        <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600">
+                          <MapPin className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          {ticket.tableLocation}, asked at{" "}
+                          {new Date(ticket.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}
+                        </p>
+                        {ticket.claimedByMentorName && (
+                          <p className="mt-1 text-sm text-slate-600">
+                            {ticket.claimedByMentorName} {ticket.status === "RESOLVED" ? "helped" : "is helping"}.
+                          </p>
+                        )}
+                        {ticket.status !== "RESOLVED" && (
+                          <div className="mt-4 flex gap-2">
+                            {ticket.status === "OPEN" && (
+                              <button
+                                type="button"
+                                onClick={() => claimMentorTicket(ticket.id, currentUser?.id, currentUser?.name)}
+                                className={`${btn.primary} flex-1`}
+                              >
+                                I can help
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => resolveMentorTicket(ticket.id)}
+                              className={`${ticket.status === "OPEN" ? btn.quiet : btn.secondary} flex-1`}
+                            >
+                              {ticket.status === "CLAIMED" && <Check className="h-4 w-4" />}
+                              Mark done
+                            </button>
+                          </div>
+                        )}
+                      </motion.li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+        </WorkspaceMotion>
       )}
     </div>
   );

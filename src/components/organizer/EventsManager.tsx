@@ -9,8 +9,11 @@ import { Event } from "@/types";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
 import { CheckpointManagerPanel } from "./CheckpointManagerPanel";
-import { btn, Empty, field, Figures, PageHeader, PresentButton, Tabs } from "./ui";
-import { ChevronLeft, ChevronDown, Pencil, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { ArrivalMap } from "./ArrivalMap";
+import { carryOver, eventCountdown, EventStub } from "./eventLook";
+import { OPEN_SQUAD, takeWaitingSquad } from "./QuickFind";
+import { Avatar, Bar, btn, Count, Empty, field, PageHeader, PresentButton, Ring, Tabs, Tick } from "./ui";
+import { ChevronLeft, ChevronDown, Pencil, Plus, QrCode, ScanLine, Search, Trash2 } from "lucide-react";
 
 type EventTab = "people" | "squads" | "checkpoints" | "phases";
 
@@ -93,6 +96,24 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     };
   }, [syncOpenedEventFromUrl]);
 
+  const showSquad = useCallback((teamId: string) => {
+    setTab("squads");
+    setSearchTerm("");
+    setSelectedTeamId(teamId);
+    window.setTimeout(() => document.getElementById(`squad-${teamId}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+  }, []);
+
+  // A squad chosen in the finder opens here, whether or not this page was already on screen.
+  useEffect(() => {
+    const openWaiting = () => {
+      const teamId = takeWaitingSquad();
+      if (teamId) showSquad(teamId);
+    };
+    openWaiting();
+    window.addEventListener(OPEN_SQUAD, openWaiting);
+    return () => window.removeEventListener(OPEN_SQUAD, openWaiting);
+  }, [showSquad]);
+
   const handleOpenEvent = (eventId: string) => {
     setOpenedEventId(eventId);
     setSelectedEventId(eventId);
@@ -140,7 +161,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           text={myEvents.length > 0 ? "Open an event to see who registered and who has arrived." : undefined}
         >
           {canManageEvents && myEvents.length > 0 && (
-            <button type="button" onClick={onOpenCreate} className={btn.primary}>
+            <button type="button" onClick={onOpenCreate} className={btn.brand}>
               <Plus className="h-4 w-4" />
               Create event
             </button>
@@ -157,93 +178,78 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             }
           >
             {canManageEvents && (
-              <button type="button" onClick={onOpenCreate} className={btn.primary}>
+              <button type="button" onClick={onOpenCreate} className={btn.brand}>
                 Create event
               </button>
             )}
           </Empty>
         ) : (
-          <ul className="divide-y divide-slate-200 border-y border-slate-200">
+          <ul className="grid gap-4 xl:grid-cols-2">
             {myEvents.map((ev) => {
               const squads = teams.filter((t) => t.eventId === ev.id).length;
-              const start = new Date(ev.startDate);
-              const dated = !Number.isNaN(start.getTime());
               return (
-                <li key={ev.id} className="group relative flex items-center gap-4 py-5 sm:gap-6">
-                  <div className="w-12 shrink-0 text-center" aria-hidden="true">
-                    <div className="text-xs text-slate-600">
-                      {dated ? start.toLocaleDateString("en-IN", { month: "short" }) : "Date"}
-                    </div>
-                    <div className="text-2xl font-semibold leading-tight tabular-nums tracking-[-0.03em]">
-                      {dated ? start.getDate() : "?"}
-                    </div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-lg font-semibold leading-snug">
-                      {/* The link covers the whole row. The buttons sit above it. */}
+                <li key={ev.id} className="ws-panel ws-ticket group relative flex min-h-40">
+                  <EventStub event={ev} all={myEvents} className="w-[5.5rem] sm:w-28" />
+                  <div className="flex min-w-0 flex-1 flex-col p-4 pl-5 sm:p-5 sm:pl-6">
+                    <p className="text-sm font-semibold text-blue-600">{eventCountdown(ev)}</p>
+                    <h2 className="mt-0.5 text-xl font-semibold leading-snug">
+                      {/* The link covers the whole ticket. The buttons sit above it. */}
                       <button
                         type="button"
-                        onClick={() => handleOpenEvent(ev.id)}
-                        className="text-left after:absolute after:inset-0 group-hover:text-blue-600"
+                        onClick={() => carryOver(() => handleOpenEvent(ev.id))}
+                        className="text-left after:absolute after:inset-0 after:rounded-2xl"
                       >
                         {ev.title}
                       </button>
                     </h2>
-                    <p className="mt-0.5 truncate text-sm text-slate-600">
-                      {ev.venue}, {formatDate(ev.startDate)}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600 md:hidden">
-                      {squads} of {ev.maxTeams} squads
-                    </p>
-                  </div>
-                  <div className="hidden w-40 shrink-0 md:block">
-                    <p className="text-sm tabular-nums text-slate-900">
-                      {squads} <span className="text-slate-600">of {ev.maxTeams} squads</span>
-                    </p>
-                    <div className="mt-2 h-1 rounded-full bg-slate-200" aria-hidden="true">
-                      <div
-                        className="h-full rounded-full bg-blue-600"
-                        style={{ width: `${ev.maxTeams > 0 ? Math.min(100, (squads / ev.maxTeams) * 100) : 0}%` }}
-                      />
-                    </div>
-                  </div>
-                  {canManageEvents && (
-                    <div className="relative z-10 flex shrink-0 flex-col sm:flex-row">
-                      {onOpenQrModal && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenQrModal(ev.id)}
-                          aria-label={`Registration QR for ${ev.title}`}
-                          title="Registration QR"
-                          className={btn.icon}
-                        >
-                          <QrCode className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onEditEvent(ev)}
-                        aria-label={`Edit ${ev.title}`}
-                        title="Edit"
-                        className={btn.icon}
-                      >
-                        <Pencil className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                      </button>
-                      {events.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm(`Delete "${ev.title}"?`)) deleteEvent(ev.id);
-                          }}
-                          aria-label={`Delete ${ev.title}`}
-                          title="Delete"
-                          className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}
-                        >
-                          <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                        </button>
+                    <p className="truncate text-sm text-slate-600">{ev.venue}</p>
+                    <div className="mt-auto flex items-end gap-3 pt-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm tabular-nums text-slate-900">
+                          <span className="font-semibold">{squads}</span>{" "}
+                          <span className="text-slate-600">of {ev.maxTeams} squads</span>
+                        </p>
+                        <Bar part={squads} whole={ev.maxTeams} className="mt-2 h-2" />
+                      </div>
+                      {canManageEvents && (
+                        <div className="relative z-10 -mb-1.5 -mr-1.5 flex shrink-0">
+                          {onOpenQrModal && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenQrModal(ev.id)}
+                              aria-label={`Registration QR for ${ev.title}`}
+                              title="Registration QR"
+                              className={btn.icon}
+                            >
+                              <QrCode className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onEditEvent(ev)}
+                            aria-label={`Edit ${ev.title}`}
+                            title="Edit"
+                            className={btn.icon}
+                          >
+                            <Pencil className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                          </button>
+                          {events.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Delete "${ev.title}"?`)) deleteEvent(ev.id);
+                              }}
+                              aria-label={`Delete ${ev.title}`}
+                              title="Delete"
+                              className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}
+                            >
+                              <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
-                  )}
+                  </div>
                 </li>
               );
             })}
@@ -357,47 +363,86 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
       <div>
         <button
           type="button"
-          onClick={handleBackToEvents}
-          className="mb-3 inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+          onClick={() => carryOver(handleBackToEvents)}
+          className="group mb-3 inline-flex min-h-9 items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" />
           All events
         </button>
-        <PageHeader
-          title={openedEvent.title}
-          text={`${openedEvent.venue}, ${formatDate(openedEvent.startDate)}`}
-        >
-          {canManageEvents && (
-            <button type="button" onClick={() => onEditEvent(openedEvent)} className={btn.quiet}>
-              Edit
-            </button>
-          )}
-          {canManageEvents && onOpenQrModal && (
-            <button type="button" onClick={() => onOpenQrModal(openedEvent.id)} className={btn.quiet}>
-              Registration QR
-            </button>
-          )}
-          {canOnSpotRegister && (
-            <button type="button" onClick={() => setIsOnSpotModalOpen(true)} className={btn.secondary}>
-              Add a walk-in
-            </button>
-          )}
-          {canGateScan && (
-            <button type="button" onClick={() => openScanner(openedEvent.id)} className={btn.primary}>
-              Open scanner
-            </button>
-          )}
-        </PageHeader>
+        <div className="ws-panel flex">
+          <EventStub event={openedEvent} all={myEvents} className="w-[5.5rem] sm:w-28" />
+          <div className="flex min-w-0 flex-1 flex-col justify-between gap-5 p-4 pl-5 sm:p-6 sm:pl-7 lg:flex-row lg:items-center">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-blue-600">{eventCountdown(openedEvent)}</p>
+              <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.03em]">{openedEvent.title}</h1>
+              <p className="mt-1 text-sm text-slate-600">
+                {openedEvent.venue}, {formatDate(openedEvent.startDate)}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[27rem] lg:justify-end">
+              {canManageEvents && (
+                <button type="button" onClick={() => onEditEvent(openedEvent)} className={btn.quiet}>
+                  Edit
+                </button>
+              )}
+              {canManageEvents && onOpenQrModal && (
+                <button type="button" onClick={() => onOpenQrModal(openedEvent.id)} className={btn.quiet}>
+                  Registration QR
+                </button>
+              )}
+              {canOnSpotRegister && (
+                <button type="button" onClick={() => setIsOnSpotModalOpen(true)} className={btn.secondary}>
+                  Add a walk-in
+                </button>
+              )}
+              {canGateScan && (
+                <button type="button" onClick={() => openScanner(openedEvent.id)} className={btn.brand}>
+                  <ScanLine className="h-4 w-4" strokeWidth={2} />
+                  Open scanner
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
-      <Figures
-        items={[
-          { label: "Squads registered", value: eventTeams.length, note: `of ${openedEvent.maxTeams}` },
-          { label: "Squads checked in", value: checkedInCount, note: `of ${eventTeams.length}` },
-          { label: "People present", value: presentParticipantsCount, note: `of ${totalParticipants}` },
-          { label: "Turnout", value: `${turnoutPercent}%` },
-        ]}
-      />
+      {totalParticipants > 0 && (
+        <section aria-label="Arrivals" className="ws-panel flex flex-col gap-7 p-5 sm:flex-row sm:p-7 lg:gap-10">
+          <div className="flex shrink-0 items-center gap-6 sm:flex-col sm:items-start xl:flex-row xl:items-center xl:gap-8">
+            <Ring part={presentParticipantsCount} whole={totalParticipants} size="h-32 w-32 sm:h-40 sm:w-40">
+              <span className="text-4xl font-semibold leading-none tracking-[-0.04em]">
+                <Count id={`${openedEvent.id}/turnout`} value={turnoutPercent} />%
+              </span>
+              <span className="mt-1 text-sm text-slate-600">arrived</span>
+            </Ring>
+            <dl className="space-y-3 text-sm text-slate-600">
+              {[
+                { label: "people here", value: presentParticipantsCount, of: totalParticipants },
+                { label: "squads checked in", value: checkedInCount, of: eventTeams.length },
+                { label: "squads registered", value: eventTeams.length, of: openedEvent.maxTeams },
+              ].map((row) => (
+                <div key={row.label} className="flex flex-col-reverse">
+                  <dt>{row.label}</dt>
+                  <dd>
+                    <span className="text-xl font-semibold tracking-[-0.02em] text-slate-900">
+                      <Count id={`${openedEvent.id}/${row.label}`} value={row.value} />
+                    </span>{" "}
+                    of {row.of}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <ArrivalMap
+            squads={eventTeams.map((t) => ({
+              id: t.id,
+              name: canViewNameList ? t.teamName : "Squad",
+              members: getTeamMembers(t).map((m) => ({ id: m.id, present: Boolean(m.present) })),
+            }))}
+            onOpen={(id) => canViewNameList && showSquad(id)}
+          />
+        </section>
+      )}
 
       {tabs.length > 1 && shownTab && <Tabs label="Event details" value={shownTab} onChange={setTab} items={tabs} />}
 
@@ -413,42 +458,46 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               {search}
-              <label className="flex items-center gap-2 text-sm text-slate-600">
-                Show
-                <select
-                  value={attendanceFilter}
-                  onChange={(e) => setAttendanceFilter(e.target.value as typeof attendanceFilter)}
-                  className="h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
-                >
-                  <option value="all">Everyone ({totalParticipants})</option>
-                  <option value="present">Present ({presentParticipantsCount})</option>
-                  <option value="absent">Not arrived ({absentCount})</option>
-                </select>
-              </label>
+              <Tabs
+                label="Show"
+                value={attendanceFilter}
+                onChange={setAttendanceFilter}
+                items={[
+                  { id: "all", label: "Everyone" },
+                  { id: "present", label: "Here", count: presentParticipantsCount },
+                  { id: "absent", label: "Not here", count: absentCount },
+                ]}
+              />
             </div>
 
             {filteredParticipantRows.length === 0 ? (
               <Empty title="No one matches" text="Try another name, or show everyone." />
             ) : (
+              <div className="ws-panel overflow-hidden">
               <table className="w-full text-left text-sm">
                 <thead className="hidden text-slate-600 md:table-header-group">
-                  <tr className="border-b border-slate-200">
-                    <th scope="col" className="py-2.5 pr-4 font-normal">Name</th>
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th scope="col" className="py-2.5 pl-5 pr-4 font-normal">Name</th>
                     <th scope="col" className="px-4 py-2.5 font-normal">Squad</th>
                     <th scope="col" className="hidden px-4 py-2.5 font-normal lg:table-cell">College</th>
                     <th scope="col" className="hidden px-4 py-2.5 font-normal xl:table-cell">Pass number</th>
-                    <th scope="col" className="py-2.5 pl-4 text-right font-normal">Attendance</th>
+                    <th scope="col" className="py-2.5 pl-4 pr-5 text-right font-normal">Attendance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {filteredParticipantRows.map(({ team, member }) => (
-                    <tr key={`${team.id}-${member.id}`}>
-                      <td className="max-w-0 py-3.5 pr-4 md:max-w-[16rem]">
-                        <div className="truncate font-semibold text-slate-900">{member.name}</div>
-                        <div className="truncate text-slate-600">{member.email}</div>
-                        <div className="truncate text-slate-600 md:hidden">
-                          {team.teamName}
-                          {member.role === "lead" && ", team lead"}
+                    <tr key={`${team.id}-${member.id}`} className="transition-colors duration-100 hover:bg-slate-50">
+                      <td className="max-w-0 py-3 pl-4 pr-3 sm:pl-5 md:max-w-[17rem]">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={member.name} className="hidden h-9 w-9 text-xs sm:inline-flex" />
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-slate-900">{member.name}</div>
+                            <div className="truncate text-slate-600">{member.email}</div>
+                            <div className="truncate text-slate-600 md:hidden">
+                              {team.teamName}
+                              {member.role === "lead" && ", team lead"}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="hidden px-4 py-3.5 md:table-cell">
@@ -458,8 +507,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                       <td className="hidden px-4 py-3.5 text-slate-700 lg:table-cell">
                         {member.college || team.collegeName}
                       </td>
-                      <td className="hidden px-4 py-3.5 tabular-nums text-slate-700 xl:table-cell">{team.ticketId}</td>
-                      <td className="w-px py-3.5 text-right md:pl-4">
+                      <td className="hidden whitespace-nowrap px-4 py-3.5 tabular-nums text-slate-700 xl:table-cell">{team.ticketId}</td>
+                      <td className="w-px py-3 pr-4 text-right sm:pr-5 md:pl-4">
                         <PresentButton
                           present={Boolean(member.present)}
                           name={member.name}
@@ -470,6 +519,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         ))}
@@ -483,26 +533,27 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             {filteredTeams.length === 0 ? (
               <Empty title="No squads match" text="Try another name." />
             ) : (
-              <ul className="divide-y divide-slate-200 border-y border-slate-200">
+              <ul className="ws-panel divide-y divide-slate-200 overflow-hidden">
                 {filteredTeams.map((team) => {
                   const members = getTeamMembers(team);
                   const presentInSquad = members.filter((m) => Boolean(m.present)).length;
                   const isExpanded = selectedTeamId === team.id;
                   return (
-                    <li key={team.id}>
-                      <div className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+                    <li key={team.id} id={`squad-${team.id}`} className={isExpanded ? "bg-slate-50" : ""}>
+                      <div className="flex flex-col gap-3 px-4 py-3.5 transition-colors duration-100 hover:bg-slate-50 sm:px-5 md:flex-row md:items-center md:justify-between">
                         <button
                           type="button"
                           aria-expanded={isExpanded}
                           onClick={() => setSelectedTeamId(isExpanded ? null : team.id)}
-                          className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                          className="flex min-w-0 flex-1 items-center gap-3 text-left"
                         >
                           <ChevronDown
                             aria-hidden="true"
-                            className={`mt-1 h-4 w-4 shrink-0 text-slate-500 transition-transform duration-150 ${
+                            className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
                               isExpanded ? "" : "-rotate-90"
                             }`}
                           />
+                          <Avatar name={team.teamName} className="h-10 w-10 text-sm" />
                           <span className="min-w-0">
                             <span className="block truncate font-semibold text-slate-900">{team.teamName}</span>
                             <span className="block truncate text-sm text-slate-600">
@@ -511,8 +562,9 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           </span>
                         </button>
                         <div className="flex flex-wrap items-center gap-2 pl-7 md:pl-0">
-                          <span className="mr-2 text-sm tabular-nums text-slate-700">
-                            {presentInSquad} of {members.length} present
+                          <span className="mr-2 w-24 text-sm tabular-nums text-slate-700">
+                            {presentInSquad} of {members.length} here
+                            <Bar part={presentInSquad} whole={members.length} tone="bg-emerald-500" className="mt-1.5 h-1.5" />
                           </span>
                           {team.paymentStatus !== "free" && (canManageEvents || canOnSpotRegister) && (
                             <button
@@ -531,17 +583,18 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                             onClick={() => toggleCheckIn(team.id)}
                             className={
                               team.checkedIn
-                                ? "inline-flex min-h-10 items-center rounded-lg bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
-                                : btn.secondary
+                                ? "ws-press inline-flex min-h-10 min-w-[7.75rem] items-center justify-center gap-1.5 rounded-lg bg-emerald-100 px-4 text-sm font-semibold text-emerald-800 hover:bg-emerald-200"
+                                : `${btn.secondary} min-w-[7.75rem]`
                             }
                           >
+                            {team.checkedIn && <Tick />}
                             {team.checkedIn ? "Checked in" : "Check in"}
                           </button>
                         </div>
                       </div>
 
                       {isExpanded && (
-                        <div className="pb-5 pl-7">
+                        <div className="ws-open px-4 pb-5 sm:px-5 sm:pl-12">
                           <p className="text-sm text-slate-600">
                             Pass number <span className="tabular-nums text-slate-900">{team.ticketId}</span>
                             {team.utrNumber && (
@@ -550,7 +603,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                               </>
                             )}
                           </p>
-                          <ul className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 px-4">
+                          <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white px-4">
                             {members.map((member, idx) => (
                               <li key={member.id || idx} className="flex items-center justify-between gap-3 py-3 text-sm">
                                 <div className="min-w-0">

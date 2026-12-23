@@ -169,11 +169,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+      className="ws-scrim fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-2xl"
+        className="ws-window relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
@@ -181,7 +181,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               {isEditMode ? (
                 <Pencil className="h-4 w-4" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
               )}
             </div>
             <div>

@@ -194,7 +194,7 @@ export const ComplianceDossier: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 py-2 sm:py-4 max-w-[920px] mx-auto print:max-w-none print:w-full print:py-0 print:space-y-0">
+    <div className="space-y-4 pb-4 max-w-[920px] mx-auto print:max-w-none print:w-full print:py-0 print:space-y-0">
       <PageHeader
         title="NAAC report"
         text="Criteria 3.3.2 and 5.3.3, filled in from this event. Check it, then print it on A4."
@@ -280,7 +280,7 @@ export const ComplianceDossier: React.FC = () => {
       {/* Official Institutional A4 Report Sheet */}
       <article
         id="festra-naac-dossier"
-        className="bg-white border border-slate-300 rounded-xl p-5 sm:p-7 shadow-sm text-slate-900 space-y-3.5 print:border print:border-slate-400 print:rounded-none print:p-5 print:shadow-none print:space-y-3"
+        className="ws-print-corners bg-white border border-slate-300 rounded-xl p-5 sm:p-7 shadow-sm text-slate-900 space-y-3.5 print:border print:border-slate-400 print:rounded-none print:p-5 print:shadow-none print:space-y-3"
         style={{
           fontFamily: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif',
         }}

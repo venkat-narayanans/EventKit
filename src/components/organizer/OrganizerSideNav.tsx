@@ -1,7 +1,7 @@
 "use client";
 
 import React, { type MouseEvent } from "react";
-import { ChevronsUpDown, LogOut, Plus, QrCode } from "lucide-react";
+import { LogOut, Plus, QrCode, Search } from "lucide-react";
 import { FestraWordmark } from "@/components/FestraMark";
 import { StationControl, useStation } from "@/components/StationControl";
 import { getOrganizerEvents, useStore } from "@/lib/store";
@@ -14,7 +14,9 @@ import {
   hasPermission,
   isVolunteerAccount,
 } from "@/lib/permissions";
+import { OPEN_QUICK_FIND } from "./QuickFind";
 import { SECTION_GROUPS } from "./sections";
+import { Avatar, useMarker } from "./ui";
 
 interface OrganizerSideNavProps {
   onOpenCreateEvent?: () => void;
@@ -22,7 +24,7 @@ interface OrganizerSideNavProps {
 }
 
 export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreateEvent, onOpenQrModal }) => {
-  const { activeSection, setActiveSection, events, selectedEventId, setSelectedEventId, currentUser, logout } =
+  const { activeSection, setActiveSection, events, selectedEventId, setSelectedEventId, currentUser, logout, mentorTickets } =
     useStore();
   const station = useStation();
 
@@ -34,6 +36,9 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
     ...group,
     items: group.items.filter((item) => allowed.includes(item.id)),
   })).filter((group) => group.items.length > 0);
+
+  const { ref, marker } = useMarker<HTMLElement>(activeSection, groups.reduce((sum, g) => sum + g.items.length, 0));
+  const waiting = mentorTickets.filter((t) => t.eventId === selectedEventId && t.status === "OPEN").length;
 
   const go = (section: DashboardSectionId, event: MouseEvent) => {
     event.preventDefault();
@@ -55,7 +60,7 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
   return (
     <aside
       aria-label="Organizer workspace navigation"
-      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 flex-col self-start border-r border-slate-200 bg-[#fafbfb] md:flex print:hidden"
+      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 flex-col self-start border-r border-slate-200 bg-white md:flex print:hidden"
     >
       <div className="px-4 pb-4 pt-5">
         <a href="#" aria-label="Festra, first page" onClick={(e) => go(getDefaultSectionForUser(currentUser, station.role), e)} className="inline-block rounded-md">
@@ -69,7 +74,7 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
               value={selectedEventId}
               onChange={(e) => pickEvent(e.target.value)}
               disabled={myEvents.length === 0}
-              className="h-10 w-full appearance-none truncate rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-sm font-semibold text-slate-900 hover:border-slate-300 disabled:text-slate-600"
+              className="ws-field h-10 w-full truncate rounded-lg border border-slate-300 bg-white pl-3 text-sm font-semibold text-slate-900 hover:border-slate-400 disabled:text-slate-600"
             >
               {myEvents.length === 0 ? (
                 <option value="">No events yet</option>
@@ -81,7 +86,6 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
                 ))
               )}
             </select>
-            <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-slate-500" />
           </div>
           {canManageEvents && onOpenCreateEvent && (
             <button
@@ -89,15 +93,24 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
               onClick={onOpenCreateEvent}
               aria-label="New event"
               title="New event"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900"
+              className="ws-press group flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-slate-900 hover:bg-amber-300"
             >
-              <Plus className="h-[18px] w-[18px]" />
+              <Plus className="h-[18px] w-[18px] transition-transform duration-200 ease-out group-hover:rotate-90" />
             </button>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(OPEN_QUICK_FIND))}
+          className="ws-press mt-2 flex h-10 w-full items-center gap-2 rounded-lg bg-slate-100 px-3 text-sm text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
+        >
+          <Search className="h-4 w-4" strokeWidth={1.75} />
+          Find
+          <kbd className="ml-auto font-sans text-xs">Ctrl K</kbd>
+        </button>
       </div>
 
-      <nav aria-label="Workspace pages" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 pb-4">
+      <nav ref={ref} aria-label="Workspace pages" className="relative isolate min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-2.5 pb-4">
         {groups.map((group) => (
           <div key={group.label}>
             <div className="px-2.5 pb-1.5 text-xs text-slate-600">{group.label}</div>
@@ -109,18 +122,27 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
                     <a
                       href={`#${id}`}
                       aria-current={active ? "page" : undefined}
+                      data-current={active}
                       onClick={(e) => go(id, e)}
-                      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-100 ${
+                      className={`group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 ${
                         active
-                          ? "bg-slate-200/70 font-semibold text-slate-900"
+                          ? "font-semibold text-white"
                           : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                       }`}
                     >
                       <Icon
-                        className={`h-[17px] w-[17px] shrink-0 ${active ? "text-blue-600" : "text-slate-500"}`}
+                        className={`h-[17px] w-[17px] shrink-0 transition-[color,transform] duration-150 ease-out ${
+                          active ? "text-amber-400" : "text-slate-500 group-hover:scale-110 group-hover:text-blue-600"
+                        }`}
                         strokeWidth={1.75}
                       />
                       <span className="truncate">{label}</span>
+                      {id === "mentors" && waiting > 0 && (
+                        <span className="ml-auto min-w-5 rounded-full bg-amber-400 px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-slate-900">
+                          {waiting}
+                          <span className="sr-only"> waiting</span>
+                        </span>
+                      )}
                     </a>
                   </li>
                 );
@@ -138,6 +160,8 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
             Registration QR
           </button>
         )}
+        {/* Last, so it does not push the first group down. */}
+        {marker && <span aria-hidden="true" style={marker.style} className={`${marker.className} !mt-0 -z-10 rounded-lg bg-slate-900`} />}
       </nav>
 
       <div className="space-y-4 border-t border-slate-200 p-4">
@@ -153,13 +177,16 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
               setActiveSection("account");
               pushAppUrl({ view: "dashboard", section: "account" });
             }}
-            className={`-ml-2 min-w-0 flex-1 rounded-lg px-2 py-1 text-left enabled:hover:bg-slate-200/70 ${
-              activeSection === "account" ? "bg-slate-200/70" : ""
+            className={`ws-press -ml-2 flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left enabled:hover:bg-slate-100 ${
+              activeSection === "account" ? "bg-slate-100" : ""
             }`}
           >
+            <Avatar name={currentUser?.name || "Organiser"} />
+            <span className="min-w-0">
             <span className="block truncate text-sm font-semibold text-slate-900">{currentUser?.name || "Organiser"}</span>
             <span className="block truncate text-xs text-slate-600">
               {isVol ? getRoleDisplayLabel(currentUser) : currentUser?.institution}
+            </span>
             </span>
           </button>
           {!station.locked && (

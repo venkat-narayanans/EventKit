@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, CircleUser, LogOut, Menu, Plus, QrCode, X } from "lucide-react";
+import { CircleUser, LogOut, Menu, Plus, QrCode, Search, X } from "lucide-react";
 import { FestraMark } from "@/components/FestraMark";
 import { StationControl, useStation } from "@/components/StationControl";
 import { SECTION_GROUPS } from "@/components/organizer/sections";
-import { btn } from "@/components/organizer/ui";
+import { OPEN_QUICK_FIND } from "@/components/organizer/QuickFind";
+import { btn, useMarker } from "@/components/organizer/ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import {
@@ -43,6 +44,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
 
   const sections = SECTION_GROUPS.flatMap((g) => g.items).filter((s) => allowedSections.includes(s.id));
 
+  const { ref, marker } = useMarker<HTMLElement>(activeSection, sections.length);
+
   // Phones only. From the md width up, OrganizerSideNav carries all of this.
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white md:hidden print:hidden">
@@ -69,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             }}
             disabled={myEvents.length === 0}
             aria-label="Event"
-            className="h-10 w-full appearance-none truncate rounded-lg border border-slate-200 bg-white pl-3 pr-8 font-semibold text-slate-900"
+            className="h-10 w-full truncate rounded-lg border border-slate-300 bg-white pl-3 font-semibold text-slate-900"
           >
             {myEvents.length === 0 ? (
               <option value="">No events yet</option>
@@ -81,21 +84,28 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
               ))
             )}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-slate-500" />
         </div>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(OPEN_QUICK_FIND))}
+          aria-label="Find a page, event or squad"
+          className="ws-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700"
+        >
+          <Search className="h-5 w-5" strokeWidth={1.75} />
+        </button>
         <button
           type="button"
           onClick={() => setMenuOpen((v) => !v)}
           aria-expanded={menuOpen}
           aria-label="Account and device"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700"
+          className="ws-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700"
         >
           {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {menuOpen && (
-        <div className="space-y-4 border-t border-slate-200 px-4 py-4">
+        <div className="ws-open space-y-4 border-t border-slate-200 px-4 py-4">
           <div>
             <p className="text-sm font-semibold text-slate-900">{currentUser?.name}</p>
             <p className="text-sm text-slate-600">
@@ -144,7 +154,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
       )}
 
       <div className="px-2">
-        <nav aria-label="Workspace pages" className="no-scrollbar relative flex overflow-x-auto">
+        <nav ref={ref} aria-label="Workspace pages" className="no-scrollbar relative flex gap-1 overflow-x-auto pb-2 pt-1">
+          {marker && <span aria-hidden="true" style={marker.style} className={`${marker.className} rounded-full bg-slate-900`} />}
           {sections.map((sec) => {
             const isActive = activeSection === sec.id;
             return (
@@ -156,6 +167,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
                   row.scrollLeft = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
                 }}
                 aria-current={isActive ? "page" : undefined}
+                data-current={isActive}
                 onClick={() => {
                   setActiveSection(sec.id);
                   pushAppUrl({
@@ -167,10 +179,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
                     window.dispatchEvent(new Event("festra-events-reset"));
                   }
                 }}
-                className={`whitespace-nowrap border-b-2 px-2.5 pb-2 pt-1.5 text-sm ${
+                className={`relative min-h-9 whitespace-nowrap rounded-full px-3.5 text-sm transition-colors duration-150 ${
                   isActive
-                    ? "border-slate-900 font-semibold text-slate-900"
-                    : "border-transparent text-slate-600"
+                    ? "font-semibold text-white"
+                    : "text-slate-600"
                 }`}
               >
                 <span>{sec.label}</span>

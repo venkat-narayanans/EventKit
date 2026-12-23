@@ -522,9 +522,14 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     render(<MentorQueueManager />);
     expect(screen.getByText("Solaris Squad")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "I can help" }));
-    expect(screen.getByRole("button", { name: /^Being helped\s*1$/ })).toBeTruthy();
+    // The card moves from one column to the next.
+    const column = (title: string) =>
+      screen.getAllByRole("heading", { level: 2 }).find((h) => h.textContent?.startsWith(title))?.closest("section")?.textContent;
+    await waitFor(() => expect(column("Waiting")).not.toContain("Solaris Squad"));
+    expect(column("Being helped")).toContain("Solaris Squad");
     fireEvent.click(screen.getByRole("button", { name: "Mark done" }));
-    expect(screen.getByRole("button", { name: /^Done\s*1$/ })).toBeTruthy();
+    await waitFor(() => expect(column("Being helped")).not.toContain("Solaris Squad"));
+    expect(column("Done")).toContain("Solaris Squad");
     cleanup();
 
     // 2. VerifyCertificateClient: valid, revoked, and nonexistent states without login

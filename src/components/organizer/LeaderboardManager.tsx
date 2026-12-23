@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { btn, Empty, field, PageHeader } from "./ui";
+import { motion } from "framer-motion";
+import { WorkspaceMotion } from "./WorkspaceMotion";
+import { Bar, btn, Count, Empty, field, PageHeader } from "./ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
@@ -76,7 +78,9 @@ export const LeaderboardManager: React.FC = () => {
       particleCount: 100,
       spread: 70,
       origin: { y: 0.6 },
-      colors: ["#1d4ed8", "#059669", "#0b1120", "#38bdf8", "#ffffff"],
+      colors: ["#ffb81f", "#0b6070", "#43a35a", "#dc6245", "#ffffff"],
+      zIndex: 200,
+      disableForReducedMotion: true,
     });
   };
 
@@ -132,7 +136,7 @@ export const LeaderboardManager: React.FC = () => {
         </Empty>
       ) : (
         <>
-          <section className="flex flex-col gap-4 rounded-2xl bg-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <section className="ws-panel flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-semibold">{isFinalized ? "Results are final" : "Finished judging?"}</h2>
               <p className="text-sm text-slate-600">
@@ -143,7 +147,7 @@ export const LeaderboardManager: React.FC = () => {
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               {!isFinalized && canFinalizeLeaderboard && (
-                <button type="button" onClick={handleFinalize} className={btn.primary}>
+                <button type="button" onClick={handleFinalize} className={btn.brand}>
                   Make results final
                 </button>
               )}
@@ -153,56 +157,107 @@ export const LeaderboardManager: React.FC = () => {
                 </button>
               )}
               {isFinalized && canIssueCerts && (
-                <button type="button" onClick={handleGenerateWinnerCerts} className={btn.primary}>
+                <button type="button" onClick={handleGenerateWinnerCerts} className={btn.brand}>
                   Make winner certificates
                 </button>
               )}
             </div>
           </section>
 
-          <table className="w-full text-left text-sm">
-            <thead className="text-slate-600">
-              <tr className="border-b border-slate-200">
-                <th scope="col" className="w-10 py-2.5 pr-2 font-normal">
-                  <span className="sr-only">Place</span>
-                </th>
-                <th scope="col" className="py-2.5 pr-4 font-normal">Squad</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-normal md:table-cell">Project</th>
-                <th scope="col" className="hidden px-4 py-2.5 font-normal xl:table-cell">Judge&rsquo;s note</th>
-                <th scope="col" className="hidden px-4 py-2.5 text-right font-normal sm:table-cell">Judges</th>
-                <th scope="col" className="py-2.5 pl-4 text-right font-normal">Score out of 100</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {standings.map((st) => {
-                const score = showNormalized ? st.normalized : st.avgRaw;
-                const top = st.rank <= 3;
+          <WorkspaceMotion>
+            {/* Second, first, third, as on a real podium. On phones the list below carries the places. */}
+            <div className="hidden grid-cols-3 items-end gap-4 pt-4 md:grid" aria-hidden="true">
+              {[1, 0, 2].map((place) => {
+                const st = standings[place];
+                if (!st) return <div key={place} />;
+                const look = [
+                  { block: "h-44 bg-amber-400 text-slate-900", soft: "text-slate-800" },
+                  { block: "h-32 bg-blue-600 text-white", soft: "text-white" },
+                  { block: "h-24 bg-slate-700 text-white", soft: "text-white" },
+                ][place];
                 return (
-                  <tr key={st.teamId}>
-                    <td className={`pr-2 align-baseline tabular-nums ${top ? "py-5 text-2xl font-semibold tracking-[-0.03em]" : "py-3.5 text-slate-600"}`}>
-                      {st.rank}
-                    </td>
-                    <td className={`pr-4 align-baseline ${top ? "py-5" : "py-3.5"}`}>
-                      <div className={`font-semibold text-slate-900 ${top ? "text-lg leading-snug" : ""}`}>{st.teamName}</div>
-                      <div className="text-slate-600">{st.collegeName}</div>
-                    </td>
-                    <td className="hidden max-w-[16rem] px-4 align-baseline text-slate-700 md:table-cell">{st.projectTitle}</td>
-                    <td className="hidden max-w-[14rem] px-4 align-baseline text-slate-600 xl:table-cell">{st.feedback}</td>
-                    <td className="hidden px-4 text-right align-baseline tabular-nums text-slate-600 sm:table-cell">{st.judgeCount}</td>
-                    <td className={`pl-4 text-right align-baseline font-semibold tabular-nums ${top ? "text-2xl tracking-[-0.03em]" : ""}`}>
-                      {showNormalized ? Math.round(score) : score.toFixed(1)}
-                    </td>
-                  </tr>
+                  <div key={place} className="min-w-0 text-center">
+                    <motion.div key={st.teamId} layoutId={`podium-${st.teamId}`} className="px-2 pb-3">
+                      <p className="truncate text-lg font-semibold">{st.teamName}</p>
+                      <p className="truncate text-sm text-slate-600">{st.collegeName}</p>
+                    </motion.div>
+                    <div
+                      style={{ animationDelay: `${[240, 120, 0][place]}ms` }}
+                      className={`ws-climb flex flex-col justify-between rounded-t-2xl px-4 pb-4 pt-3 ${look.block}`}
+                    >
+                      <span className="text-4xl font-semibold leading-none tracking-[-0.04em]">{st.rank}</span>
+                      <span className={`text-sm ${look.soft}`}>
+                        <span className="text-xl font-semibold">{showNormalized ? Math.round(st.normalized) : st.avgRaw.toFixed(1)}</span> out of 100
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+
+            <div className="ws-panel overflow-hidden md:!mt-0">
+              <table className="w-full text-left text-sm">
+                <thead className="text-slate-600">
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th scope="col" className="w-12 py-2.5 pl-5 pr-2 font-normal">
+                      <span className="sr-only">Place</span>
+                    </th>
+                    <th scope="col" className="py-2.5 pr-4 font-normal">Squad</th>
+                    <th scope="col" className="hidden px-4 py-2.5 font-normal md:table-cell">Project</th>
+                    <th scope="col" className="hidden px-4 py-2.5 font-normal xl:table-cell">Judge&rsquo;s note</th>
+                    <th scope="col" className="hidden px-4 py-2.5 text-right font-normal lg:table-cell">Judges</th>
+                    <th scope="col" className="py-2.5 pl-4 pr-5 text-right font-normal sm:w-56">Score out of 100</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {standings.map((st) => {
+                    const score = showNormalized ? st.normalized : st.avgRaw;
+                    const medal = ["bg-amber-400 text-slate-900", "bg-blue-600 text-white", "bg-slate-700 text-white"][st.rank - 1];
+                    return (
+                      // The rows trade places when the way of scoring changes.
+                      <motion.tr
+                        key={st.teamId}
+                        layout="position"
+                        initial={false}
+                        className="border-b border-slate-200 bg-white transition-colors duration-100 last:border-0 hover:bg-slate-50"
+                      >
+                        <td className="py-3.5 pl-4 pr-2">
+                          <span
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-semibold tabular-nums ${
+                              medal ?? "text-slate-600"
+                            }`}
+                          >
+                            {st.rank}
+                          </span>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <div className="font-semibold text-slate-900">{st.teamName}</div>
+                          <div className="text-slate-600">{st.collegeName}</div>
+                        </td>
+                        <td className="hidden max-w-[16rem] px-4 text-slate-700 md:table-cell">{st.projectTitle}</td>
+                        <td className="hidden max-w-[14rem] px-4 text-slate-600 xl:table-cell">{st.feedback}</td>
+                        <td className="hidden px-4 text-right tabular-nums text-slate-600 lg:table-cell">{st.judgeCount}</td>
+                        <td className="py-3.5 pl-4 pr-5 text-right">
+                          <div className="flex items-center justify-end gap-3">
+                            <Bar part={score} whole={100} className="hidden h-2 w-28 sm:block" />
+                            <span className="w-12 text-lg font-semibold">
+                              <Count id={`${eventId}/${st.teamId}/score`} value={showNormalized ? Math.round(score) : score} decimals={showNormalized ? 0 : 1} />
+                            </span>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </WorkspaceMotion>
         </>
       )}
 
       {/* LIVE FULL-SCREEN CEREMONY REVEAL MODE */}
       {isRevealMode && standings.length > 0 && (
-        <div className="fixed inset-0 !mt-0 z-[100] bg-slate-900 text-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
+        <div className="ws-scrim fixed inset-0 !mt-0 z-[100] bg-slate-900 text-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
               <div className="text-sm text-slate-300">
@@ -221,7 +276,7 @@ export const LeaderboardManager: React.FC = () => {
                     setRevealedCount((c) => Math.min(standings.length, c + 1));
                     handleConfetti();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-amber-300 transition"
+                  className="ws-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-amber-300"
                 >
                   <span>Reveal next</span>
                   <ChevronRight className="h-4 w-4" />
@@ -230,7 +285,7 @@ export const LeaderboardManager: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleConfetti}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-500 transition"
+                  className="ws-press inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500"
                 >
                                     <span>Confetti</span>
                 </button>
@@ -238,7 +293,7 @@ export const LeaderboardManager: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsRevealMode(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition"
+                className="ws-press inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"
               >
                 <Minimize2 className="h-4 w-4" />
                 <span>Close</span>
@@ -247,41 +302,40 @@ export const LeaderboardManager: React.FC = () => {
           </div>
 
           <div className="max-w-5xl w-full mx-auto grid gap-5 grid-cols-1 md:grid-cols-3 my-auto py-8">
-            {standings.slice(0, 3).map((item, idx) => {
-              const isVisible = idx < revealedCount;
+            {standings.slice(0, 3).map((item, idx, winners) => {
+              // Third place is shown first and the winner last.
+              const isVisible = idx >= winners.length - revealedCount;
               const accentClass =
                 idx === 0
-                  ? "border-amber-400 bg-slate-800"
+                  ? isVisible ? "border-amber-400 bg-amber-400 text-slate-900" : "border-slate-600 bg-slate-800"
                   : idx === 1
                   ? "border-slate-600 bg-slate-800"
                   : "border-slate-600 bg-slate-800";
               return (
                 <div
-                  key={item.teamId}
-                  className={`rounded-2xl border p-6 space-y-4 transition-colors duration-500 ${accentClass} ${
-                    isVisible ? "opacity-100 translate-y-0" : "opacity-15 blur-sm translate-y-3"
-                  }`}
+                  key={`${item.teamId}-${isVisible}`}
+                  className={`rounded-3xl border-2 p-6 space-y-4 sm:p-7 ${accentClass} ${isVisible ? "ws-window" : "border-dashed"}`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-slate-200">{["First", "Second", "Third"][idx]} place</span>
-                    <span className="text-sm text-slate-300 tabular-nums">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-semibold">{["First", "Second", "Third"][idx]} place</span>
+                    <span className="tabular-nums">
                       {item.judgeCount} {item.judgeCount === 1 ? "judge" : "judges"}
                     </span>
                   </div>
                   <div>
-                    <h3 className="text-2xl font-semibold text-white truncate">
+                    <h3 className="text-3xl font-semibold tracking-[-0.03em] [overflow-wrap:anywhere]">
                       {isVisible ? item.teamName : "Not revealed"}
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1 truncate">
-                      {isVisible ? item.projectTitle : ""}
-                    </p>
+                    <p className="mt-1 min-h-6 text-sm">{isVisible ? item.projectTitle : ""}</p>
                   </div>
-                  <div className="pt-3 border-t border-white/10 flex items-baseline justify-between">
-                    <span className="text-sm text-slate-300">{isVisible ? item.collegeName : ""}</span>
-                    <span className="text-3xl font-semibold text-white tabular-nums">
-                      {isVisible ? (showNormalized ? item.normalized : item.avgRaw) : ""}
-                      <span className="text-xs font-medium text-slate-300 ml-1">/ 100</span>
-                    </span>
+                  <div className="flex items-end justify-between gap-3 pt-3">
+                    <span className="text-sm">{isVisible ? item.collegeName : ""}</span>
+                    {isVisible && (
+                      <span className="shrink-0 text-4xl font-semibold tabular-nums tracking-[-0.04em]">
+                        {showNormalized ? Math.round(item.normalized) : item.avgRaw.toFixed(1)}
+                        <span className="ml-1 text-sm font-normal tracking-normal">/ 100</span>
+                      </span>
+                    )}
                   </div>
                 </div>
               );

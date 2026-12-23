@@ -4,10 +4,10 @@ import React, { useState } from "react";
 import { AccountForm, AccountHistory, ConfirmNotice, type AccountTask } from "@/components/account/AccountForm";
 import { useAccountSettings, useConfirmOutcome } from "@/components/account/useAccountSettings";
 import { Notice } from "@/components/portal/ui";
-import { btn, PageHeader } from "./ui";
+import { Avatar, btn, PageHeader } from "./ui";
 
 const Row: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <section className="grid gap-x-10 gap-y-3 border-t border-slate-200 py-7 md:grid-cols-[13rem_minmax(0,1fr)]">
+  <section className="grid gap-x-10 gap-y-3 border-t border-slate-200 p-5 sm:p-7 md:grid-cols-[13rem_minmax(0,1fr)]">
     <h2 className="text-base font-semibold text-slate-900">{title}</h2>
     <div className="max-w-md">{children}</div>
   </section>
@@ -56,7 +56,14 @@ export const AccountPage: React.FC = () => {
       {!settings ? (
         !state.error && <p role="status" className="text-sm text-slate-600">Loading your account</p>
       ) : (
-        <div>
+        <div className="ws-panel overflow-hidden">
+          <div className="flex items-center gap-4 bg-slate-50 p-5 sm:p-7">
+            <Avatar name={settings.name || settings.email} className="h-16 w-16 text-xl" />
+            <div className="min-w-0">
+              <p className="truncate text-xl font-semibold tracking-[-0.02em]">{settings.name}</p>
+              <p className="truncate text-sm text-slate-600">{settings.organisation}</p>
+            </div>
+          </div>
           <Row title="Details">
             {task === "details" ? (
               form("details")

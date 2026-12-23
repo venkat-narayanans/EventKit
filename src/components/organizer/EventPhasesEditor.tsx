@@ -107,7 +107,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4 ">
+    <div className="ws-panel p-4 sm:p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h3 className="font-semibold tracking-tight text-xl text-slate-900">
@@ -137,7 +137,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
       {(isAdding || editingPhaseId) && (
         <form
           onSubmit={handleSavePhase}
-          className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 sm:p-5 space-y-3 text-xs"
+          className="ws-open rounded-2xl border border-blue-200 bg-blue-50/40 p-4 sm:p-5 space-y-3 text-xs"
         >
           <div className="flex items-center justify-between">
             <h4 className="font-semibold tracking-tight text-base text-slate-900">

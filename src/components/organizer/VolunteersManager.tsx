@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { btn, Empty, PageHeader } from "./ui";
+import { Avatar, btn, Empty, PageHeader, Switch } from "./ui";
 import { canSyncWithServer, useStore, getOrganizerEvents } from "@/lib/store";
 import {
   ALL_VOLUNTEER_PERMISSIONS,
@@ -341,7 +341,7 @@ export const VolunteersManager: React.FC = () => {
       {isFormOpen && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 space-y-5 "
+          className="ws-panel ws-open p-5 sm:p-7 space-y-5"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
@@ -437,7 +437,7 @@ export const VolunteersManager: React.FC = () => {
                     key={roleId}
                     type="button"
                     onClick={() => handleSelectRolePreset(roleId)}
-                    className={`rounded-2xl border p-3 text-left transition ${
+                    className={`ws-press flex flex-col items-stretch justify-start rounded-2xl border p-3 text-left ${
                       isSelected
                         ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
                         : "border-slate-200 bg-white hover:border-blue-300"
@@ -558,7 +558,7 @@ export const VolunteersManager: React.FC = () => {
           <Empty title="No volunteers yet" text="Add one login for each desk, such as the gate or the lunch counter." />
         )
       ) : (
-        <ul className="divide-y divide-slate-200 border-y border-slate-200">
+        <ul className="ws-panel divide-y divide-slate-200 overflow-hidden">
           {volunteers.map((vol) => {
             const isActive = vol.active !== false;
             const pages = (vol.assignedPermissions || []).map(
@@ -568,7 +568,9 @@ export const VolunteersManager: React.FC = () => {
               (id) => ownerEvents.find((ev) => ev.id === id)?.title || id
             );
             return (
-              <li key={vol.id} className="flex flex-col gap-3 py-5 md:flex-row md:items-center md:justify-between md:gap-8">
+              <li key={vol.id} className="flex flex-col gap-3 p-4 transition-colors duration-100 hover:bg-slate-50 sm:p-5 md:flex-row md:items-center md:justify-between md:gap-8">
+                <div className={`flex min-w-0 gap-4 transition-opacity duration-200 ${isActive ? "" : "opacity-70"}`}>
+                <Avatar name={vol.name} className="h-11 w-11 text-sm" />
                 <div className="min-w-0 text-sm">
                   <h2 className="text-lg font-semibold leading-snug">
                     {vol.name}
@@ -597,12 +599,11 @@ export const VolunteersManager: React.FC = () => {
                     {eventNames.length > 0 ? eventNames.join(", ") : "all events"}.
                   </p>
                 </div>
-                <div className="flex shrink-0 gap-1">
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Switch on={isActive} label={`${vol.name} can sign in`} onChange={() => handleToggleActive(vol)} />
                   <button type="button" onClick={() => handleStartEdit(vol)} className={btn.quiet}>
                     Edit
-                  </button>
-                  <button type="button" onClick={() => handleToggleActive(vol)} className={btn.quiet}>
-                    {isActive ? "Pause" : "Turn on"}
                   </button>
                   <button
                     type="button"

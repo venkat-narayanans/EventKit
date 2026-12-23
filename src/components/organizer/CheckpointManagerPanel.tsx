@@ -4,8 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { CHECKPOINT_TYPE_LABELS } from "@/lib/checkpoints";
 import type { CheckpointType } from "@/types";
-import { Trash2 } from "lucide-react";
-import { btn, field } from "./ui";
+import { DoorOpen, Gift, Trash2, Utensils, Wrench } from "lucide-react";
+import { btn, Count, field, Switch } from "./ui";
 
 
 export const CheckpointManagerPanel: React.FC<{
@@ -48,11 +48,20 @@ export const CheckpointManagerPanel: React.FC<{
       <p className="max-w-[60ch] text-sm text-slate-600">
         Each point keeps its own count, so a squad can collect lunch once and a swag kit once.
       </p>
-      <ul className="divide-y divide-slate-200 border-y border-slate-200">
+      <ul className="ws-panel divide-y divide-slate-200 overflow-hidden">
         {eventCheckpoints.map((cp) => {
           const scansCount = checkpointScans.filter((s) => s.checkpointId === cp.id).length;
+          const Icon = { entry: DoorOpen, meal: Utensils, swag: Gift }[cp.type as string] ?? Wrench;
           return (
-            <li key={cp.id} className="flex items-center gap-4 py-3.5 text-sm">
+            <li key={cp.id} className="flex items-center gap-3 px-4 py-3 text-sm sm:gap-4 sm:px-5">
+              <span
+                aria-hidden="true"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors duration-200 ${
+                  cp.isActive ? "bg-amber-200 text-amber-900" : "bg-slate-200 text-slate-600"
+                }`}
+              >
+                <Icon className="h-5 w-5" strokeWidth={1.75} />
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold text-slate-900">
                   {cp.name}
@@ -64,13 +73,11 @@ export const CheckpointManagerPanel: React.FC<{
                 </p>
               </div>
               <span className="shrink-0 tabular-nums text-slate-700">
-                {scansCount} {scansCount === 1 ? "scan" : "scans"}
+                <Count id={`scans/${cp.id}`} value={scansCount} /> {scansCount === 1 ? "scan" : "scans"}
               </span>
               {canEdit && (
                 <div className="flex shrink-0 items-center">
-                  <button type="button" onClick={() => toggleCheckpointActive(cp.id)} className={btn.quiet}>
-                    {cp.isActive ? "Pause" : "Resume"}
-                  </button>
+                  <Switch on={cp.isActive} label={`${cp.name} is open for scanning`} onChange={() => toggleCheckpointActive(cp.id)} />
                   {eventCheckpoints.length > 1 && (
                     <button
                       type="button"
@@ -90,7 +97,7 @@ export const CheckpointManagerPanel: React.FC<{
       </ul>
 
       {canEdit && (
-        <form onSubmit={handleAdd} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_8rem_auto] sm:items-end">
+        <form onSubmit={handleAdd} className="ws-panel p-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_8rem_auto] sm:items-end">
           <label className="text-sm text-slate-600">
             Add a point
             <input

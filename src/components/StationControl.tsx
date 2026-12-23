@@ -85,7 +85,7 @@ export const StationControl: React.FC = () => {
           value={station.role}
           disabled={station.locked}
           onChange={(e) => change(e.target.value as StationRole)}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900 disabled:bg-slate-100"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white pl-2.5 text-sm text-slate-900 disabled:bg-slate-100"
         >
           {(Object.keys(STATION_MODES) as StationRole[]).map((role) => (
             <option key={role} value={role}>
@@ -99,7 +99,7 @@ export const StationControl: React.FC = () => {
           aria-expanded={asking}
           aria-label={station.locked ? "Unlock this device" : "Lock this device with a PIN"}
           title={station.locked ? "Unlock this device" : "Lock this device with a PIN"}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900"
+          className="ws-press flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:text-slate-900"
         >
           {station.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
         </button>

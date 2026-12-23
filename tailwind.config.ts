@@ -18,6 +18,8 @@ const config: Config = {
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   darkMode: "class",
+  // Hover styles stay off on touch screens, where they would stick after a tap.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       // Festra palette. The familiar Tailwind names are kept so existing classes pick it up:
@@ -48,7 +50,14 @@ const config: Config = {
         base: ["1.0625rem", { lineHeight: "1.55" }],
       },
       fontWeight: { semibold: "550", bold: "600", extrabold: "600" },
-      borderRadius: { md: "4px", lg: "5px", xl: "6px", "2xl": "8px", "3xl": "10px" },
+      // The dashboard sets rounder corners through these variables (.workspace in globals.css).
+      borderRadius: {
+        md: "var(--r-md, 4px)",
+        lg: "var(--r-lg, 5px)",
+        xl: "var(--r-xl, 6px)",
+        "2xl": "var(--r-2xl, 8px)",
+        "3xl": "var(--r-3xl, 10px)",
+      },
       boxShadow: {
         xs: "none",
         sm: "none",

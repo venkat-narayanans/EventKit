@@ -1,5 +1,6 @@
 "use client";
 
+import { QrCode, TriangleAlert, X } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
@@ -17,7 +18,7 @@ import {
   isNativeMobileApp,
   triggerScanHaptic,
 } from "@/lib/mobileNative";
-import { btn, field, Figures, PageHeader, PresentButton, Tabs } from "./ui";
+import { Avatar, btn, field, Figures, PageHeader, PresentButton, Tabs, Tick } from "./ui";
 
 function playScanTone(kind: "success" | "warning" | "error") {
   if (typeof window === "undefined") return;
@@ -40,6 +41,18 @@ function playScanTone(kind: "success" | "warning" | "error") {
     // Ignore audio context restrictions
   }
 }
+
+/** The four corners of the camera frame, with a line that sweeps while the camera looks for a code. */
+const Viewfinder: React.FC<{ still?: boolean }> = ({ still }) => (
+  <>
+    {["left-0 top-0 rounded-tl-2xl border-l-4 border-t-4", "right-0 top-0 rounded-tr-2xl border-r-4 border-t-4", "bottom-0 left-0 rounded-bl-2xl border-b-4 border-l-4", "bottom-0 right-0 rounded-br-2xl border-b-4 border-r-4"].map(
+      (corner) => (
+        <span key={corner} className={`absolute border-amber-400 ${still ? "h-7 w-7" : "h-11 w-11"} ${corner}`} />
+      )
+    )}
+    {!still && <span className="ws-sweep absolute inset-x-4 top-3 h-0.5 rounded-full bg-amber-400" />}
+  </>
+);
 
 export const GateScannerPage: React.FC = () => {
   const {
@@ -509,32 +522,38 @@ export const GateScannerPage: React.FC = () => {
             {cameraActive ? (
               <>
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="h-48 w-48 rounded-3xl border-[3px] border-amber-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]" />
+                  <div className="relative h-48 w-48 rounded-3xl shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]">
+                    <Viewfinder />
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={stopCamera}
-                  className="absolute bottom-4 min-h-11 rounded-lg bg-white px-5 text-sm font-semibold text-slate-900 hover:bg-slate-100"
+                  className="ws-press absolute bottom-4 min-h-11 rounded-lg bg-white px-5 text-sm font-semibold text-slate-900 hover:bg-slate-100"
                 >
                   Stop camera
                 </button>
               </>
             ) : (
-              <div className="p-6 text-center">
+              <div className="flex flex-col items-center p-6 text-center">
+                <div className="relative mb-5 flex h-28 w-28 items-center justify-center text-slate-600" aria-hidden="true">
+                  <Viewfinder still />
+                  <QrCode className="h-14 w-14" strokeWidth={1.25} />
+                </div>
                 <p className="text-lg font-semibold text-white">Point the camera at the QR code</p>
                 <p className="mt-1 text-sm text-slate-300">One scan checks in the whole squad.</p>
                 <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
                   <button
                     type="button"
                     onClick={handleStartCamera}
-                    className="min-h-12 rounded-lg bg-amber-400 px-6 text-base font-semibold text-slate-900 hover:bg-amber-300"
+                    className="ws-press min-h-12 rounded-xl bg-amber-400 px-6 text-base font-semibold text-slate-900 hover:bg-amber-300"
                   >
                     Start camera
                   </button>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="min-h-12 rounded-lg border border-slate-500 px-6 text-base font-semibold text-white hover:bg-slate-800"
+                    className="ws-press min-h-12 rounded-xl border border-slate-500 px-6 text-base font-semibold text-white hover:bg-slate-800"
                   >
                     Use a photo
                   </button>
@@ -588,11 +607,17 @@ export const GateScannerPage: React.FC = () => {
           {outcome && (
             <div
               role="status"
-              className={`rounded-3xl p-5 ${
+              key={`${outcome.status}-${outcome.message}`}
+              className={`ws-window rounded-3xl p-5 sm:p-6 ${
                 good ? "bg-emerald-600 text-white" : warn ? "bg-amber-400 text-slate-900" : "bg-rose-700 text-white"
               }`}
             >
-              <p className="text-xl font-semibold tracking-[-0.02em]">
+              <div className="flex items-center gap-4">
+              <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${warn ? "bg-slate-900/10" : "bg-white/20"}`}>
+                {good ? <Tick className="h-7 w-7" /> : warn ? <TriangleAlert className="h-6 w-6" /> : <X className="h-7 w-7" />}
+              </span>
+              <div className="min-w-0">
+              <p className="text-2xl font-semibold leading-tight tracking-[-0.02em]">
                 {good
                   ? outcome.teamName
                   : outcome.status === "already_checked_in"
@@ -602,11 +627,13 @@ export const GateScannerPage: React.FC = () => {
                   : "Pass not recognised"}
               </p>
               <p className="mt-1 text-sm">{outcome.message}</p>
+              </div>
+              </div>
               {!cameraActive && (
                 <button
                   type="button"
                   onClick={handleStartCamera}
-                  className="mt-4 min-h-10 rounded-lg bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100"
+                  className="ws-press mt-4 min-h-10 rounded-lg bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100"
                 >
                   Scan next pass
                 </button>
@@ -615,7 +642,7 @@ export const GateScannerPage: React.FC = () => {
           )}
 
           {inspectedTeam && (
-            <section>
+            <section className="ws-panel p-5">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="truncate text-lg font-semibold">{inspectedTeam.teamName}</h2>
                 <span className="shrink-0 text-sm tabular-nums text-slate-600">
@@ -625,7 +652,7 @@ export const GateScannerPage: React.FC = () => {
               <p className="text-sm text-slate-600">
                 {inspectedTeam.collegeName}, {inspectedTeam.ticketId}
               </p>
-              <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+              <ul className="mt-3 divide-y divide-slate-200 border-t border-slate-200">
                 {inspectedMembers.map((member) => (
                   <li key={member.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                     <div className="min-w-0">
@@ -644,16 +671,17 @@ export const GateScannerPage: React.FC = () => {
           )}
 
           <Figures
+            id={`gate-${scopeEventId}`}
             items={[
-              { label: "Squads checked in", value: checkedInTeamsCount, note: `of ${scopedTeams.length}` },
-              { label: "People present", value: presentMembersCount, note: `of ${totalMembersCount}` },
+              { label: "Squads checked in", value: checkedInTeamsCount, note: `of ${scopedTeams.length}`, of: scopedTeams.length },
+              { label: "People present", value: presentMembersCount, note: `of ${totalMembersCount}`, of: totalMembersCount },
             ]}
           />
 
           {recentCheckedTeams.length > 0 ? (
             <section>
               <h2 className="text-lg font-semibold">Last checked in</h2>
-              <ul className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
+              <ul className="ws-panel mt-3 divide-y divide-slate-200 overflow-hidden">
                 {recentCheckedTeams.map((tm) => {
                   const members = getNormalizedTeamMembers(tm);
                   return (
@@ -661,10 +689,11 @@ export const GateScannerPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setInspectedTeamId(tm.id)}
-                        className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm hover:text-blue-600"
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors duration-100 hover:bg-slate-50"
                       >
+                        <Avatar name={tm.teamName} />
                         <span className="truncate font-semibold">{tm.teamName}</span>
-                        <span className="shrink-0 tabular-nums text-slate-600">
+                        <span className="ml-auto shrink-0 tabular-nums text-slate-600">
                           {members.filter((m) => m.present).length} of {members.length} present
                         </span>
                       </button>

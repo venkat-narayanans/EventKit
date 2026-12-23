@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { btn, PageHeader, Tabs } from "./ui";
+import { Bar, btn, Count, PageHeader, Ring, Slider, Switch, Tabs } from "./ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
@@ -22,6 +22,7 @@ import {
 export const JudgingRubricsStudio: React.FC = () => {
   const {
     rubrics,
+    judgeScores,
     addRubric,
     updateRubric,
     deleteRubric,
@@ -111,6 +112,9 @@ export const JudgingRubricsStudio: React.FC = () => {
   const teamSubmission = submissions.find((s) => s.teamId === selectedTeam?.id);
   const coiEnabled = coiEnabledByEvent[currentEvent.id] ?? true;
   const eventAssignments = judgeAssignments.filter((a) => a.eventId === currentEvent.id);
+
+  const scoredIds = new Set(judgeScores.filter((s) => s.eventId === currentEvent.id).map((s) => s.teamId));
+  const scoredCount = accessibleTeams.filter((t) => scoredIds.has(t.id)).length;
 
   // Compute live weighted score via shared normalization helper
   const defaultScoreMap: Record<string, number> = {};
@@ -236,7 +240,7 @@ export const JudgingRubricsStudio: React.FC = () => {
 
       {/* ORGANIZER PANEL: JUDGE ASSIGNMENTS & CONFLICT-OF-INTEREST GUARD */}
       {canManageEvents && showAssignmentsPanel && (
-        <div className="rounded-2xl border border-blue-200 bg-white p-5 space-y-4 ">
+        <div className="ws-panel ws-open p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
@@ -247,21 +251,14 @@ export const JudgingRubricsStudio: React.FC = () => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => toggleEventCoi(currentEvent.id, !coiEnabled)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  coiEnabled
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-slate-200 bg-slate-50 text-slate-600"
-                }`}
-              >
-                Block same college: {coiEnabled ? "On" : "Off"}
-              </button>
+              <span className="flex items-center text-sm text-slate-700">
+                <span aria-hidden="true">Block same college</span>
+                <Switch on={coiEnabled} label="Block same college" onChange={() => toggleEventCoi(currentEvent.id, !coiEnabled)} />
+              </span>
               <button
                 type="button"
                 onClick={handleRoundRobinAssign}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition"
+                className={btn.primary}
               >
                 <Shuffle className="h-3.5 w-3.5" />
                 <span>Assign judges</span>
@@ -336,7 +333,7 @@ export const JudgingRubricsStudio: React.FC = () => {
             mobileTab === "scoring" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 ">
+          <div className="ws-panel p-5 space-y-4 sm:p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-semibold tracking-tight text-lg text-slate-900">Criteria</h3>
@@ -368,14 +365,14 @@ export const JudgingRubricsStudio: React.FC = () => {
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">{r.description}</p>
                   <div>
-                    <input
-                      type="range"
+                    <Slider
                       min={5}
                       max={60}
                       step={5}
                       value={r.weightPercentage}
                       onChange={(e) => updateRubric(r.id, { weightPercentage: Number(e.target.value) })}
-                      className="w-full accent-blue-600 cursor-pointer h-2"
+                      aria-label={`Weight of ${r.name}`}
+                      className="w-full cursor-pointer"
                     />
                   </div>
                 </div>
@@ -431,25 +428,29 @@ export const JudgingRubricsStudio: React.FC = () => {
             mobileTab === "rubrics" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5 ">
+          <div className="ws-panel p-5 space-y-5 sm:p-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-semibold tracking-tight text-lg text-slate-900">
                   Score
                 </h3>
                 <p className="text-sm text-slate-600">Choose a squad and give each criterion a mark</p>
+                {accessibleTeams.length > 0 && (
+                  <div className="mt-3 w-44 text-sm text-slate-600">
+                    <Count id={`${currentEvent.id}/scored`} value={scoredCount} /> of {accessibleTeams.length} squads scored
+                    <Bar part={scoredCount} whole={accessibleTeams.length} tone="bg-emerald-500" className="mt-1.5 h-1.5" />
+                  </div>
+                )}
               </div>
 
-              <div className="text-right">
-                <div className="text-sm text-slate-600 font-semibold">Total</div>
-                <div className="text-2xl sm:text-3xl font-semibold tabular-nums text-slate-900 leading-none mt-1">
-                  {computedTotal.toFixed(1)} <span className="text-xs font-sans text-slate-500">/ 100</span>
-                </div>
-              </div>
+              <Ring part={computedTotal} whole={100} size="h-24 w-24" tone="stroke-amber-400">
+                <span className="text-2xl font-semibold leading-none tabular-nums tracking-[-0.03em]">{computedTotal.toFixed(1)}</span>
+                <span className="mt-0.5 text-xs text-slate-600">of 100</span>
+              </Ring>
             </div>
 
             {isScoreSaved && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 flex items-center gap-2">
+              <div className="ws-open rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-emerald-600" />
                 <span>Score saved.</span>
               </div>
@@ -562,7 +563,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                           })
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700 transition"
+                      className={btn.primary}
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Start with three common criteria</span>
@@ -583,7 +584,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                             type="button"
                             onClick={() => handleScoreChange(r.id, currentVal - 0.5)}
                             aria-label={`Decrease ${r.name}`}
-                            className="h-10 w-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 transition"
+                            className="ws-press h-10 w-10 rounded-full border border-slate-300 bg-white flex items-center justify-center text-slate-700 hover:border-slate-400 hover:bg-slate-100"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
@@ -594,21 +595,21 @@ export const JudgingRubricsStudio: React.FC = () => {
                             type="button"
                             onClick={() => handleScoreChange(r.id, currentVal + 0.5)}
                             aria-label={`Increase ${r.name}`}
-                            className="h-10 w-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 transition"
+                            className="ws-press h-10 w-10 rounded-full border border-slate-300 bg-white flex items-center justify-center text-slate-700 hover:border-slate-400 hover:bg-slate-100"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
 
-                      <input
-                        type="range"
+                      <Slider
                         min={1}
                         max={10}
                         step={0.5}
                         value={currentVal}
                         onChange={(e) => handleScoreChange(r.id, Number(e.target.value))}
-                        className="w-full accent-blue-600 cursor-pointer h-2"
+                        aria-label={`Mark for ${r.name}`}
+                        className="w-full cursor-pointer"
                       />
                     </div>
                   );
@@ -630,7 +631,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!selectedTeam}
-                  className={accessibleTeams.length > 1 ? btn.secondary : btn.primary}
+                  className={accessibleTeams.length > 1 ? btn.secondary : btn.brand}
                 >
                   Save score
                 </button>
@@ -639,7 +640,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                     type="button"
                     disabled={!selectedTeam}
                     onClick={() => saveEvaluationCore(true)}
-                    className={btn.primary}
+                    className={btn.brand}
                   >
                     Save and go to next squad
                   </button>

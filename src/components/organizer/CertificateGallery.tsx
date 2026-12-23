@@ -863,7 +863,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       {activeLightboxCert && lightboxIndex !== null && (
         <div
           onClick={() => setLightboxIndex(null)}
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          className="ws-scrim fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -983,7 +983,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       {isEmailModalOpen && (
         <div
           onClick={() => !isSendingEmails && setIsEmailModalOpen(false)}
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+          className="ws-scrim fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}

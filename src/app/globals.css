@@ -166,6 +166,182 @@ h3 {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The organiser dashboard: rounder corners, one easing, and controls that answer a touch. */
+.workspace {
+  --r-md: 7px;
+  --r-lg: 10px;
+  --r-xl: 12px;
+  --r-2xl: 16px;
+  --r-3xl: 22px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  background: #f3f6f6;
+}
+/* Certificates and the printed report keep the corners they are saved and printed with. */
+.ws-print-corners {
+  --r-md: 4px;
+  --r-lg: 5px;
+  --r-xl: 6px;
+  --r-2xl: 8px;
+  --r-3xl: 10px;
+}
+.ws-panel {
+  border: 1px solid transparent;
+  border-radius: var(--r-2xl);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(19 33 38 / 0.07), 0 1px 2px rgb(19 33 38 / 0.05), 0 8px 24px -16px rgb(19 33 38 / 0.18);
+}
+.ws-press {
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out,
+    box-shadow 150ms ease-out, scale 150ms ease-out;
+}
+.ws-press:not(:disabled):active { scale: 0.96; }
+.ws-field { transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
+.workspace :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus {
+  outline: none;
+  border-color: #0b6070;
+  box-shadow: 0 0 0 3px rgb(11 96 112 / 0.16);
+}
+@media (forced-colors: active) {
+  .workspace :is(input, select, textarea):focus { outline: 2px solid; }
+}
+
+/* Dropdowns */
+.workspace select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2343555a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+}
+/* Browsers that can style the open list get one that matches. The rest show their own. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .workspace select,
+    .workspace select::picker(select) { appearance: base-select; }
+    .workspace select { display: block; align-content: center; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+    .workspace select::picker-icon { display: none; }
+    .workspace select::picker(select) {
+      margin-block: 6px;
+      max-height: 20rem;
+      padding: 5px;
+      border: 1px solid rgb(19 33 38 / 0.1);
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 18px 44px -14px rgb(19 33 38 / 0.32);
+      overscroll-behavior: contain;
+      opacity: 0;
+      translate: 0 -6px;
+      transition: opacity 150ms ease-out, translate 150ms ease-out, display 150ms allow-discrete, overlay 150ms allow-discrete;
+    }
+    .workspace select:open::picker(select) {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 220ms;
+    }
+    @starting-style {
+      .workspace select:open::picker(select) { opacity: 0; translate: 0 -6px; }
+    }
+    .workspace option {
+      gap: 0.6rem;
+      padding: 0.5rem 0.7rem;
+      border-radius: 9px;
+      font-size: 0.9375rem;
+      font-weight: 450;
+      color: #132126;
+    }
+    .workspace option:is(:hover, :focus-visible) { background: #ebefef; outline: none; }
+    .workspace option:checked { background: #eaf5f6; color: #084e5c; font-weight: 550; }
+    .workspace option::checkmark { order: 1; margin-left: auto; color: #0b6070; }
+  }
+}
+
+/* Sliders. --fill is the share of the track that is filled. */
+.workspace input[type="range"] {
+  --fill: 50%;
+  height: 28px;
+  border-radius: 99px;
+  appearance: none;
+  background: transparent;
+}
+.workspace input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(to right, #0b6070 var(--fill), #d9e0e1 var(--fill));
+}
+.workspace input[type="range"]::-moz-range-track { height: 8px; border-radius: 99px; background: #d9e0e1; }
+.workspace input[type="range"]::-moz-range-progress { height: 8px; border-radius: 99px; background: #0b6070; }
+.workspace input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border: 6px solid #0b6070;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(19 33 38 / 0.25);
+  transition: border-width 150ms ease-out, box-shadow 150ms ease-out;
+}
+.workspace input[type="range"]:is(:hover, :active)::-webkit-slider-thumb {
+  border-width: 5px;
+  box-shadow: 0 0 0 7px rgb(11 96 112 / 0.14);
+}
+.workspace input[type="range"]::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 6px solid #0b6070;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* Opening a page, a panel or a window */
+@keyframes ws-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ws-fade { from { opacity: 0; } }
+@keyframes ws-window { from { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes ws-grow { from { transform: scaleX(0); } }
+@keyframes ws-climb { from { transform: scaleY(0); } }
+@keyframes ws-pop { from { opacity: 0; scale: 0.4; } }
+@keyframes ws-draw { from { stroke-dashoffset: 1; } }
+@keyframes ws-ring { from { stroke-dasharray: 0 100; } }
+@keyframes ws-sweep { from { translate: 0 0; } to { translate: 0 10.5rem; } }
+.ws-page { animation: ws-rise 220ms ease-out; }
+.ws-scrim { animation: ws-fade 200ms ease-out; }
+.ws-window { animation: ws-window 350ms var(--ease, ease-out); overscroll-behavior: contain; }
+.ws-find[open] { animation: ws-window 220ms var(--ease, ease-out); }
+.ws-find[open]::backdrop { animation: ws-fade 200ms ease-out; }
+.ws-open { animation: ws-rise 250ms ease-out; }
+.ws-bar { transform-origin: left; animation: ws-grow 700ms var(--ease) both; transition: width 500ms var(--ease); }
+.ws-climb { transform-origin: bottom; animation: ws-climb 600ms var(--ease) both; }
+.ws-ring { animation: ws-ring 900ms var(--ease); transition: stroke-dasharray 500ms var(--ease); }
+.ws-check { stroke-dasharray: 1; animation: ws-draw 260ms ease-out; }
+.ws-seat { transition: background-color 250ms ease-out, box-shadow 250ms ease-out; }
+.ws-seat.is-in { animation: ws-pop 300ms var(--ease) backwards; }
+.ws-sweep { animation: ws-sweep 1.9s ease-in-out infinite alternate; }
+
+/* An event looks like the pass students carry. */
+.ws-ticket { transition: translate 200ms ease-out, box-shadow 200ms ease-out; }
+@media (hover: hover) {
+  .ws-ticket:hover {
+    translate: 0 -3px;
+    box-shadow: 0 0 0 1px rgb(19 33 38 / 0.08), 0 18px 34px -18px rgb(19 33 38 / 0.35);
+  }
+}
+.ws-stub { position: relative; border-right: 2px dashed rgb(255 255 255 / 0.65); }
+.ws-stub::before,
+.ws-stub::after {
+  content: "";
+  position: absolute;
+  right: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f3f6f6;
+}
+.ws-stub::before { top: -8px; }
+.ws-stub::after { bottom: -8px; }
+
+::view-transition-group(*) { animation-duration: 350ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+
 /* Student portal panels: up from the bottom on phones, in the middle elsewhere. */
 @keyframes portal-sheet-up { from { transform: translateY(100%); } }
 @keyframes portal-sheet-in { from { opacity: 0; transform: translateY(12px); } }
@@ -189,6 +365,9 @@ html:has(.portal-sheet[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .festra-stamp, .landing-scan, .portal-sheet[open], .portal-sheet::backdrop { animation: none; }
   .landing-scan { display: none; }
+  :is(.ws-page, .ws-window, .ws-open, .ws-find[open]) { animation-name: ws-fade; }
+  :is(.ws-bar, .ws-climb, .ws-ring, .ws-check, .ws-sweep, .ws-seat.is-in) { animation: none; }
+  ::view-transition-group(*) { animation-duration: 1ms; }
   *,
   *::before,
   *::after {
@@ -205,7 +384,8 @@ html:has(.portal-sheet[open]) { overflow: hidden; }
   }
 
   html,
-  body {
+  body,
+  .workspace {
     background: #ffffff !important;
     background-image: none !important;
     color: #0f172a !important;

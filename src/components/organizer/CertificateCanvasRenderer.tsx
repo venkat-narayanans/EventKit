@@ -272,7 +272,7 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
       ref={wrapperRef}
       onClick={() => interactive && onSelectElement?.(null)}
       style={{ aspectRatio: `${W} / ${H}` }}
-      className={`relative w-full overflow-hidden select-none ${className}`}
+      className={`ws-print-corners relative w-full overflow-hidden select-none ${className}`}
     >
       {/* Virtual 1200x850 Artboard scaled uniformly */}
       <div

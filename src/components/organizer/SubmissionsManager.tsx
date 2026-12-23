@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useEffect } from "react";
-import { btn, Empty, PageHeader } from "./ui";
+import { Avatar, btn, Empty, PageHeader } from "./ui";
 import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { EventPhasesEditor } from "./EventPhasesEditor";
@@ -133,7 +133,7 @@ export const SubmissionsManager: React.FC = () => {
       {isFormOpen && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 space-y-4 text-xs "
+          className="ws-panel ws-open p-5 sm:p-7 space-y-4 text-xs"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 className="font-semibold tracking-tight text-lg text-slate-900">Add a submission</h3>
@@ -261,23 +261,31 @@ export const SubmissionsManager: React.FC = () => {
           </button>
         </Empty>
       ) : (
-        <ul className="divide-y divide-slate-200 border-y border-slate-200">
+        <ul className="ws-panel divide-y divide-slate-200 overflow-hidden">
           {filteredSubmissions.map((sub) => {
             const isOpen = sub.id === activeInspectionSub?.id;
             const result = isOpen && liveGitResult?.repoUrl === sub.githubRepoUrl ? liveGitResult : null;
             const link = "text-blue-600 underline-offset-4 hover:underline";
             return (
-              <li key={sub.id} className="py-5">
+              <li key={sub.id} className="p-4 transition-colors duration-100 hover:bg-slate-50 sm:p-5">
                 <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-8">
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-semibold leading-snug">{sub.teamName}</h2>
-                    <p className="text-sm text-slate-900">{sub.problemStatement}</p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Phase {sub.phase}
-                      {sub.phaseTitle && `, ${sub.phaseTitle}`}
-                      {sub.techStack.length > 0 && `. Built with ${sub.techStack.join(", ")}.`}
-                    </p>
-                    {sub.submissionNotes && <p className="mt-1 max-w-[65ch] text-sm text-slate-600">{sub.submissionNotes}</p>}
+                  <div className="flex min-w-0 gap-4">
+                    <Avatar name={sub.teamName} className="h-11 w-11 text-sm" />
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-semibold leading-snug">{sub.problemStatement}</h2>
+                      <p className="text-sm text-slate-600">
+                        {sub.teamName}, phase {sub.phase}
+                        {sub.phaseTitle && `, ${sub.phaseTitle}`}
+                      </p>
+                      {sub.submissionNotes && <p className="mt-1 max-w-[65ch] text-sm text-slate-600">{sub.submissionNotes}</p>}
+                      {sub.techStack.some(Boolean) && (
+                        <ul aria-label="Built with" className="mt-2.5 flex flex-wrap gap-1.5">
+                          {sub.techStack.filter(Boolean).map((tech) => (
+                            <li key={tech} className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-800">{tech}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                     {sub.liveDemoUrl && (
@@ -314,7 +322,7 @@ export const SubmissionsManager: React.FC = () => {
                 </div>
 
                 {result && (
-                  <div className="mt-4 rounded-2xl border border-slate-200 px-5 py-3" aria-live="polite">
+                  <div className="ws-open mt-4 rounded-2xl border border-slate-200 bg-white px-5 py-3" aria-live="polite">
                     {result.ok && result.commits?.length ? (
                       <ol className="divide-y divide-slate-200">
                         {result.commits.slice(0, 6).map((c) => (

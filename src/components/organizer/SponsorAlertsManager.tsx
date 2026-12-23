@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { btn, field, PageHeader } from "./ui";
+import { FestraMark } from "@/components/FestraMark";
+import { btn, field, PageHeader, Tick } from "./ui";
 import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import type { AlertChannel, EventAlert } from "@/types";
-import {
-  Trash2,
-} from "lucide-react";
+import { Trash2, Send } from "lucide-react";
 
 export const SponsorAlertsManager: React.FC = () => {
   const {
@@ -177,8 +176,8 @@ export const SponsorAlertsManager: React.FC = () => {
     <div className="space-y-8">
       <PageHeader title="Sponsors and alerts" text="List sponsor prizes and send messages to students." />
 
-      <div className="grid items-start gap-12 lg:grid-cols-2">
-        <section>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section className="ws-panel p-5 sm:p-6">
           <h2 className="text-lg font-semibold">Send an alert</h2>
           <p className="text-sm text-slate-600">
             Students see it in the portal, and on their phone if they turned alerts on.
@@ -196,7 +195,7 @@ export const SponsorAlertsManager: React.FC = () => {
                 key={id}
                 type="button"
                 onClick={() => applyAlertPreset(id)}
-                className="min-h-9 rounded-full border border-slate-300 px-3.5 text-sm text-slate-900 hover:bg-slate-100"
+                className="ws-press min-h-9 rounded-full border border-slate-300 px-3.5 text-sm text-slate-900 hover:border-blue-600 hover:bg-blue-50 hover:text-blue-800"
               >
                 {label}
               </button>
@@ -245,11 +244,25 @@ export const SponsorAlertsManager: React.FC = () => {
                 <option value="webhook">Portal and webhook</option>
               </select>
             </div>
-            <button type="submit" className={btn.primary}>
+            {(alertTitle.trim() || alertMessage.trim()) && (
+              <div className="ws-open rounded-2xl bg-blue-900 p-4">
+                <p className="mb-3 text-sm text-blue-100">On a student&rsquo;s phone</p>
+                <div className="flex items-start gap-3 rounded-2xl bg-white p-3.5 shadow-lg">
+                  <FestraMark className="h-9 w-9 shrink-0" />
+                  <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
+                    <p className="font-semibold text-slate-900">{alertTitle.trim() || "Title"}</p>
+                    <p className="text-slate-700">{alertMessage.trim() || "Message"}</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            <button type="submit" className={btn.brand}>
+              <Send className="h-4 w-4" strokeWidth={2} />
               Send alert
             </button>
             {alertStatusNotice && (
-              <p role="status" className="text-sm font-semibold text-emerald-700">
+              <p role="status" className="ws-open flex items-center gap-2 text-sm font-semibold text-emerald-700">
+                <Tick />
                 {alertStatusNotice}
               </p>
             )}
@@ -270,7 +283,7 @@ export const SponsorAlertsManager: React.FC = () => {
           )}
         </section>
 
-        <section>
+        <section className="ws-panel p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold">Sponsor prizes</h2>

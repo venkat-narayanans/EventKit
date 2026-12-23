@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { btn, PageHeader, Tabs } from "./ui";
+import { btn, PageHeader, Tabs, Slider } from "./ui";
 import confetti from "canvas-confetti";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
@@ -637,35 +637,35 @@ export const CertificateDesigner: React.FC = () => {
         ref={bgFileInputRef}
         onChange={handleBackgroundUpload}
         accept="image/*"
-        className="hidden"
+        hidden
       />
       <input
         type="file"
         ref={logoFileInputRef}
         onChange={(e) => handleAddImageLayer(e, "logo")}
         accept="image/*"
-        className="hidden"
+        hidden
       />
       <input
         type="file"
         ref={sigFileInputRef}
         onChange={(e) => handleAddImageLayer(e, "signature_img")}
         accept="image/*"
-        className="hidden"
+        hidden
       />
       <input
         type="file"
         ref={replaceImgInputRef}
         onChange={handleReplaceSelectedImage}
         accept="image/*"
-        className="hidden"
+        hidden
       />
       <input
         type="file"
         ref={csvFileInputRef}
         onChange={handleCsvFileUpload}
         accept=".csv,.txt"
-        className="hidden"
+        hidden
       />
 
       {/* Toast Notification */}
@@ -1666,8 +1666,7 @@ export const CertificateDesigner: React.FC = () => {
                               {selectedElement.fontSize}px
                             </span>
                           </div>
-                          <input
-                            type="range"
+                          <Slider
                             min={12}
                             max={96}
                             value={selectedElement.fontSize}
@@ -1769,8 +1768,7 @@ export const CertificateDesigner: React.FC = () => {
                               {selectedElement.letterSpacing || 0}px
                             </span>
                           </div>
-                          <input
-                            type="range"
+                          <Slider
                             min={0}
                             max={12}
                             step={0.5}
@@ -1893,8 +1891,7 @@ export const CertificateDesigner: React.FC = () => {
                             {selectedElement.widthPercent || 12}%
                           </span>
                         </div>
-                        <input
-                          type="range"
+                        <Slider
                           min={4}
                           max={45}
                           value={selectedElement.widthPercent || 12}
@@ -1913,8 +1910,7 @@ export const CertificateDesigner: React.FC = () => {
                             {selectedElement.heightPercent || 14}%
                           </span>
                         </div>
-                        <input
-                          type="range"
+                        <Slider
                           min={4}
                           max={45}
                           value={selectedElement.heightPercent || 14}
@@ -1937,8 +1933,7 @@ export const CertificateDesigner: React.FC = () => {
                             : `${selectedElement.borderRadius || 0}px`}
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={0}
                         max={100}
                         value={selectedElement.borderRadius || 0}
@@ -1980,8 +1975,7 @@ export const CertificateDesigner: React.FC = () => {
                           {selectedElement.widthPercent || 10}%
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={5}
                         max={28}
                         value={selectedElement.widthPercent || 10}
@@ -2008,8 +2002,7 @@ export const CertificateDesigner: React.FC = () => {
                           {selectedElement.widthPercent || 40}%
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={5}
                         max={90}
                         value={selectedElement.widthPercent || 40}
@@ -2028,8 +2021,7 @@ export const CertificateDesigner: React.FC = () => {
                           {selectedElement.heightPercent || 0.4}%
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={0.2}
                         max={12}
                         step={0.2}
@@ -2097,8 +2089,7 @@ export const CertificateDesigner: React.FC = () => {
                           {selectedElement.xPercent}%
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={3}
                         max={97}
                         step={0.5}
@@ -2119,8 +2110,7 @@ export const CertificateDesigner: React.FC = () => {
                           {selectedElement.yPercent}%
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={3}
                         max={97}
                         step={0.5}
@@ -2143,8 +2133,7 @@ export const CertificateDesigner: React.FC = () => {
                           {Math.round((selectedElement.opacity ?? 1) * 100)}%
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={10}
                         max={100}
                         value={Math.round((selectedElement.opacity ?? 1) * 100)}
@@ -2164,8 +2153,7 @@ export const CertificateDesigner: React.FC = () => {
                           {selectedElement.rotation || 0}°
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <Slider
                         min={-45}
                         max={45}
                         value={selectedElement.rotation || 0}
@@ -2190,7 +2178,7 @@ export const CertificateDesigner: React.FC = () => {
       {isRosterModalOpen && (
         <div
           onClick={() => setIsRosterModalOpen(false)}
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="ws-scrim fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

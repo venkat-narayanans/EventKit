@@ -241,12 +241,12 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 overflow-y-auto">
+    <div className="ws-scrim fixed inset-0 !mt-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 overflow-y-auto">
       {/* Click outside backdrop */}
       <div className="fixed inset-0" onClick={onClose} />
 
       {/* Main Modal Card */}
-      <div className="relative w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-7 shadow-2xl z-10 space-y-5 my-4 sm:my-8 max-h-[92dvh] overflow-y-auto no-scrollbar">
+      <div className="ws-window relative w-full max-w-3xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-7 shadow-2xl z-10 space-y-5 my-4 sm:my-8 max-h-[92dvh] overflow-y-auto no-scrollbar">
         {/* Header Bar */}
         <div className="flex items-start justify-between border-b border-slate-200 pb-4">
           <div className="space-y-1">

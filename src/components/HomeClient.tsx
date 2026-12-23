@@ -20,6 +20,7 @@ import { Event } from "@/types";
 import { Header } from "@/components/Header";
 import { SyncNoticeBanner } from "@/components/SyncNoticeBanner";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
+import { QuickFind } from "@/components/organizer/QuickFind";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { CreateEventModal } from "@/components/organizer/CreateEventModal";
 import { EventRegistrationQrModal } from "@/components/organizer/EventRegistrationQrModal";
@@ -366,7 +367,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
   return (
     <div
-      className="min-h-screen bg-white text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white">
+      className="workspace min-h-screen text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white">
       <Header
         onOpenCreateEvent={openCreateEvent}
         onOpenQrModal={() => openQrModal()}
@@ -376,7 +377,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
           <div className="flex flex-col md:flex-row md:items-start print:block">
             <OrganizerSideNav onOpenCreateEvent={openCreateEvent} onOpenQrModal={() => openQrModal()} />
             <div className="min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-8 md:pt-9 lg:px-12 print:p-0">
-              <div className="mx-auto max-w-6xl print:max-w-none">
+              <div key={activeSection} className="ws-page mx-auto max-w-6xl print:max-w-none">
               {activeSection === "events" && (
                 <EventsManager
                   onOpenCreate={openCreateEvent}
@@ -400,6 +401,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       </main>
 
       <SyncNoticeBanner />
+      <QuickFind onOpenCreateEvent={openCreateEvent} onOpenQrModal={() => openQrModal()} />
 
       {isEventModalOpen && (
         <CreateEventModal
