@@ -27,7 +27,10 @@ export const SyncNoticeBanner: React.FC = () => {
   return (
     <div
       role="alert"
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 shadow-lg print:hidden"
+      className={`fixed inset-x-3 z-50 mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 shadow-lg print:hidden ${
+        // Above the portal's bottom navigation on phones.
+        viewMode === "portal" ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"
+      }`}
     >
       <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
       <span className="min-w-0 flex-1">

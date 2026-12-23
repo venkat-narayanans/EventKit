@@ -166,6 +166,17 @@ h3 {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Student portal panels: up from the bottom on phones, in the middle elsewhere. */
+@keyframes portal-sheet-up { from { transform: translateY(100%); } }
+@keyframes portal-sheet-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes portal-fade { from { opacity: 0; } }
+.portal-sheet[open] { animation: portal-sheet-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.portal-sheet::backdrop { animation: portal-fade 200ms ease; }
+html:has(.portal-sheet[open]) { overflow: hidden; }
+@media (min-width: 640px) {
+  .portal-sheet[open] { animation-name: portal-sheet-in; animation-duration: 180ms; }
+}
+
 @keyframes festra-stamp {
   from { opacity: 0; transform: rotate(-9deg) scale(1.5); }
   to { opacity: 1; transform: rotate(-9deg) scale(1); }
@@ -176,7 +187,7 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .festra-stamp, .landing-scan { animation: none; }
+  .festra-stamp, .landing-scan, .portal-sheet[open], .portal-sheet::backdrop { animation: none; }
   .landing-scan { display: none; }
   *,
   *::before,
@@ -205,6 +216,10 @@ h3 {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  /* Case 0: a pass opened in the student portal prints without the page behind it */
+  main:has(.portal-sheet[open]) > :not(.portal-sheet) { display: none !important; }
+  .portal-sheet { position: static !important; max-height: none !important; }
 
   /* Case 1: Printable QR Entrance Poster Modal */
   body:has(#festra-printable-poster) * {

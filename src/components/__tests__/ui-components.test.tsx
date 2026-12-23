@@ -75,8 +75,8 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       description: "Build real systems.",
       accentColor: "#2563eb",
       venue: "Orion Hall",
-      startDate: "2026-12-10T09:00",
-      endDate: "2026-12-11T09:00",
+      startDate: "2099-12-10T09:00",
+      endDate: "2099-12-11T09:00",
       registrationDeadline: "2099-12-09T23:59",
       teamSizeMin: 2,
       teamSizeMax: 4,
@@ -210,6 +210,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     window.scrollTo = vi.fn();
 
     render(<StudentPortal />);
+    fireEvent.click(screen.getByRole("button", { name: "Register" }));
 
     fireEvent.change(screen.getByPlaceholderText(/Team Kaveri/i), {
       target: { value: "Nova Syndicate" },
@@ -227,6 +228,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     }).closest("form")!;
     const requiredInputs = form.querySelectorAll("input[required]");
     fireEvent.change(requiredInputs[3], { target: { value: "NIT Trichy" } });
+    fireEvent.change(screen.getByLabelText("Teammate 2 name"), { target: { value: "Meera S" } });
 
     fireEvent.click(
       screen.getByRole("button", { name: /Register and get pass/i })
@@ -615,15 +617,25 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     cleanup();
 
     window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
+    window.scrollTo = vi.fn();
     render(<StudentPortal />);
+    // The unread count shows on the way to the list, then the alert itself
+    fireEvent.click(screen.getByRole("button", { name: /Events|NIT Trichy/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Account/ })[0]);
     await waitFor(() => {
       expect(screen.getByText(/Keep your pass on your phone/i)).toBeTruthy();
     });
     // Clicking install without browser native prompt opens the clear guided Install modal
     fireEvent.click(screen.getByRole("button", { name: "Install" }));
-    expect(screen.getByText(/Works offline and gets event alerts/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Close install instructions/i }));
+    expect(screen.getByText("Add to Home screen")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close install festra" }));
 
+    window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
+    useStore.setState((s) => ({
+      portalOrg: { id: "org-1", name: "NIT Trichy" },
+      events: s.events.map((e) => ({ ...e, orgId: "org-1" })),
+    }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Alerts/ })[0]);
     expect(screen.getByText(/Lunch is ready/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Mark read/i }));
     expect(screen.queryByText(/1 New/i)).toBeNull();

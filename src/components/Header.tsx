@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, ChevronDown, LayoutDashboard, LogOut, Menu, Plus, QrCode, X } from "lucide-react";
-import { FestraMark, FestraWordmark } from "@/components/FestraMark";
+import { ChevronDown, LogOut, Menu, Plus, QrCode, X } from "lucide-react";
+import { FestraMark } from "@/components/FestraMark";
 import { StationControl, useStation } from "@/components/StationControl";
 import { SECTION_GROUPS } from "@/components/organizer/sections";
 import { btn } from "@/components/organizer/ui";
@@ -23,8 +23,6 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal }) => {
   const {
-    viewMode,
-    setViewMode,
     activeSection,
     setActiveSection,
     events,
@@ -44,66 +42,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
   const defaultSection = getDefaultSectionForUser(currentUser, station.role);
 
   const sections = SECTION_GROUPS.flatMap((g) => g.items).filter((s) => allowedSections.includes(s.id));
-
-  const navigateHome = () => {
-    setViewMode("landing");
-    pushAppUrl({ view: "landing" });
-  };
-
-  const navigatePortalCatalog = () => {
-    setViewMode("portal");
-    pushAppUrl({ view: "portal" });
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    }
-  };
-
-  const navigateOrganizer = () => {
-    setViewMode("dashboard");
-    setActiveSection("events");
-    pushAppUrl({ view: "dashboard", section: "events" });
-  };
-
-  if (viewMode === "portal") {
-    return (
-      <header className="sticky top-0 z-40 w-full bg-white border-b border-slate-200 transition-colors duration-200 print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
-          <button
-            type="button"
-            onClick={navigatePortalCatalog}
-            className="flex items-center gap-2 cursor-pointer group shrink-0 rounded-lg"
-            title="All events"
-          >
-            <FestraWordmark />
-          </button>
-
-          <div className="flex items-center gap-1.5 sm:gap-2">
-
-            {currentUser && (
-              <button
-                type="button"
-                onClick={navigateOrganizer}
-                className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50/90 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition min-h-[36px]"
-              >
-                <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
-                <span className="sm:hidden">Dashboard</span>
-                <span className="hidden sm:inline">Dashboard</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={navigateHome}
-              className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-white/90 transition min-h-[36px]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-              <span>Home</span>
-            </button>
-          </div>
-        </div>
-      </header>
-    );
-  }
 
   // Phones only. From the md width up, OrganizerSideNav carries all of this.
   return (

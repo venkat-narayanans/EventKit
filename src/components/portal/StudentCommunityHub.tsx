@@ -5,13 +5,10 @@ import { useStore } from "@/lib/store";
 import { MATCHMAKING_SKILL_TAGS, MENTOR_TOPIC_TAGS } from "@/lib/matchmaking";
 import type { Event, OpenTeamSummary, RegisteredTeam } from "@/types";
 import {
-  Bell,
   Building2,
   CheckCircle2,
-  MessageSquare,
   Send,
   UserPlus,
-  Users,
 } from "lucide-react";
 
 interface StudentCommunityHubProps {
@@ -43,12 +40,11 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
     sendTeamJoinRequest,
     respondTeamJoinRequest,
     sponsorBounties,
-    eventAlerts,
   } = useStore();
 
   // Mentor Ticket Form
   const [ticketTeamId, setTicketTeamId] = useState(enrolledTeams[0]?.id || "");
-  const [tableLocation, setTableLocation] = useState("Table A-1");
+  const [tableLocation, setTableLocation] = useState("");
   const [topicTag, setTopicTag] = useState<string>(MENTOR_TOPIC_TAGS[0]);
   const [description, setDescription] = useState("");
   const [ticketSentToast, setTicketSentToast] = useState(false);
@@ -57,7 +53,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
   const [soloName, setSoloName] = useState(defaultName);
   const [soloEmail, setSoloEmail] = useState(defaultEmail);
   const [soloCollege, setSoloCollege] = useState(defaultCollege);
-  const [selectedSkills, setSelectedSkills] = useState<string[]>(["React / Next.js"]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [soloBio, setSoloBio] = useState("");
   const [lookingForTeam, setLookingForTeam] = useState(true);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -94,7 +90,6 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
   }, [teamJoinRequests, event.id, enrolledTeams]);
 
   const eventBounties = sponsorBounties.filter((b) => b.eventId === event.id);
-  const alerts = eventAlerts.filter((a) => a.eventId === event.id);
 
   const handleTicketSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,7 +126,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       email: soloEmail,
       college: soloCollege || "Campus Participant",
       skills: selectedSkills,
-      bio: soloBio || "Ready to build and collaborate.",
+      bio: soloBio || "",
       lookingForTeam,
     });
     setRequestToast("Your card is up to date.");
@@ -144,7 +139,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       return;
     }
     if (!soloName.trim() || !soloEmail.trim()) {
-      setJoinError("Enter your name & email above before sending a join request.");
+      setJoinError("Add your name and email to your card first.");
       return;
     }
     setJoinError(null);
@@ -156,32 +151,14 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       applicantEmail: soloEmail.trim(),
       applicantCollege: soloCollege.trim() || "Campus Participant",
       skills: selectedSkills,
-      note: soloBio.trim() || "Looking to join your squad!",
+      note: soloBio.trim() || "",
     });
-    setRequestToast(`Join request sent to ${team.teamName}!`);
+    setRequestToast(`Request sent to ${team.teamName}.`);
     setTimeout(() => setRequestToast(null), 3000);
   };
 
   return (
     <div className="space-y-6">
-      {/* LIVE EVENT ALERTS */}
-      {alerts.length > 0 && (
-        <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 space-y-2">
-          <div className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-            <Bell className="h-3.5 w-3.5 text-blue-600" />
-            <span>Announcements ({alerts.length})</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {alerts.slice(0, 4).map((al) => (
-              <div key={al.id} className="rounded-xl bg-white border border-blue-100 px-3 py-2 text-xs">
-                <div className="font-bold text-slate-900">{al.title}</div>
-                <div className="text-slate-600">{al.message}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* SPONSOR BOUNTIES */}
       {eventBounties.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-xs">
@@ -191,10 +168,10 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {eventBounties.map((b) => (
-              <div key={b.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-1">
+              <div key={b.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-blue-700">{b.sponsorName}</span>
-                  <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-semibold text-emerald-700">
                     {b.prizeAmount}
                   </span>
                 </div>
@@ -207,23 +184,22 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       )}
 
       {/* MENTOR HELPDESK TICKET REQUESTS */}
-      <div className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 space-y-4 shadow-sm">
-        <div className="border-b border-slate-100 pb-3">
-          <h3 className="text-lg font-extrabold text-blue-950 flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-blue-600" />
+      <div className="space-y-4">
+        <div className="">
+          <h3 className="text-2xl font-semibold text-slate-900 flex items-center gap-2">
             <span>Ask a mentor</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             Say where you are sitting and a mentor will come to you.
           </p>
         </div>
 
         {enrolledTeams.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-            Register a squad first under <strong>1. Register Squad</strong> to ask a mentor.
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            Register your squad first, then you can ask a mentor.
           </div>
         ) : (
-          <form onSubmit={handleTicketSubmit} className="space-y-3 text-xs">
+          <form onSubmit={handleTicketSubmit} className="space-y-3 text-sm">
             {ticketSentToast && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800 font-semibold flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -234,7 +210,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               <select
                 value={activeTicketTeam?.id || ""}
                 onChange={(e) => setTicketTeamId(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
               >
                 {enrolledTeams.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -245,15 +221,15 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               <input
                 type="text"
                 required
-                placeholder="Table / Booth (e.g. Table B-12)"
+                placeholder="Your table, such as B-12"
                 value={tableLocation}
                 onChange={(e) => setTableLocation(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
               />
               <select
                 value={topicTag}
                 onChange={(e) => setTopicTag(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900"
+                className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
               >
                 {MENTOR_TOPIC_TAGS.map((tag) => (
                   <option key={tag} value={tag}>
@@ -266,14 +242,14 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               <input
                 type="text"
                 required
-                placeholder="Describe what you need mentor help with..."
+                placeholder="What are you stuck on?"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900"
+                className="flex-1 min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 font-bold text-white hover:bg-blue-700 transition shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 min-h-12 rounded-2xl bg-slate-900 px-5 text-base font-semibold text-white hover:bg-slate-700 transition shrink-0"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Ask for a mentor</span>
@@ -283,16 +259,16 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
         )}
 
         {eventTickets.length > 0 && (
-          <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
+          <div className="space-y-2 pt-2 border-t border-slate-100 text-sm">
             {eventTickets.map((t) => (
               <div key={t.id} className="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="font-bold text-slate-900">{t.topicTag}</span>{" "}
-                  <span className="text-slate-500">{t.tableLocation}</span>
+                  <span className="text-slate-600">{t.tableLocation}</span>
                   <div className="text-slate-600 truncate">{t.description}</div>
                 </div>
                 <span
-                  className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${
+                  className={`rounded-md px-2.5 py-0.5 text-sm font-bold ${
                     t.status === "RESOLVED"
                       ? "bg-emerald-100 text-emerald-700"
                       : t.status === "CLAIMED"
@@ -301,8 +277,8 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                   }`}
                 >
                   {t.status === "CLAIMED" && t.claimedByMentorName
-                    ? `Claimed by ${t.claimedByMentorName}`
-                    : t.status}
+                    ? `${t.claimedByMentorName} is coming`
+                    : { OPEN: "Waiting", CLAIMED: "Mentor coming", RESOLVED: "Done" }[t.status]}
                 </span>
               </div>
             ))}
@@ -311,32 +287,31 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       </div>
 
       {/* TEAM FORMATION & MATCHMAKING BOARD */}
-      <div className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 space-y-5 shadow-sm">
-        <div className="border-b border-slate-100 pb-3">
-          <h3 className="text-lg font-extrabold text-blue-950 flex items-center gap-2">
-            <Users className="h-4 w-4 text-blue-600" />
+      <div className="space-y-4 border-t border-slate-200 pt-6">
+        <div className="">
+          <h3 className="text-2xl font-semibold text-slate-900 flex items-center gap-2">
             <span>Find a squad</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-600 mt-0.5">
             Tell others what you can do, or join a squad with space (up to {event.teamSizeMax} members).
           </p>
         </div>
 
         {requestToast && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-semibold text-emerald-800">
             {requestToast}
           </div>
         )}
         {joinError && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-sm font-semibold text-rose-800">
             {joinError}
           </div>
         )}
 
         {/* Incoming Join Requests for User's Enrolled Teams */}
         {incomingRequests.length > 0 && (
-          <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 space-y-2.5 text-xs">
-            <div className="font-bold text-blue-950">
+          <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-4 space-y-2.5 text-sm">
+            <div className="font-bold text-slate-900">
               Requests to join ({incomingRequests.length})
             </div>
             {incomingRequests.map((req) => (
@@ -346,7 +321,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                     {req.applicantName} ({req.applicantCollege})
                   </div>
                   <div className="text-slate-600">
-                    Wants to join <strong>{req.teamName}</strong>. Skills: {req.skills.join(", ")}
+                    Wants to join <strong>{req.teamName}</strong>. {req.skills.length > 0 && `Skills: ${req.skills.join(", ")}`}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -356,14 +331,14 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                       const res = respondTeamJoinRequest(req.id, "ACCEPTED");
                       if (!res.ok) setJoinError(res.error || "Could not accept request.");
                     }}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700"
+                    className="rounded-lg bg-emerald-600 min-h-11 px-4 font-semibold text-white hover:bg-emerald-700"
                   >
                     Accept
                   </button>
                   <button
                     type="button"
                     onClick={() => respondTeamJoinRequest(req.id, "DECLINED")}
-                    className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 min-h-11 px-4 font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Decline
                   </button>
@@ -374,15 +349,15 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
         )}
 
         {/* Solo "Looking for a squad" Toggle Form */}
-        <form onSubmit={handleSaveProfile} className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs">
+        <form onSubmit={handleSaveProfile} className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-bold text-slate-800">Your card</span>
-            <label className="inline-flex items-center gap-2 font-semibold text-blue-700 cursor-pointer">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold">
               <input
                 type="checkbox"
                 checked={lookingForTeam}
                 onChange={(e) => setLookingForTeam(e.target.checked)}
-                className="rounded accent-blue-600"
+                className="h-5 w-5 accent-blue-600"
               />
               <span>Looking for a squad</span>
             </label>
@@ -391,25 +366,25 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
             <input
               type="text"
               required
-              placeholder="Your Name"
+              placeholder="Your name"
               value={soloName}
               onChange={(e) => setSoloName(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
             />
             <input
               type="email"
               required
-              placeholder="Email Address"
+              placeholder="Email"
               value={soloEmail}
               onChange={(e) => setSoloEmail(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
             />
             <input
               type="text"
-              placeholder="College Name"
+              placeholder="College"
               value={soloCollege}
               onChange={(e) => setSoloCollege(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -420,9 +395,9 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                   key={skill}
                   type="button"
                   onClick={() => toggleSkill(skill)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold border transition ${
+                  className={`min-h-11 rounded-2xl border px-3.5 text-sm font-semibold transition ${
                     picked
-                      ? "bg-blue-600 text-white border-blue-600"
+                      ? "border-slate-900 bg-slate-900 text-white"
                       : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
                   }`}
                 >
@@ -437,11 +412,11 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               placeholder="One line about you"
               value={soloBio}
               onChange={(e) => setSoloBio(e.target.value)}
-              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900"
+              className="flex-1 min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
             />
             <button
               type="submit"
-              className="rounded-xl bg-slate-900 px-4 py-2 font-bold text-white hover:bg-blue-700 transition shrink-0"
+              className="min-h-12 rounded-2xl bg-slate-900 px-5 text-base font-semibold text-white hover:bg-slate-700 transition shrink-0"
             >
               {isSignedIn ? "Publish" : "Sign in to publish"}
             </button>
@@ -449,13 +424,13 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
         </form>
 
         {/* Open Squads & Solo Builders Lists */}
-        <div className="grid gap-4 sm:grid-cols-2 text-xs">
+        <div className="grid gap-4 sm:grid-cols-2 text-sm">
           <div className="space-y-2">
             <div className="font-bold text-slate-800">
               Squads with space ({teamsWithOpenSlots.length})
             </div>
             {teamsWithOpenSlots.length === 0 ? (
-              <p className="text-slate-500 italic">
+              <p className="text-slate-600">
                 {isSignedIn ? "No open squads yet." : "Sign in to see squads with free places."}
               </p>
             ) : (
@@ -464,17 +439,17 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                   <div key={tm.id} className="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 truncate">{tm.teamName}</div>
-                      <div className="text-slate-500 tabular-nums">
+                      <div className="text-slate-600 tabular-nums">
                         {tm.memberCount} / {event.teamSizeMax} members, {tm.collegeName}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRequestJoin(tm)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1.5 font-bold text-blue-700 hover:bg-blue-100 shrink-0"
+                      className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 min-h-11 px-3 font-semibold text-blue-700 hover:bg-blue-100 shrink-0"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
-                      <span>Request Join</span>
+                      <span>Ask to join</span>
                     </button>
                   </div>
                 );
@@ -487,18 +462,18 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               Students looking for a squad ({eventProfiles.length})
             </div>
             {eventProfiles.length === 0 ? (
-              <p className="text-slate-500 italic">Nobody yet.</p>
+              <p className="text-slate-600">Nobody yet.</p>
             ) : (
               eventProfiles.map((p) => (
                 <div key={p.id} className="rounded-xl border border-slate-200 p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-900">{p.name}</span>
-                    <span className="text-xs text-slate-500">{p.college}</span>
+                    <span className="text-sm text-slate-600">{p.college}</span>
                   </div>
                   <p className="text-slate-600">{p.bio}</p>
                   <div className="flex flex-wrap gap-1 pt-0.5">
                     {p.skills.map((s) => (
-                      <span key={s} className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                      <span key={s} className="rounded-md bg-blue-50 px-2 py-0.5 text-sm font-semibold text-blue-700">
                         {s}
                       </span>
                     ))}

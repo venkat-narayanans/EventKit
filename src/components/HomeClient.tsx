@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import {
   useStore,
   pushWorkspaceToServer,
-  fetchPortalEventsFromServer,
   fetchOrganizerWorkspaceFromServer,
   canSyncWithServer,
 } from "@/lib/store";
@@ -227,11 +226,6 @@ export const HomeClient: React.FC<HomeClientProps> = ({
   const currentUserId = currentUser?.id;
   // Keep events, registrations, judging & attendance synchronized live across concurrent devices
   useEffect(() => {
-    if (viewMode === "portal") {
-      void fetchPortalEventsFromServer();
-      return;
-    }
-
     if (viewMode === "dashboard" && currentUserId) {
       let active = true;
       let offered = false;
@@ -355,6 +349,15 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     return <OrganizerAccountSetupScreen />;
   }
 
+  if (viewMode === "portal") {
+    return (
+      <>
+        <StudentPortal />
+        <SyncNoticeBanner />
+      </>
+    );
+  }
+
   return (
     <div
       className="min-h-screen bg-white text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white">
@@ -363,16 +366,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         onOpenQrModal={() => openQrModal()}
       />
 
-      <main
-        className={`flex-1 w-full print:max-w-none print:p-0 print:m-0 ${
-          viewMode === "portal"
-            ? "max-w-7xl mx-auto px-4 sm:px-6 py-4"
-            : ""
-        }`}
-      >
-        {viewMode === "portal" ? (
-          <StudentPortal />
-        ) : (
+      <main className="flex-1 w-full print:max-w-none print:p-0 print:m-0">
           <div className="flex flex-col md:flex-row md:items-start print:block">
             <OrganizerSideNav onOpenCreateEvent={openCreateEvent} onOpenQrModal={() => openQrModal()} />
             <div className="min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-8 md:pt-9 lg:px-12 print:p-0">
@@ -396,7 +390,6 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               </div>
             </div>
           </div>
-        )}
       </main>
 
       <SyncNoticeBanner />

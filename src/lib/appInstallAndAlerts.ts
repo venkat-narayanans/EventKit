@@ -97,7 +97,15 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
-export async function subscribeToWebPush(eventId?: string | null): Promise<boolean> {
+/** What this phone wants alerts about. */
+export interface PushTopics {
+  /** Every event of this organisation. Used until the student has a squad there. */
+  orgId?: string;
+  /** The events of the student's own squads. */
+  eventIds: string[];
+}
+
+export async function subscribeToWebPush(topics: PushTopics): Promise<boolean> {
   if (
     typeof window === "undefined" ||
     typeof fetch !== "function" ||
@@ -134,7 +142,7 @@ export async function subscribeToWebPush(eventId?: string | null): Promise<boole
             auth: json.keys.auth,
           },
         },
-        eventId: eventId || undefined,
+        ...topics,
       }),
     });
     return res.ok;
@@ -144,20 +152,20 @@ export async function subscribeToWebPush(eventId?: string | null): Promise<boole
 }
 
 export async function requestStudentNotificationPermission(
-  eventId?: string | null
+  topics: PushTopics
 ): Promise<NotificationPermission | "unsupported"> {
   if (typeof window === "undefined" || typeof window.Notification === "undefined") {
     return "unsupported";
   }
   await registerFestraServiceWorker();
   if (window.Notification.permission === "granted") {
-    void subscribeToWebPush(eventId);
+    void subscribeToWebPush(topics);
     return "granted";
   }
   try {
     const perm = await window.Notification.requestPermission();
     if (perm === "granted") {
-      void subscribeToWebPush(eventId);
+      void subscribeToWebPush(topics);
     }
     return perm;
   } catch {
