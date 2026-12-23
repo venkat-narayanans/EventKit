@@ -6,7 +6,6 @@ import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { StatReadout } from "./StatReadout";
 import {
   decodeQrFromImageDataUrl,
   decodeQrFromImageFile,
@@ -18,35 +17,7 @@ import {
   isNativeMobileApp,
   triggerScanHaptic,
 } from "@/lib/mobileNative";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Building2,
-  Camera,
-  CheckCircle2,
-  Crown,
-  ImagePlus,
-  ScanLine,
-  ShieldAlert,
-  Ticket,
-  User,
-  UserCheck,
-  Users,
-  VideoOff,
-  Wifi,
-  WifiOff,
-  RefreshCw,
-  Layers,
-} from "lucide-react";
-import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarRadioGroup,
-  MenubarRadioItem,
-  MenubarTrigger,
-} from "@/components/ui/menubar";
+import { btn, field, Figures, PageHeader, PresentButton, Tabs } from "./ui";
 
 function playScanTone(kind: "success" | "warning" | "error") {
   if (typeof window === "undefined") return;
@@ -165,7 +136,7 @@ export const GateScannerPage: React.FC = () => {
       setIsOnline(true);
       const res = syncOfflineScanQueue();
       if (res.syncedCount > 0) {
-        setSyncMessage(`Synced ${res.syncedCount} offline queued scan(s) cleanly.`);
+        setSyncMessage(`Sent ${res.syncedCount} saved scan(s).`);
         setTimeout(() => setSyncMessage(null), 4000);
       }
     };
@@ -223,7 +194,7 @@ export const GateScannerPage: React.FC = () => {
             collegeName: cpRes.team.collegeName,
             memberCount: getNormalizedTeamMembers(cpRes.team).length,
             message: cpRes.queuedOffline
-              ? `${cpRes.team.teamName} queued offline for ${currentCheckpoint.name}. Will auto-sync on reconnect.`
+              ? `Checked in at ${currentCheckpoint.name}. It is saved here and sent when you are back online.`
               : cpRes.message,
             checkpointName: currentCheckpoint.name,
             queuedOffline: cpRes.queuedOffline,
@@ -318,7 +289,7 @@ export const GateScannerPage: React.FC = () => {
       const granted = await ensureNativeCameraPermission();
       if (!granted) {
         setCameraError(
-          "Camera permission was denied. Enable Camera access in device Settings or enter the Admit Token manually."
+          "The camera is blocked. Allow it in your phone settings, or type the pass number."
         );
         return;
       }
@@ -337,12 +308,12 @@ export const GateScannerPage: React.FC = () => {
             processScanRef.current(decoded);
             return;
           }
-          setCameraError("No QR code detected in captured photo. Try again closer to the pass.");
+          setCameraError("No QR code in that photo. Move closer and try again.");
           return;
         }
       }
       setCameraError(
-        "Live camera stream requires HTTPS or localhost. Use 'Take / Upload QR Photo' or enter the Admit Token below."
+        "The live camera needs a secure (https) address. Use a photo, or type the pass number."
       );
       return;
     }
@@ -374,7 +345,7 @@ export const GateScannerPage: React.FC = () => {
       rafRef.current = requestAnimationFrame(scanFrame);
     } catch {
       setCameraError(
-        "Camera permission denied or unavailable. Use 'Take / Upload QR Photo' or enter the Admit Token manually."
+        "The camera is not available. Use a photo, or type the pass number."
       );
       stopCamera();
     }
@@ -391,7 +362,7 @@ export const GateScannerPage: React.FC = () => {
       if (!decoded) {
         setOutcome({
           status: "invalid",
-          message: "No QR code detected inside the selected photo. Try a clearer crop or enter the Admit Token.",
+          message: "No QR code in that photo. Try a clearer one, or type the pass number.",
         });
         return;
       }
@@ -399,7 +370,7 @@ export const GateScannerPage: React.FC = () => {
     } catch {
       setOutcome({
         status: "invalid",
-        message: "Could not read image file for QR verification.",
+        message: "That image could not be read.",
       });
     }
   };
@@ -439,527 +410,269 @@ export const GateScannerPage: React.FC = () => {
     .filter((t) => t.checkedIn)
     .slice(0, 6);
 
+  const openNameList = () => {
+    const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
+    if (targetEvent) setSelectedEventId(targetEvent);
+    setActiveSection("events");
+    pushAppUrl({ view: "dashboard", section: "events", eventId: targetEvent });
+  };
+
+  const good = outcome?.status === "success";
+  const warn = outcome?.status === "already_checked_in" || outcome?.status === "payment_pending";
+
   return (
-    <div className="space-y-6 py-4 sm:py-6">
-      {/* Header + Mobile-Ready Stats Strip */}
-      <div className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-700">
-                <ScanLine className="h-3.5 w-3.5" />
-                Mobile Gate Check-In
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold border ${
-                  isOnline
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : "bg-amber-50 text-amber-700 border-amber-200"
-                }`}
-              >
-                {isOnline ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-                {isOnline ? "Online" : `Offline — ${offlineScanQueue.length} scans queued`}
-              </span>
-              {offlineScanQueue.length > 0 && isOnline && (
+    <div className="space-y-8">
+      <PageHeader title="Check-in" text="Choose a point, then scan a squad&apos;s pass. It works without internet too.">
+        <select
+          aria-label="Which event"
+          value={scopeEventId}
+          onChange={(e) => {
+            setScopeEventId(e.target.value);
+            if (e.target.value !== "all") setSelectedEventId(e.target.value);
+          }}
+          className={`${field} w-52 truncate`}
+        >
+          <option value="all">All events</option>
+          {myEvents.map((ev) => (
+            <option key={ev.id} value={ev.id}>
+              {ev.title}
+            </option>
+          ))}
+        </select>
+        {canOpenNameList && (
+          <button type="button" onClick={openNameList} className={btn.secondary}>
+            Name list
+          </button>
+        )}
+      </PageHeader>
+
+      {(!isOnline || offlineScanQueue.length > 0 || syncMessage) && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-3 text-sm text-slate-900">
+          <span>
+            {syncMessage
+              ? syncMessage
+              : `${isOnline ? "" : "No internet. Keep scanning. "}${offlineScanQueue.length} ${
+                  offlineScanQueue.length === 1 ? "scan is" : "scans are"
+                } saved on this device.`}
+          </span>
+          {offlineScanQueue.length > 0 && isOnline && (
+            <button
+              type="button"
+              onClick={() => {
+                const res = syncOfflineScanQueue();
+                setSyncMessage(
+                  `Sent ${res.syncedCount} saved scan(s)${
+                    res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} duplicates skipped)` : ""
+                  }.`
+                );
+                setTimeout(() => setSyncMessage(null), 4000);
+              }}
+              className={btn.secondary}
+            >
+              Send now
+            </button>
+          )}
+        </div>
+      )}
+
+      {activeCheckpoints.length > 0 && (
+        <Tabs
+          label="Check-in point"
+          value={currentCheckpoint?.id ?? ""}
+          onChange={(id) => {
+            setSelectedCheckpointId(id);
+            setOutcome(null);
+          }}
+          items={activeCheckpoints.map((cp) => ({
+            id: cp.id,
+            label: cp.name,
+            count: checkpointScans.filter((s) => s.checkpointId === cp.id).length,
+          }))}
+        />
+      )}
+
+      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="space-y-5">
+          {/* The video element stays mounted, because the camera attaches to it. */}
+          <div className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden rounded-3xl bg-slate-900 sm:min-h-[360px]">
+            <video
+              ref={videoRef}
+              className={`h-[300px] w-full object-cover sm:h-[360px] ${cameraActive ? "block" : "hidden"}`}
+              muted
+              playsInline
+              autoPlay
+            />
+            <canvas ref={canvasRef} className="hidden" />
+
+            {cameraActive ? (
+              <>
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="h-48 w-48 rounded-3xl border-[3px] border-amber-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]" />
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    const res = syncOfflineScanQueue();
-                    setSyncMessage(
-                      `Synced ${res.syncedCount} offline scan(s)${
-                        res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} duplicates skipped)` : ""
-                      }.`
-                    );
-                    setTimeout(() => setSyncMessage(null), 4000);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 transition"
+                  onClick={stopCamera}
+                  className="absolute bottom-4 min-h-11 rounded-lg bg-white px-5 text-sm font-semibold text-slate-900 hover:bg-slate-100"
                 >
-                  <RefreshCw className="h-3 w-3" />
-                  <span>Sync {offlineScanQueue.length} Queued</span>
+                  Stop camera
                 </button>
-              )}
-              {!isOnline && offlineScanQueue.length > 0 && (
-                <span className="rounded-md bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-800">
-                  Saved on this device
-                </span>
-              )}
-            </div>
-            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
-              Gate scanner
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Pick a checkpoint, then scan a squad&apos;s pass. Scans made without a connection are saved and sent later.
-            </p>
-            {syncMessage && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
-                {syncMessage}
-              </div>
-            )}
-          </div>
-
-          <Menubar>
-            <MenubarMenu>
-              <MenubarTrigger>
-                <Ticket className="h-3.5 w-3.5 text-blue-600" />
-                <span>
-                  {scopeEventId === "all"
-                    ? `All Events (${myTeams.length})`
-                    : myEvents.find((ev) => ev.id === scopeEventId)?.title || "Event Scope"}
-                </span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                <MenubarRadioGroup
-                  value={scopeEventId}
-                  onValueChange={(next) => {
-                    setScopeEventId(next);
-                    if (next !== "all") setSelectedEventId(next);
-                  }}
-                >
-                  <MenubarRadioItem value="all">
-                    All My Events ({myTeams.length} squads)
-                  </MenubarRadioItem>
-                  {myEvents.map((ev) => (
-                    <MenubarRadioItem key={ev.id} value={ev.id}>
-                      {ev.title}
-                    </MenubarRadioItem>
-                  ))}
-                </MenubarRadioGroup>
-              </MenubarContent>
-            </MenubarMenu>
-
-            {canOpenNameList && (
-              <MenubarMenu>
-                <MenubarTrigger>
-                  <Users className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>Actions</span>
-                </MenubarTrigger>
-                <MenubarContent align="end">
-                  <MenubarItem
-                    onSelect={() => {
-                      const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
-                      if (targetEvent) setSelectedEventId(targetEvent);
-                      setActiveSection("events");
-                      pushAppUrl({
-                        view: "dashboard",
-                        section: "events",
-                        eventId: targetEvent,
-                      });
-                    }}
-                  >
-                    <Users className="h-4 w-4 text-blue-600" />
-                    <span>Open Name List</span>
-                  </MenubarItem>
-                </MenubarContent>
-              </MenubarMenu>
-            )}
-          </Menubar>
-        </div>
-
-        {/* Active Checkpoint Selector Strip */}
-        {activeCheckpoints.length > 0 && (
-          <div className="border-t border-slate-100 pt-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
-                <Layers className="h-3.5 w-3.5 text-blue-600" />
-                Checkpoint
-              </span>
-              {currentCheckpoint && (
-                <span className="text-slate-500 font-medium tabular-nums">
-                  {checkpointScans.filter((s) => s.checkpointId === currentCheckpoint.id).length}{" "}
-                  claimed at {currentCheckpoint.name}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {activeCheckpoints.map((cp) => {
-                const count = checkpointScans.filter((s) => s.checkpointId === cp.id).length;
-                const active = currentCheckpoint?.id === cp.id;
-                return (
-                  <button
-                    key={cp.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedCheckpointId(cp.id);
-                      setOutcome(null);
-                    }}
-                    className={`rounded-xl px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 border ${
-                      active
-                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-200"
-                    }`}
-                  >
-                    <span>{cp.name}</span>
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
-                        active ? "bg-blue-600 text-white" : "bg-white text-slate-600"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Live attendance */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 pt-5 border-t border-slate-200">
-          <StatReadout
-            label="Squads Checked In"
-            value={`${checkedInTeamsCount} / ${scopedTeams.length}`}
-            progress={
-              scopedTeams.length > 0
-                ? Math.round((checkedInTeamsCount / scopedTeams.length) * 100)
-                : 0
-            }
-          />
-
-          <StatReadout
-            label="Members Present"
-            value={`${presentMembersCount} / ${totalMembersCount}`}
-            progress={
-              totalMembersCount > 0
-                ? Math.round((presentMembersCount / totalMembersCount) * 100)
-                : 0
-            }
-          />
-
-          <div className="col-span-2 sm:col-span-1">
-            <StatReadout
-              label="Awaiting Gate"
-              value={Math.max(0, totalMembersCount - presentMembersCount)}
-              progress={
-                totalMembersCount > 0
-                  ? Math.round(
-                      (Math.max(0, totalMembersCount - presentMembersCount) /
-                        totalMembersCount) *
-                        100
-                    )
-                  : 0
-              }
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Main Mobile-First Grid: Scanner Left + Scanned Member Roster Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: Camera + Photo Upload + Manual Token Entry */}
-        <div className="lg:col-span-6 space-y-5">
-          <div className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-extrabold tracking-tight text-xl text-blue-950">
-                Scan a pass
-              </h2>
-              {cameraActive && (
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                  Camera On
-                </span>
-              )}
-            </div>
-
-            {/* Always-mounted Video Element + Canvas Decoder */}
-            <div className="relative overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-950/95 min-h-[260px] flex flex-col items-center justify-center">
-              <video
-                ref={videoRef}
-                className={`w-full h-72 object-cover ${cameraActive ? "block" : "hidden"}`}
-                muted
-                playsInline
-                autoPlay
-              />
-              <canvas ref={canvasRef} className="hidden" />
-
-              {cameraActive ? (
-                <>
-                  {/* Viewfinder Reticle Overlay */}
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <div className="h-44 w-44 rounded-2xl border-2 border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={stopCamera}
-                    className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-rose-700 transition"
-                  >
-                    <VideoOff className="h-4 w-4" />
-                    <span>Stop Camera</span>
-                  </button>
-                </>
-              ) : (
-                <div className="p-6 text-center space-y-4 max-w-sm">
-                  <div className="mx-auto h-14 w-14 rounded-2xl bg-blue-600/20 border border-blue-400/30 flex items-center justify-center text-blue-400">
-                    <Camera className="h-7 w-7" />
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-sm font-bold text-white">
-                      Point the camera at the QR code
-                    </div>
-                    <p className="text-xs text-slate-300">
-                      The whole squad is checked in with one scan.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
-                    <button
-                      type="button"
-                      onClick={handleStartCamera}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-bold text-white hover:bg-blue-500 transition shadow-md"
-                    >
-                      <Camera className="h-4 w-4" />
-                      <span>Start Camera Scan</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 text-xs sm:text-sm font-bold text-slate-100 hover:bg-slate-700 transition"
-                    >
-                      <ImagePlus className="h-4 w-4 text-sky-400" />
-                      <span>Photo / Screenshot</span>
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {cameraError && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
-                {cameraError}
-              </div>
-            )}
-
-            {typeof window !== "undefined" && !window.isSecureContext && (
-              <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-900">
-                <strong>Mobile HTTP Note:</strong> iOS Safari &amp; Android Chrome require HTTPS for live video stream. Tap <strong>Photo / Screenshot</strong> above to snap &amp; verify passes with your phone camera, or run <code className="font-mono font-bold">npm run dev:mobile</code> on your PC for local HTTPS.
-              </div>
-            )}
-
-            {/* Manual Admit Token Input */}
-            <form onSubmit={handleManualSubmit} className="space-y-2 pt-2 border-t border-slate-100">
-              <label className="text-xs sm:text-sm font-bold text-slate-700 block">
-                Or type the pass number
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={scanInput}
-                  onChange={(e) => setScanInput(e.target.value)}
-                  placeholder="e.g. CF-TKT-6751 or FESTRA|TKT|..."
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800 transition shrink-0"
-                >
-                  Check In Squad
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: Instant Scan Verification & Live Per-Member Name List Update */}
-        <div className="lg:col-span-6 space-y-5">
-          {outcome && (
-            <div
-              className={`rounded-3xl border p-5 space-y-2 shadow-sm ${
-                outcome.status === "success"
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-                  : outcome.status === "already_checked_in" || outcome.status === "payment_pending"
-                  ? "border-amber-300 bg-amber-50 text-amber-950"
-                  : "border-rose-300 bg-rose-50 text-rose-950"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-base sm:text-lg font-bold">
-                  {outcome.status === "success" ? (
-                    <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
-                  ) : outcome.status === "already_checked_in" ||
-                    outcome.status === "payment_pending" ? (
-                    <AlertTriangle className="h-6 w-6 text-amber-600 shrink-0" />
-                  ) : (
-                    <ShieldAlert className="h-6 w-6 text-rose-600 shrink-0" />
-                  )}
-                  <span>
-                    {outcome.status === "success"
-                      ? `${outcome.checkpointName ? `${outcome.checkpointName} Verified` : "Present Marked"}: ${outcome.teamName}`
-                      : outcome.status === "already_checked_in"
-                      ? `Already Claimed${outcome.checkpointName ? ` (${outcome.checkpointName})` : ""}: ${outcome.teamName}`
-                      : outcome.status === "payment_pending"
-                      ? `Payment Pending: ${outcome.teamName}`
-                      : "Invalid Admit Pass"}
-                  </span>
-                </div>
-
-                {!cameraActive && (
+              </>
+            ) : (
+              <div className="p-6 text-center">
+                <p className="text-lg font-semibold text-white">Point the camera at the QR code</p>
+                <p className="mt-1 text-sm text-slate-300">One scan checks in the whole squad.</p>
+                <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
                   <button
                     type="button"
                     onClick={handleStartCamera}
-                    className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition"
+                    className="min-h-12 rounded-lg bg-amber-400 px-6 text-base font-semibold text-slate-900 hover:bg-amber-300"
                   >
-                    Scan Next Pass
+                    Start camera
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="min-h-12 rounded-lg border border-slate-500 px-6 text-base font-semibold text-white hover:bg-slate-800"
+                  >
+                    Use a photo
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </div>
               </div>
-              <p className="text-xs sm:text-sm opacity-90">{outcome.message}</p>
-            </div>
+            )}
+          </div>
+
+          {cameraError && (
+            <p role="alert" className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-900">
+              {cameraError}
+            </p>
+          )}
+          {typeof window !== "undefined" && !window.isSecureContext && (
+            <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-slate-900">
+              The live camera needs a secure (https) address. Choose Use a photo instead.
+            </p>
           )}
 
-          {/* Live Per-Member Attendance Card for Scanned Team */}
-          {inspectedTeam ? (
-            <div className="rounded-3xl border border-blue-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div>
-                  <div className="text-xs font-bold text-blue-600">
-                    {inspectedEvent?.title || "Registered Event"}
-                  </div>
-                  <h3 className="font-extrabold tracking-tight text-2xl text-blue-950">
-                    {inspectedTeam.teamName}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
-                    <span className="inline-flex items-center gap-1 font-bold text-slate-800 tabular-nums">
-                      <Ticket className="h-3.5 w-3.5 text-blue-600" />
-                      {inspectedTeam.ticketId}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Building2 className="h-3.5 w-3.5 text-slate-500" />
-                      {inspectedTeam.collegeName}
-                    </span>
-                  </div>
-                </div>
-
-                <span className="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
-                  {inspectedMembers.filter((m) => m.present).length} / {inspectedMembers.length} Present
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-slate-500">
-                  Tap a member to change their attendance
-                </div>
-
-                <div className="space-y-2.5">
-                  {inspectedMembers.map((member) => {
-                    const isLead = member.role === "lead";
-                    const isPresent = Boolean(member.present);
-                    return (
-                      <div
-                        key={member.id}
-                        className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition ${
-                          isPresent
-                            ? "border-emerald-200 bg-emerald-50/50"
-                            : "border-slate-200 bg-slate-50"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${
-                              isPresent
-                                ? "bg-emerald-600 text-white"
-                                : "bg-slate-200 text-slate-600"
-                            }`}
-                          >
-                            {isLead ? <Crown className="h-4 w-4" /> : <User className="h-4 w-4" />}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm text-slate-900 truncate">
-                              {member.name}
-                            </div>
-                            <div className="text-xs text-slate-500 truncate">
-                              {isLead ? "Team lead" : "Member"}, {member.email}
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleMemberPresence(inspectedTeam.id, member.id)}
-                          className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                            isPresent
-                              ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
-                              : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-100"
-                          }`}
-                        >
-                          <UserCheck className="h-3.5 w-3.5" />
-                          <span>{isPresent ? "Present" : "Mark Present"}</span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+          <form onSubmit={handleManualSubmit}>
+            <label htmlFor="pass-number" className="text-sm text-slate-600">
+              Or type the pass number
+            </label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                id="pass-number"
+                type="text"
+                value={scanInput}
+                onChange={(e) => setScanInput(e.target.value)}
+                placeholder="CF-TKT-"
+                autoCapitalize="characters"
+                autoComplete="off"
+                className={field}
+              />
+              <button type="submit" className={`${btn.primary} shrink-0`}>
+                Check in
+              </button>
             </div>
-          ) : (
-            <div className="rounded-3xl border border-blue-100 bg-white p-8 text-center space-y-3 shadow-sm">
-              <div className="mx-auto h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                <UserCheck className="h-6 w-6" />
-              </div>
-              <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
-                Ready for First Gate Scan
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
-                Scan a student squad&apos;s Admit Pass QR on the left. All teammates will appear here and be marked <strong>Present</strong> in your event Name List immediately.
+          </form>
+        </div>
+
+        <div className="space-y-8">
+          {outcome && (
+            <div
+              role="status"
+              className={`rounded-3xl p-5 ${
+                good ? "bg-emerald-600 text-white" : warn ? "bg-amber-400 text-slate-900" : "bg-rose-700 text-white"
+              }`}
+            >
+              <p className="text-xl font-semibold tracking-[-0.02em]">
+                {good
+                  ? outcome.teamName
+                  : outcome.status === "already_checked_in"
+                  ? `${outcome.teamName}, already scanned`
+                  : outcome.status === "payment_pending"
+                  ? `${outcome.teamName}, payment not confirmed`
+                  : "Pass not recognised"}
               </p>
-            </div>
-          )}
-
-          {/* Recent Checked-In Squads Feed */}
-          {recentCheckedTeams.length > 0 && (
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h4 className="font-extrabold tracking-tight text-base text-blue-950">
-                  Recently Checked-In Squads
-                </h4>
+              <p className="mt-1 text-sm">{outcome.message}</p>
+              {!cameraActive && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const targetEvent = scopeEventId !== "all" ? scopeEventId : undefined;
-                    if (targetEvent) setSelectedEventId(targetEvent);
-                    setActiveSection("events");
-                    pushAppUrl({
-                      view: "dashboard",
-                      section: "events",
-                      eventId: targetEvent,
-                    });
-                  }}
-                  className="text-xs font-bold text-blue-600 hover:underline"
+                  onClick={handleStartCamera}
+                  className="mt-4 min-h-10 rounded-lg bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100"
                 >
-                  Full Name List
+                  Scan next pass
                 </button>
+              )}
+            </div>
+          )}
+
+          {inspectedTeam && (
+            <section>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="truncate text-lg font-semibold">{inspectedTeam.teamName}</h2>
+                <span className="shrink-0 text-sm tabular-nums text-slate-600">
+                  {inspectedMembers.filter((m) => m.present).length} of {inspectedMembers.length} present
+                </span>
               </div>
-              <div className="divide-y divide-slate-100">
+              <p className="text-sm text-slate-600">
+                {inspectedTeam.collegeName}, {inspectedTeam.ticketId}
+              </p>
+              <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+                {inspectedMembers.map((member) => (
+                  <li key={member.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{member.name}</p>
+                      <p className="truncate text-slate-600">{member.role === "lead" ? "Team lead" : member.email}</p>
+                    </div>
+                    <PresentButton
+                      present={Boolean(member.present)}
+                      name={member.name}
+                      onToggle={() => toggleMemberPresence(inspectedTeam.id, member.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <Figures
+            items={[
+              { label: "Squads checked in", value: checkedInTeamsCount, note: `of ${scopedTeams.length}` },
+              { label: "People present", value: presentMembersCount, note: `of ${totalMembersCount}` },
+            ]}
+          />
+
+          {recentCheckedTeams.length > 0 ? (
+            <section>
+              <h2 className="text-lg font-semibold">Last checked in</h2>
+              <ul className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
                 {recentCheckedTeams.map((tm) => {
                   const members = getNormalizedTeamMembers(tm);
-                  const presentCount = members.filter((m) => m.present).length;
                   return (
-                    <button
-                      key={tm.id}
-                      type="button"
-                      onClick={() => setInspectedTeamId(tm.id)}
-                      className="w-full py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 px-2 rounded-xl transition"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-xs sm:text-sm text-slate-900 truncate">
-                          {tm.teamName}
-                        </div>
-                        <div className="text-xs text-slate-500 tabular-nums">{tm.ticketId}</div>
-                      </div>
-                      <span className="shrink-0 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                        {presentCount}/{members.length} Present
-                      </span>
-                    </button>
+                    <li key={tm.id}>
+                      <button
+                        type="button"
+                        onClick={() => setInspectedTeamId(tm.id)}
+                        className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm hover:text-blue-600"
+                      >
+                        <span className="truncate font-semibold">{tm.teamName}</span>
+                        <span className="shrink-0 tabular-nums text-slate-600">
+                          {members.filter((m) => m.present).length} of {members.length} present
+                        </span>
+                      </button>
+                    </li>
                   );
                 })}
-              </div>
-            </div>
+              </ul>
+            </section>
+          ) : (
+            <p className="text-sm text-slate-600">No scans yet. The squad appears here once you scan its pass.</p>
           )}
         </div>
       </div>

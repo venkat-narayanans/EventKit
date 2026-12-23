@@ -11,9 +11,8 @@ import {
   Pencil,
   Check,
   X,
-  ListChecks,
-  Clock,
 } from "lucide-react";
+import { btn } from "./ui";
 
 interface EventPhasesEditorProps {
   event: Event;
@@ -108,14 +107,14 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
   };
 
   return (
-    <div className="rounded-2xl border border-blue-100 bg-white p-4 sm:p-6 space-y-4 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4 ">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
-          <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
-            <span>Submission Phases &amp; Instructions ({phases.length})</span>
+          <h3 className="font-semibold tracking-tight text-xl text-slate-900">
+            <span>Submission phases ({phases.length})</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Define custom rounds for &ldquo;{event.title}&rdquo; and specify what participants must complete and submit in each phase.
+          <p className="text-sm text-slate-600 mt-0.5">
+            What squads hand in, and when.
           </p>
         </div>
 
@@ -126,10 +125,10 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
               resetForm();
               setIsAdding(true);
             }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 transition shrink-0"
           >
             <Plus className="h-4 w-4" />
-            <span>Add Phase</span>
+            <span>Add phase</span>
           </button>
         )}
       </div>
@@ -141,8 +140,8 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
           className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 sm:p-5 space-y-3 text-xs"
         >
           <div className="flex items-center justify-between">
-            <h4 className="font-extrabold tracking-tight text-base text-blue-950">
-              {editingPhaseId ? "Edit Phase" : `Configure Phase ${phases.length + 1}`}
+            <h4 className="font-semibold tracking-tight text-base text-slate-900">
+              {editingPhaseId ? "Edit phase" : `Phase ${phases.length + 1}`}
             </h4>
             <button
               type="button"
@@ -155,47 +154,47 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-slate-700 block">Phase Title</label>
+              <label className="font-semibold text-slate-700 block">Name</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Round 1: Proposal & Architecture"
+                placeholder="e.g. Proposal"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none"
               />
             </div>
 
             <div>
               <label className="font-semibold text-slate-700 block">
-                Submission Deadline (Optional)
+                Deadline (optional)
               </label>
               <input
                 type="datetime-local"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
             <label className="font-semibold text-slate-700 block">
-              What Should Participants Do &amp; Submit in This Phase?
+              What squads should do
             </label>
             <textarea
               rows={3}
               required
-              placeholder="e.g. Submit your public GitHub repository with initial README, problem formulation, and system architecture diagram link."
+              placeholder="e.g. Share your repository with a README that explains the problem."
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
             <span className="font-semibold text-slate-700 block">
-              Required / Accepted Link Fields for Participants
+              Links to ask for
             </span>
             <div className="flex flex-wrap gap-4 pt-1">
               <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
@@ -205,7 +204,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
                   onChange={(e) => setRequireGithub(e.target.checked)}
                   className="h-4 w-4 rounded accent-blue-600"
                 />
-                <span>Code / GitHub Repository Link</span>
+                <span>GitHub repository</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
                 <input
@@ -214,7 +213,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
                   onChange={(e) => setRequireDemo(e.target.checked)}
                   className="h-4 w-4 rounded accent-blue-600"
                 />
-                <span>Live Demo / App Link</span>
+                <span>Live demo</span>
               </label>
               <label className="inline-flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
                 <input
@@ -223,12 +222,12 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
                   onChange={(e) => setRequireDeck(e.target.checked)}
                   className="h-4 w-4 rounded accent-blue-600"
                 />
-                <span>Pitch Deck / Doc / Drive Link</span>
+                <span>Slides or document</span>
               </label>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-blue-100">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
             <button
               type="button"
               onClick={resetForm}
@@ -238,10 +237,10 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700 transition shadow-sm"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-700 transition "
             >
               <Check className="h-3.5 w-3.5" />
-              <span>{editingPhaseId ? "Update Phase" : "Save Phase"}</span>
+              <span>{editingPhaseId ? "Save changes" : "Save phase"}</span>
             </button>
           </div>
         </form>
@@ -251,103 +250,58 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
       {phases.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center space-y-2">
           <p className="text-xs text-slate-600">
-            No submission phases have been created for this event yet.
+            Nothing to hand in yet.
           </p>
           {!isAdding && (
             <button
               type="button"
               onClick={() => setIsAdding(true)}
-              className="text-xs font-bold text-blue-600 hover:underline"
+              className="text-xs font-semibold text-blue-600 hover:underline"
             >
-              + Create Phase 1 and define participant instructions
+              Add the first phase
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {phases.map((phase, idx) => (
-            <div
-              key={phase.id}
-              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-            >
-              <div className="space-y-1.5 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-blue-600 text-white px-2.5 py-0.5 text-xs font-bold">
-                    Phase {idx + 1}
-                  </span>
-                  <h4 className="font-extrabold tracking-tight text-base text-blue-950">
-                    {phase.title}
+        <ol className="divide-y divide-slate-200 border-y border-slate-200">
+          {phases.map((phase, idx) => {
+            const links = [
+              phase.requireGithub && "GitHub repository",
+              phase.requireDemo && "live demo",
+              phase.requireDeck && "slides",
+            ].filter(Boolean);
+            return (
+              <li key={phase.id} className="flex flex-col gap-3 py-5 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-semibold text-slate-900">
+                    {idx + 1}. {phase.title}
                   </h4>
-                  {phase.deadline && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                      <Clock className="h-3 w-3 text-blue-500" />
-                      <span>Due {new Date(phase.deadline).toLocaleString()}</span>
-                    </span>
-                  )}
+                  <p className="mt-1 max-w-[65ch] whitespace-pre-line text-sm text-slate-700">{phase.instructions}</p>
+                  <p className="mt-1.5 text-sm text-slate-600">
+                    {phase.deadline
+                      ? `Due ${new Date(phase.deadline).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`
+                      : "No deadline"}
+                    {links.length > 0 && `. Asks for ${links.join(", ")}.`}
+                  </p>
                 </div>
-
-                <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
-                  {phase.instructions}
-                </p>
-
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {phase.requireGithub && (
-                    <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                      GitHub / Repo Required
-                    </span>
-                  )}
-                  {phase.requireDemo && (
-                    <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                      Live Demo Required
-                    </span>
-                  )}
-                  {phase.requireDeck && (
-                    <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                      Deck / Doc Required
-                    </span>
-                  )}
+                <div className="flex shrink-0 items-center">
+                  <button type="button" onClick={() => handleMove(idx, -1)} disabled={idx === 0} title="Move up" aria-label={`Move ${phase.title} up`} className={btn.icon}>
+                    <ArrowUp className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  </button>
+                  <button type="button" onClick={() => handleMove(idx, 1)} disabled={idx === phases.length - 1} title="Move down" aria-label={`Move ${phase.title} down`} className={btn.icon}>
+                    <ArrowDown className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  </button>
+                  <button type="button" onClick={() => startEdit(phase)} title="Edit phase" aria-label={`Edit ${phase.title}`} className={btn.icon}>
+                    <Pencil className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  </button>
+                  <button type="button" onClick={() => handleDelete(phase.id)} title="Delete phase" aria-label={`Delete ${phase.title}`} className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}>
+                    <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                  </button>
                 </div>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleMove(idx, -1)}
-                  disabled={idx === 0}
-                  title="Move Up"
-                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMove(idx, 1)}
-                  disabled={idx === phases.length - 1}
-                  title="Move Down"
-                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startEdit(phase)}
-                  title="Edit Phase"
-                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-blue-600 hover:bg-blue-50"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(phase.id)}
-                  title="Delete Phase"
-                  className="rounded-lg border border-slate-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </div>
   );

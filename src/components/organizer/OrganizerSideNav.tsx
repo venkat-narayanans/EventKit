@@ -1,216 +1,126 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, type MouseEvent } from "react";
-import { createPortal } from "react-dom";
-import {
-  Award,
-  FileCheck2,
-  GitBranch,
-  GraduationCap,
-  Layers,
-  MessageSquare,
-  ScanLine,
-  ShieldCheck,
-  Trophy,
-  Building2,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-} from "lucide-react";
-import { useStore } from "@/lib/store";
+import React, { type MouseEvent } from "react";
+import { ChevronsUpDown, LogOut, Plus, QrCode } from "lucide-react";
+import { FestraWordmark } from "@/components/FestraMark";
+import { StationControl, useStation } from "@/components/StationControl";
+import { getOrganizerEvents, useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
-import {
-  loadLocalStationState,
-  STATION_MODES,
-  type DashboardSectionId,
-} from "@/lib/stationMode";
+import type { DashboardSectionId } from "@/lib/stationMode";
 import {
   getAllowedSections,
   getDefaultSectionForUser,
   getRoleDisplayLabel,
+  hasPermission,
   isVolunteerAccount,
 } from "@/lib/permissions";
+import { SECTION_GROUPS } from "./sections";
 
-interface NavGroupConfig {
-  label: string;
-  items: Array<{
-    id: DashboardSectionId;
-    label: string;
-    icon: React.ReactNode;
-  }>;
+interface OrganizerSideNavProps {
+  onOpenCreateEvent?: () => void;
+  onOpenQrModal?: () => void;
 }
 
-const NAV_GROUPS: NavGroupConfig[] = [
-  {
-    label: "Operations",
-    items: [
-      { id: "events", label: "Events & Roster", icon: <Layers /> },
-      { id: "scanner", label: "Gate Scanner", icon: <ScanLine /> },
-      { id: "submissions", label: "Submissions", icon: <GitBranch /> },
-      { id: "mentors", label: "Mentor Queue", icon: <MessageSquare /> },
-    ],
-  },
-  {
-    label: "Judging & Credentials",
-    items: [
-      { id: "judging", label: "Rubrics & Judging", icon: <FileCheck2 /> },
-      { id: "leaderboard", label: "Leaderboard", icon: <Trophy /> },
-      { id: "certificates", label: "Cert Studio", icon: <Award /> },
-    ],
-  },
-  {
-    label: "Institutional",
-    items: [
-      { id: "compliance", label: "NAAC Dossier", icon: <GraduationCap /> },
-      { id: "sponsors", label: "Sponsors & Alerts", icon: <Building2 /> },
-      { id: "volunteers", label: "Team & Roles", icon: <ShieldCheck /> },
-    ],
-  },
-];
+export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreateEvent, onOpenQrModal }) => {
+  const { activeSection, setActiveSection, events, selectedEventId, setSelectedEventId, currentUser, logout } =
+    useStore();
+  const station = useStation();
 
-function getInitials(name?: string): string {
-  if (!name) return "OR";
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return "OR";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-export const OrganizerSideNav: React.FC = () => {
-  const { activeSection, setActiveSection, selectedEventId, currentUser } = useStore();
-  const [station, setStation] = useState(() => loadLocalStationState());
-  const [expanded, setExpanded] = useState(true);
-  const [query, setQuery] = useState("");
-  const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
-
-  useEffect(() => {
-    const syncStation = () => setStation(loadLocalStationState());
-    syncStation();
-    window.addEventListener("storage", syncStation);
-    window.addEventListener("festra-station-change", syncStation);
-    return () => {
-      window.removeEventListener("storage", syncStation);
-      window.removeEventListener("festra-station-change", syncStation);
-    };
-  }, []);
-
-  const stationMeta = STATION_MODES[station.role];
+  const myEvents = getOrganizerEvents(events, currentUser);
   const isVol = isVolunteerAccount(currentUser);
-  const allowedSections = useMemo(
-    () => getAllowedSections(currentUser, station.role),
-    [currentUser, station.role]
-  );
+  const canManageEvents = hasPermission(currentUser, "manage_events", station.role);
+  const allowed = getAllowedSections(currentUser, station.role);
+  const groups = SECTION_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => allowed.includes(item.id)),
+  })).filter((group) => group.items.length > 0);
 
-  const groups = useMemo<NavGroupConfig[]>(() => {
-    return NAV_GROUPS.map((group) => {
-      const visibleItems = group.items
-        .filter((item) => allowedSections.includes(item.id))
-        .filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()));
-
-      return {
-        label: group.label,
-        items: visibleItems,
-      };
-    }).filter((group) => group.items.length > 0);
-  }, [allowedSections, query]);
-
-  const handleNavigate = (sectionId: DashboardSectionId, event: MouseEvent<HTMLAnchorElement>) => {
+  const go = (section: DashboardSectionId, event: MouseEvent) => {
     event.preventDefault();
-    setTip(null);
-    if (!allowedSections.includes(sectionId)) return;
-    setActiveSection(sectionId);
+    if (!allowed.includes(section)) return;
+    setActiveSection(section);
     pushAppUrl({
       view: "dashboard",
-      section: sectionId,
-      eventId: sectionId === "events" ? undefined : selectedEventId || undefined,
+      section,
+      eventId: section === "events" ? undefined : selectedEventId || undefined,
     });
-    if (sectionId === "events" && typeof window !== "undefined") {
-      window.dispatchEvent(new Event("festra-events-reset"));
-    }
+    if (section === "events") window.dispatchEvent(new Event("festra-events-reset"));
   };
 
-  const accountDetail = isVol
-    ? `Volunteer, ${getRoleDisplayLabel(currentUser)}`
-    : stationMeta.label;
-  const defaultSection = getDefaultSectionForUser(currentUser, station.role);
-  const accountName = currentUser?.name || "Organizer";
-
-  const showTip = (label: string, target: HTMLElement) => {
-    if (expanded) return;
-    const box = target.getBoundingClientRect();
-    setTip({ label, top: box.top + box.height / 2, left: box.right + 10 });
+  const pickEvent = (id: string) => {
+    setSelectedEventId(id);
+    pushAppUrl({ view: "dashboard", section: activeSection, eventId: id || undefined });
   };
-  const tipHandlers = (label: string) => ({
-    onMouseEnter: (e: MouseEvent<HTMLAnchorElement>) => showTip(label, e.currentTarget),
-    onMouseLeave: () => setTip(null),
-    onFocus: (e: React.FocusEvent<HTMLAnchorElement>) => showTip(label, e.currentTarget),
-    onBlur: () => setTip(null),
-  });
 
   return (
     <aside
       aria-label="Organizer workspace navigation"
-      className={`hidden md:flex shrink-0 sticky top-[57px] h-[calc(100dvh-57px)] self-start flex-col bg-blue-900 text-blue-100 print:hidden ${
-        expanded ? "w-60" : "w-[68px]"
-      }`}
+      className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 flex-col self-start border-r border-slate-200 bg-[#fafbfb] md:flex print:hidden"
     >
-      <div className={`flex items-center gap-2 p-3 ${expanded ? "" : "justify-center"}`}>
-        {expanded && (
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Find a page</span>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-blue-300" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a page"
-              className="h-9 w-full rounded-md border border-blue-700 bg-blue-950 pl-8 pr-2 text-sm text-white placeholder:text-blue-300 focus-visible:outline-amber-400"
-            />
-          </label>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            setExpanded((v) => !v);
-            setQuery("");
-            setTip(null);
-          }}
-          aria-label={expanded ? "Collapse navigation" : "Expand navigation"}
-          aria-expanded={expanded}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-blue-200 hover:bg-blue-800 hover:text-white focus-visible:outline-amber-400"
-        >
-          {expanded ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}
-        </button>
+      <div className="px-4 pb-4 pt-5">
+        <a href="#" aria-label="Festra, first page" onClick={(e) => go(getDefaultSectionForUser(currentUser, station.role), e)} className="inline-block rounded-md">
+          <FestraWordmark />
+        </a>
+
+        <div className="mt-5 flex gap-1.5">
+          <div className="relative min-w-0 flex-1">
+            <select
+              aria-label="Event"
+              value={selectedEventId}
+              onChange={(e) => pickEvent(e.target.value)}
+              disabled={myEvents.length === 0}
+              className="h-10 w-full appearance-none truncate rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-sm font-semibold text-slate-900 hover:border-slate-300 disabled:text-slate-600"
+            >
+              {myEvents.length === 0 ? (
+                <option value="">No events yet</option>
+              ) : (
+                myEvents.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title}
+                  </option>
+                ))
+              )}
+            </select>
+            <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-slate-500" />
+          </div>
+          {canManageEvents && onOpenCreateEvent && (
+            <button
+              type="button"
+              onClick={onOpenCreateEvent}
+              aria-label="New event"
+              title="New event"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:text-slate-900"
+            >
+              <Plus className="h-[18px] w-[18px]" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <nav aria-label="Workspace pages" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
+      <nav aria-label="Workspace pages" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 pb-4">
         {groups.map((group) => (
           <div key={group.label}>
-            {expanded && <div className="px-2.5 pb-1 text-xs text-blue-300">{group.label}</div>}
+            <div className="px-2.5 pb-1.5 text-xs text-slate-600">{group.label}</div>
             <ul className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = activeSection === item.id;
+              {group.items.map(({ id, label, icon: Icon }) => {
+                const active = activeSection === id;
                 return (
-                  <li key={item.id}>
+                  <li key={id}>
                     <a
-                      href={`#${item.id}`}
-                      aria-label={item.label}
+                      href={`#${id}`}
                       aria-current={active ? "page" : undefined}
-                      onClick={(e) => handleNavigate(item.id, e)}
-                      {...tipHandlers(item.label)}
-                      className={`flex h-9 items-center gap-3 rounded-md px-2.5 text-sm focus-visible:outline-amber-400 [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:shrink-0 ${
-                        expanded ? "" : "justify-center"
-                      } ${
+                      onClick={(e) => go(id, e)}
+                      className={`flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-100 ${
                         active
-                          ? "bg-amber-400 font-semibold text-slate-900"
-                          : "text-blue-100 hover:bg-blue-800 hover:text-white"
+                          ? "bg-slate-200/70 font-semibold text-slate-900"
+                          : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                       }`}
                     >
-                      {item.icon}
-                      {expanded && <span className="truncate">{item.label}</span>}
+                      <Icon
+                        className={`h-[17px] w-[17px] shrink-0 ${active ? "text-blue-600" : "text-slate-500"}`}
+                        strokeWidth={1.75}
+                      />
+                      <span className="truncate">{label}</span>
                     </a>
                   </li>
                 );
@@ -218,42 +128,43 @@ export const OrganizerSideNav: React.FC = () => {
             </ul>
           </div>
         ))}
-        {groups.length === 0 && (
-          <p className="px-2.5 text-sm text-blue-200">No page matches &quot;{query}&quot;.</p>
+        {canManageEvents && onOpenQrModal && myEvents.length > 0 && (
+          <button
+            type="button"
+            onClick={onOpenQrModal}
+            className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+          >
+            <QrCode className="h-[17px] w-[17px] shrink-0 text-slate-500" strokeWidth={1.75} />
+            Registration QR
+          </button>
         )}
       </nav>
 
-      <a
-        href={`#${defaultSection}`}
-        aria-label={`${accountName}, ${accountDetail}`}
-        onClick={(e) => handleNavigate(defaultSection, e)}
-        {...tipHandlers(accountName)}
-        className={`flex items-center gap-3 border-t border-blue-800 p-3 hover:bg-blue-800 focus-visible:outline-amber-400 ${
-          expanded ? "" : "justify-center"
-        }`}
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-900">
-          {getInitials(currentUser?.name)}
-        </span>
-        {expanded && (
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-semibold text-white">{accountName}</span>
-            <span className="block truncate text-xs text-blue-200">{accountDetail}</span>
-          </span>
-        )}
-      </a>
-
-      {tip &&
-        createPortal(
-          <div
-            role="tooltip"
-            style={{ top: tip.top, left: tip.left }}
-            className="pointer-events-none fixed z-50 -translate-y-1/2 rounded-md bg-slate-900 px-2.5 py-1.5 text-sm text-white shadow-lg"
-          >
-            {tip.label}
-          </div>,
-          document.body
-        )}
+      <div className="space-y-4 border-t border-slate-200 p-4">
+        {!isVol && <StationControl />}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900">{currentUser?.name || "Organiser"}</p>
+            <p className="truncate text-xs text-slate-600">
+              {isVol ? getRoleDisplayLabel(currentUser) : currentUser?.institution}
+            </p>
+          </div>
+          {!station.locked && (
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                pushAppUrl({ view: "landing" });
+              }}
+              aria-label="Log out"
+              title="Log out"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+            >
+              <LogOut className="h-[17px] w-[17px]" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+      </div>
     </aside>
   );
 };

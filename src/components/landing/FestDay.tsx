@@ -1,17 +1,49 @@
-import React from "react";
+"use client";
+
+import React, { useRef } from "react";
+import { motion, useScroll } from "framer-motion";
+import { CountTo, useReducedMotion, useSeen } from "./motion";
 import { VOLUNTEER_ROLE_PRESETS } from "@/lib/permissions";
 import type { VolunteerPermission, VolunteerRoleId } from "@/types";
 
-const Step: React.FC<{ title: string; text: string; children: React.ReactNode }> = ({ title, text, children }) => (
-  <li className="relative grid gap-6 border-l-2 border-dashed border-slate-400 pb-16 pl-7 last:pb-0 sm:pl-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:pb-24">
-    <span aria-hidden="true" className="absolute -left-[11px] top-1.5 h-5 w-5 rounded-full border-2 border-slate-900 bg-amber-400" />
-    <div>
-      <h3 className="text-2xl font-bold leading-tight sm:text-3xl">{title}</h3>
-      <p className="mt-3 max-w-[46ch] text-lg text-slate-700">{text}</p>
+const Step: React.FC<{ title: string; text: string; children: (seen: boolean) => React.ReactNode }> = ({ title, text, children }) => {
+  const [ref, seen] = useSeen<HTMLLIElement>(0.45);
+  return (
+    <li ref={ref} className="relative grid gap-6 pb-16 pl-7 last:pb-0 sm:pl-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16 lg:pb-24">
+      <span
+        aria-hidden="true"
+        className={`absolute -left-[10px] top-1.5 h-5 w-5 rounded-full border-2 border-slate-900 transition-colors duration-300 ${
+          seen ? "bg-amber-400" : "bg-white"
+        }`}
+      />
+      <div>
+        <h3 className="text-2xl font-bold leading-tight sm:text-3xl">{title}</h3>
+        <p className="mt-3 max-w-[46ch] text-lg text-slate-700">{text}</p>
+      </div>
+      <div className="min-w-0">{children(seen)}</div>
+    </li>
+  );
+};
+
+/** The dashed route is always there. The solid line follows the reader down it. */
+const Route: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLOListElement>(null);
+  const still = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.6", "end 0.6"] });
+  return (
+    <div className="relative mt-14 ml-3 sm:mt-20">
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 border-l-2 border-dashed border-slate-400" />
+      <motion.span
+        aria-hidden="true"
+        style={{ scaleY: still ? 1 : scrollYProgress }}
+        className="absolute inset-y-0 left-0 w-[2px] origin-top bg-slate-900"
+      />
+      <ol ref={ref} className="relative">
+        {children}
+      </ol>
     </div>
-    <div className="min-w-0">{children}</div>
-  </li>
-);
+  );
+};
 
 const SQUADS = [
   { name: "Team Kaveri", college: "Civil block", present: "4 of 4" },
@@ -28,18 +60,22 @@ const MARKS = [
 
 export const FestDay: React.FC = () => (
   <section id="fest-day" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-16 sm:px-8 sm:py-28">
-    <h2 className="type-display max-w-4xl text-4xl sm:text-5xl">Follow the pass through the day</h2>
+    <h2 className="type-display max-w-4xl text-4xl sm:text-6xl">Follow the pass through the day</h2>
     <p className="mt-5 max-w-[56ch] text-lg text-slate-700">
-      Nobody types the same name twice. The names and marks below are made up to show how it works.
+      One squad at one fest, from the gate to the paperwork. The names and marks are made up.
     </p>
 
-    <ol className="mt-14 pl-3 sm:mt-20">
+    <Route>
       <Step
         title="The gate opens"
         text="A volunteer scans one QR code and the whole squad is marked present. If a member is late, take them off the list with a tap."
       >
+        {(seen) => (
         <div className="overflow-hidden rounded-2xl border border-slate-300">
-          <p className="bg-emerald-600 px-5 py-4 text-lg font-semibold text-white">Team Kaveri, all 4 present</p>
+          <p className="relative overflow-hidden px-5 py-4 text-lg font-semibold text-white">
+              <span aria-hidden="true" className={`landing-wipe absolute inset-0 bg-emerald-600 ${seen ? "is-in" : ""}`} />
+              <span className="relative">Team Kaveri, all 4 present</span>
+            </p>
           <ul className="divide-y divide-slate-200 px-5">
             {SQUADS.map((s) => (
               <li key={s.name} className="flex items-baseline justify-between gap-4 py-3.5 text-base">
@@ -49,23 +85,27 @@ export const FestDay: React.FC = () => (
             ))}
           </ul>
         </div>
+        )}
       </Step>
 
       <Step
         title="Lunch, and the Wi-Fi is gone"
         text="Each desk keeps its own count, so lunch does not depend on the gate. Without a connection, scans wait on the phone and are sent later."
       >
+        {(seen) => (
         <div className="rounded-2xl bg-slate-900 p-6 text-white sm:p-8">
-          <p className="type-display text-6xl text-amber-400 sm:text-7xl">14</p>
+          <p className="type-display text-6xl text-amber-400 sm:text-7xl"><CountTo to={14} run={seen} /></p>
           <p className="mt-3 text-xl font-semibold">scans saved on this phone</p>
           <p className="mt-1 text-base text-slate-300">They are sent when the connection returns.</p>
         </div>
+        )}
       </Step>
 
       <Step
         title="Judging, without the luck of the panel"
         text="A 7 from a strict judge can mean more than an 8 from a generous one. Festra compares each mark with that judge's own range before it ranks the squads."
       >
+        {(seen) => (
         <table className="w-full text-left text-base">
           <thead className="text-sm text-slate-600">
             <tr className="border-b border-slate-900">
@@ -82,38 +122,45 @@ export const FestDay: React.FC = () => (
                   <span className="block text-sm font-normal text-slate-600">{m.judge}</span>
                 </th>
                 <td className="py-3.5 text-right align-top tabular-nums">{m.raw}</td>
-                <td className="py-3.5 text-right align-top text-xl font-bold tabular-nums">{m.balanced}</td>
+                <td className="py-3.5 text-right align-top text-xl font-bold tabular-nums"><CountTo to={m.balanced} run={seen} ms={1100} /></td>
               </tr>
             ))}
           </tbody>
         </table>
+        )}
       </Step>
 
       <Step
         title="Certificates before everyone leaves"
         text="Issue one to every participant and to the winners. Each has a QR code that opens a public page, so a recruiter can check that it is real."
       >
+        {(seen) => (
         <div className="border-[10px] border-blue-600 bg-white p-6 text-center sm:p-10">
           <p className="text-base text-slate-700">This certifies that</p>
-          <p className="mt-2 text-4xl text-blue-900 [font-family:'Festra_Certificate'] sm:text-5xl">Ananya Iyer</p>
+          <p className="mt-2 text-4xl text-blue-900 [font-family:'Festra_Certificate'] sm:text-5xl">
+              <span className={`landing-write ${seen ? "is-in" : ""}`}>Ananya Iyer</span>
+            </p>
           <p className="mx-auto mt-3 max-w-xs text-base text-slate-700">
             took part in Hack the Monsoon with Team Kaveri
           </p>
         </div>
+        )}
       </Step>
 
       <Step
         title="Monday, the NAAC file"
         text="Attendance, colleges, winners and mentor support are already recorded. Festra lays them out for Criteria 3.3.2 and 5.3.3, ready to edit, print and sign."
       >
+        {(_seen) => (
         <ol className="list-decimal space-y-3 border-t-4 border-slate-900 pl-6 pt-5 text-lg marker:text-slate-500">
-          <li>Event schedule and governance</li>
-          <li>NAAC parameters mapped</li>
-          <li>Participation, attendance and outcomes</li>
-          <li>Attendance by institution</li>
+          <li>Event details</li>
+          <li>NAAC criteria covered</li>
+          <li>Participation and attendance</li>
+          <li>Participation by college</li>
         </ol>
+        )}
       </Step>
-    </ol>
+    </Route>
   </section>
 );
 

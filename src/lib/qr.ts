@@ -144,7 +144,7 @@ export type GateScanResult =
     };
 
 /**
- * Pure offline gate check-in evaluator used by GateScannerModal and unit tests.
+ * Pure offline gate check-in evaluator used by unit tests.
  */
 export function evaluateGateScan(
   rawPayload: string,

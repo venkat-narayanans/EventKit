@@ -1,41 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { PassTear } from "@/components/PassTear";
 import { QrMatrix } from "@/components/QrMatrix";
-
-const DESKS = ["Gate", "Lunch", "Swag kit", "Judging", "Certificate"] as const;
-type Desk = (typeof DESKS)[number];
+import { DESKS, type useFestRun } from "./useFestRun";
 
 /** A sample pass the visitor can scan at each desk. A second scan is refused, as in the product. */
-export const PassDemo: React.FC = () => {
-  const [stamped, setStamped] = useState<Desk[]>(["Gate"]);
-  const [message, setMessage] = useState("Squad of 4 checked in at the gate.");
-  const [refused, setRefused] = useState(false);
-
-  const scan = (desk: Desk) => {
-    if (stamped.includes(desk)) {
-      setRefused(true);
-      setMessage(`Already used at ${desk.toLowerCase()}. It counts once.`);
-      return;
-    }
-    setRefused(false);
-    setStamped((prev) => [...prev, desk]);
-    setMessage(`${desk} recorded for the squad.`);
-  };
+export const PassDemo: React.FC<{ run: ReturnType<typeof useFestRun> }> = ({ run }) => {
+  const { stamped, message, refused, scans, scan, reset } = run;
 
   return (
-    <div className="rounded-3xl bg-amber-400 p-4 sm:p-10">
-      <div className="mx-auto w-full max-w-[26rem]">
-      <div className="drop-shadow-[0_8px_16px_rgb(87_52_11/0.16)]">
+    <div className="mx-auto w-full max-w-[26rem] lg:mx-0 lg:justify-self-end">
+      <div className="drop-shadow-[0_18px_24px_rgb(87_52_11/0.28)]">
         <div className="overflow-hidden rounded-2xl bg-white">
           <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
             <div>
               <p className="text-sm text-slate-600">Sample pass</p>
-              <p className="mt-1 text-2xl font-bold leading-tight">Team Kaveri</p>
+              <p className="mt-1 text-2xl font-bold leading-tight [font-stretch:115%]">Team Kaveri</p>
               <p className="mt-1 text-base text-slate-700">Hack the Monsoon</p>
             </div>
-            <QrMatrix value="FESTRA sample pass" size={104} fgColor="#132126" ariaLabel="Sample QR code" />
+            <div className="relative">
+              <QrMatrix value="FESTRA sample pass" size={104} fgColor="#132126" ariaLabel="Sample QR code" />
+              {scans > 0 && <span key={scans} aria-hidden="true" className="landing-scan" />}
+            </div>
           </div>
           <dl className="grid grid-cols-2 gap-4 px-5 pb-7 pt-5 text-base sm:px-6">
             <div>
@@ -78,7 +65,7 @@ export const PassDemo: React.FC = () => {
             key={desk}
             type="button"
             onClick={() => scan(desk)}
-            className="h-11 rounded-md border border-slate-900 px-3.5 text-base hover:bg-amber-300 active:bg-amber-200"
+            className="h-11 rounded-md border border-slate-900 px-3.5 text-base transition-[background-color,transform] duration-150 hover:bg-amber-300 active:scale-[0.97] active:bg-amber-200"
           >
             {desk}
           </button>
@@ -86,8 +73,12 @@ export const PassDemo: React.FC = () => {
       </div>
       <p role="status" className={`mt-3 text-base ${refused ? "font-semibold" : ""}`}>
         {message}
+        {stamped.length === DESKS.length && (
+          <button type="button" onClick={reset} className="ml-2 underline underline-offset-4 hover:no-underline">
+            Try it yourself
+          </button>
+        )}
       </p>
-      </div>
     </div>
   );
 };

@@ -5,7 +5,6 @@ import { useStore } from "@/lib/store";
 import { Event, RegisteredTeam, TeamMember } from "@/types";
 import {
   X,
-  UserPlus,
   Plus,
   Trash2,
   CheckCircle2,
@@ -73,7 +72,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
         id: "m1",
         name: leaderName.trim(),
         email: leaderEmail.trim(),
-        college: collegeName.trim() || "Walk-In Institution",
+        college: collegeName.trim() || "Walk-in",
         role: "lead",
         present: markPresentNow,
       },
@@ -85,7 +84,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           id: tm.id || `m${idx + 2}`,
           name: tm.name.trim(),
           email: tm.email.trim(),
-          college: collegeName.trim() || "Walk-In Institution",
+          college: collegeName.trim() || "Walk-in",
           role: "member",
           present: markPresentNow,
         });
@@ -98,7 +97,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
       teamName: teamName.trim(),
       leaderName: leaderName.trim(),
       leaderEmail: leaderEmail.trim(),
-      collegeName: collegeName.trim() || "Walk-In Institution",
+      collegeName: collegeName.trim() || "Walk-in",
       members,
       paymentStatus: event.isPaid ? paymentStatus : "free",
       utrNumber: event.isPaid && utrNumber.trim() ? utrNumber.trim() : undefined,
@@ -123,20 +122,20 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-2xl space-y-5 my-4 max-h-[92dvh] overflow-y-auto"
+        className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5 my-4 max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-slate-100 pb-3">
           <div>
-            <div className="text-xs font-bold text-blue-600">
+            <div className="text-xs font-semibold text-blue-600">
               {event.title}
             </div>
-            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 mt-0.5">
-              <span>On-Spot Registration</span>
+            <h2 className="font-semibold tracking-tight text-2xl text-slate-900 mt-0.5">
+              <span>Add a walk-in</span>
             </h2>
           </div>
 
@@ -151,7 +150,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
 
         {typeof navigator !== "undefined" && navigator.onLine === false && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900">
-            Offline Mode: Walk-in registration &amp; check-in are saved locally and will sync automatically when Wi-Fi returns.
+            You are offline. This is saved on the device and sent when the connection returns.
           </div>
         )}
 
@@ -159,16 +158,16 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           <div className="space-y-4">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
               <CheckCircle2 className="h-9 w-9 text-emerald-600 mx-auto" />
-              <h3 className="font-extrabold tracking-tight text-2xl text-emerald-950">
-                Participant Registered!
+              <h3 className="font-semibold tracking-tight text-2xl text-emerald-950">
+                Registered
               </h3>
               <p className="text-xs sm:text-sm text-emerald-800">
                 <strong>{createdTeam.teamName}</strong> has been added to{" "}
                 <strong>{event.title}</strong>
-                {markPresentNow ? " and marked Present." : "."}
+                {markPresentNow ? " and marked present." : "."}
               </p>
-              <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-4 py-2 text-sm font-bold text-blue-700 tabular-nums mt-1">
-                <Ticket className="h-4 w-4 text-emerald-600" />
+              <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-4 py-2 text-sm font-semibold text-blue-700 tabular-nums mt-1">
+                <Ticket className="h-4 w-4 text-slate-500" />
                 <span>{createdTeam.ticketId}</span>
               </div>
             </div>
@@ -177,14 +176,14 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
               <button
                 type="button"
                 onClick={handleResetAndAddAnother}
-                className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs sm:text-sm font-bold text-blue-700 hover:bg-blue-100"
+                className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs sm:text-sm font-semibold text-blue-700 hover:bg-blue-100"
               >
-                + Register Another Squad
+                Add another
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl bg-blue-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700"
+                className="rounded-xl bg-slate-900 px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700"
               >
                 Done
               </button>
@@ -194,35 +193,35 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
             <div>
               <label className="font-semibold text-slate-700 block">
-                Squad / Participant Team Name
+                Squad name
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Alpha Squad (or individual participant name)"
+                placeholder="Team Kaveri"
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="font-semibold text-slate-700 block">
-                  Lead Participant Name
+                  Team lead
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Full Name"
+                  placeholder="Full name"
                   value={leaderName}
                   onChange={(e) => setLeaderName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="font-semibold text-slate-700 block">
-                  Lead Email Address
+                  Email
                 </label>
                 <input
                   type="email"
@@ -230,22 +229,22 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                   placeholder="participant@college.edu"
                   value={leaderEmail}
                   onChange={(e) => setLeaderEmail(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
               <label className="font-semibold text-slate-700 block">
-                Institution / College
+                College
               </label>
               <input
                 type="text"
                 required
-                placeholder="College or Institution Name"
+                placeholder="College name"
                 value={collegeName}
                 onChange={(e) => setCollegeName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
@@ -253,16 +252,16 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
               <div className="space-y-2 border-t border-slate-100 pt-3">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-700 text-xs">
-                    Additional Members ({teammates.length + 1} / {event.teamSizeMax} max)
+                    Other members ({teammates.length + 1} / {event.teamSizeMax} max)
                   </span>
                   {teammates.length < event.teamSizeMax - 1 && (
                     <button
                       type="button"
                       onClick={handleAddMember}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Add Member</span>
+                      <span>Add member</span>
                     </button>
                   )}
                 </div>
@@ -271,17 +270,17 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                   <div key={tm.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                     <input
                       type="text"
-                      placeholder={`Member ${idx + 2} Name`}
+                      placeholder={`Member ${idx + 2} name`}
                       value={tm.name}
                       onChange={(e) => handleUpdateMember(idx, "name", e.target.value)}
-                      className="sm:col-span-5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
+                      className="sm:col-span-5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <input
                       type="email"
                       placeholder="Email (optional)"
                       value={tm.email}
                       onChange={(e) => handleUpdateMember(idx, "email", e.target.value)}
-                      className="sm:col-span-6 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
+                      className="sm:col-span-6 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -299,30 +298,30 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                   <label className="font-semibold text-slate-700 block">
-                    Desk Payment Status
+                    Payment
                   </label>
                   <select
                     value={paymentStatus}
                     onChange={(e) =>
                       setPaymentStatus(e.target.value as "free" | "verified" | "pending")
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
                   >
-                    <option value="verified">Paid On-Spot (Verified)</option>
-                    <option value="pending">Payment Pending</option>
-                    <option value="free">Fee Waived</option>
+                    <option value="verified">Paid</option>
+                    <option value="pending">Not paid yet</option>
+                    <option value="free">No fee</option>
                   </select>
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block">
-                    Cash Receipt / UPI Ref (Optional)
+                    Receipt or UPI reference (optional)
                   </label>
                   <input
                     type="text"
                     placeholder="e.g. DESK-104 or UTR"
                     value={utrNumber}
                     onChange={(e) => setUtrNumber(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
                 </div>
               </div>
@@ -335,7 +334,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                 onChange={(e) => setMarkPresentNow(e.target.checked)}
                 className="h-4 w-4 rounded accent-emerald-600"
               />
-              <span>Mark all members Present immediately upon on-spot registration</span>
+              <span>Mark everyone present now</span>
             </label>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -348,9 +347,9 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-blue-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
+                className="rounded-xl bg-slate-900 px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 transition "
               >
-                Register Participant
+                Register
               </button>
             </div>
           </form>

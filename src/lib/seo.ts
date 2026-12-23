@@ -4,9 +4,9 @@ export const SITE_URL = (
 
 export const SITE_NAME = "FESTRA";
 export const SITE_FULL_TITLE =
-  "FESTRA — Campus Event Operations & Hackathon Platform";
+  "Festra: event software for college fests and hackathons";
 export const SITE_DESCRIPTION =
-  "The unified operating system for college hackathons, technical symposiums, and paper presentations. Printable QR entrance posters, offline gate check-in, Git commit verification, Gaussian Z-score judging, bulk certificates, and NAAC IQAC dossiers.";
+  "Festra runs college fests and hackathons. Students register and get a QR pass, volunteers scan it at every desk, and results, certificates and the NAAC report come from the same record.";
 
 export interface BreadcrumbItem {
   label: string;

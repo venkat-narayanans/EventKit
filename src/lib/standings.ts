@@ -41,7 +41,7 @@ export function buildEventStandings(
     return {
       teamId: row.teamId,
       teamName: row.teamName,
-      projectTitle: submission?.problemStatement || `${row.teamName} — Verified Project`,
+      projectTitle: submission?.problemStatement || "No project handed in",
       memberCount: team?.members?.length || 1,
       collegeName: team?.collegeName || "Participant Institution",
       judgeCount: row.judgeCount,

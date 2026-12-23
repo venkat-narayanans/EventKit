@@ -9,12 +9,12 @@ import { newId } from "./ids";
 import { verifyTicketQrPayload } from "./qr";
 
 export const CHECKPOINT_TYPE_LABELS: Record<CheckpointType, string> = {
-  entry: "Gate Entry",
-  meal: "Meal / Refreshment",
-  swag: "Swag & Kit",
-  mentor: "Mentor Session",
-  hardware: "Hardware Desk",
-  custom: "Custom Checkpoint",
+  entry: "Entry",
+  meal: "Meal",
+  swag: "Swag",
+  mentor: "Mentor session",
+  hardware: "Hardware desk",
+  custom: "Other",
 };
 
 export interface CheckpointScanEvaluation {
@@ -85,7 +85,7 @@ export function evaluateCheckpointScan(params: {
     return {
       status: "inactive",
       checkpoint,
-      message: `Checkpoint "${checkpoint.name}" is currently paused by the organizer.`,
+      message: `${checkpoint.name} is paused.`,
     };
   }
 
@@ -94,7 +94,7 @@ export function evaluateCheckpointScan(params: {
     return {
       status: "invalid",
       checkpoint,
-      message: parsed.reason || "Invalid or tampered QR ticket.",
+      message: parsed.reason || "This QR code is not a Festra pass.",
     };
   }
 
@@ -102,7 +102,7 @@ export function evaluateCheckpointScan(params: {
     return {
       status: "invalid",
       checkpoint,
-      message: "Wrong event: this admit pass belongs to a different event.",
+      message: "This pass is for a different event.",
     };
   }
 
@@ -116,7 +116,7 @@ export function evaluateCheckpointScan(params: {
     return {
       status: "invalid",
       checkpoint,
-      message: `No registered squad found matching "${parsed.ticketId || rawPayload.trim()}" for this event.`,
+      message: `No squad in this event has that pass number.`,
     };
   }
 
@@ -125,7 +125,7 @@ export function evaluateCheckpointScan(params: {
       status: "payment_pending",
       team: matched,
       checkpoint,
-      message: `${matched.teamName} has an unverified fee payment and cannot claim "${checkpoint.name}" yet.`,
+      message: `Confirm the payment for ${matched.teamName} first.`,
     };
   }
 
@@ -146,9 +146,9 @@ export function evaluateCheckpointScan(params: {
       team: matched,
       checkpoint,
       previousScannedAt: latest.scannedAt,
-      message: `Already Claimed: ${matched.teamName} scanned at ${checkpoint.name} on ${new Date(
+      message: `Scanned at ${checkpoint.name} on ${new Date(
         latest.scannedAt
-      ).toLocaleString()}.`,
+      ).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}. It counts once.`,
     };
   }
 
@@ -170,7 +170,7 @@ export function evaluateCheckpointScan(params: {
     team: matched,
     checkpoint,
     scanRecord,
-    message: `${matched.teamName} verified for ${checkpoint.name}.`,
+    message: `Checked in at ${checkpoint.name}.`,
   };
 }
 

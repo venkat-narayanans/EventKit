@@ -6,9 +6,9 @@ import { ContactFormClient } from "@/components/ContactFormClient";
 import { Mail, ShieldCheck, Building2 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Contact Us",
+  title: "Contact",
   description:
-    "Contact the FESTRA team for institutional university licenses, hackathon onboarding, NAAC dossier questions, or technical support.",
+    "Ask the Festra team about using it at your college, or get help with an event.",
   alternates: {
     canonical: "/contact",
   },
@@ -43,35 +43,35 @@ export default function ContactPage() {
         <Breadcrumbs
           items={[
             { label: "Home", href: "/" },
-            { label: "Contact Us", href: "/contact" },
+            { label: "Contact", href: "/contact" },
           ]}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-5 space-y-5">
             <h1 className="font-extrabold tracking-tight text-3xl sm:text-5xl text-blue-950 leading-none">
-              Contact Our Team
+              Contact us
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Planning a multi-track technical symposium, university-wide hackathon, or need custom NAAC IQAC formatting? Send us a message directly below.
+              Tell us about your event, or what is not working. Use the form below.
             </p>
 
             <div className="space-y-3 pt-2 text-xs">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-start gap-3">
                 <Building2 className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-slate-900">Campus Onboarding</div>
+                  <div className="font-bold text-slate-900">Getting started</div>
                   <div className="text-slate-500 mt-0.5">
-                    Workspace setup for universities, IEEE student chapters, and technical councils.
+                    Help with setting up your college and first event.
                   </div>
                 </div>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-start gap-3">
                 <ShieldCheck className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-slate-900">Fest-Day Priority Help</div>
+                  <div className="font-bold text-slate-900">During your fest</div>
                   <div className="text-slate-500 mt-0.5">
-                    Guidance on offline QR gate scanning, bulk certificate dispatch, and Z-score judging.
+                    Help with check-in, certificates and judging.
                   </div>
                 </div>
               </div>

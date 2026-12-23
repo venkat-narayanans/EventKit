@@ -11,7 +11,10 @@ import {
 } from "@/lib/authClient";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { FestraWordmark } from "@/components/FestraMark";
+import { AnimatePresence, motion } from "framer-motion";
 import { PassDemo } from "./PassDemo";
+import { useFestRun } from "./useFestRun";
+import { WhatItDoes } from "./WhatItDoes";
 import { DeskAccess, FestDay } from "./FestDay";
 
 const FAQ_ITEMS = [
@@ -319,6 +322,7 @@ export const LandingPage: React.FC = () => {
     }
   };
 
+  const run = useFestRun();
   const asParticipant = authRole === "participant";
   const chooseRole = (role: "organizer" | "participant") => {
     setAuthRole(role);
@@ -330,8 +334,8 @@ export const LandingPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-white font-sans text-slate-900">
-      <div>
+    <div className="landing min-h-screen overflow-x-clip bg-white text-slate-900">
+      <div className="bg-amber-400">
         <header className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
           <button
             type="button"
@@ -341,16 +345,19 @@ export const LandingPage: React.FC = () => {
             <FestraWordmark />
           </button>
           <nav aria-label="Main" className="flex items-center gap-1 text-base sm:gap-2">
-            <a href="#fest-day" className="hidden rounded-md px-3 py-2 hover:bg-slate-100 lg:block">
+            <a href="#what" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
+              What it does
+            </a>
+            <a href="#fest-day" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
               The fest day
             </a>
-            <a href="#roles" className="hidden rounded-md px-3 py-2 hover:bg-slate-100 lg:block">
+            <a href="#roles" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
               Volunteer desks
             </a>
-            <a href="#faq" className="hidden rounded-md px-3 py-2 hover:bg-slate-100 lg:block">
+            <a href="#faq" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
               Questions
             </a>
-            <button type="button" onClick={openPortal} className="hidden rounded-md px-3 py-2 hover:bg-slate-100 sm:block">
+            <button type="button" onClick={openPortal} className="hidden rounded-md px-3 py-2 hover:bg-amber-300 sm:block">
               Student portal
             </button>
             <button
@@ -363,14 +370,32 @@ export const LandingPage: React.FC = () => {
           </nav>
         </header>
 
-        <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:pb-24 lg:pt-12">
+        <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-16 lg:pb-24 lg:pt-12">
           <div>
-            <h1 className="type-display text-[clamp(2.75rem,6.2vw,5.25rem)]">
-              One pass runs the whole fest
+            <h1 className="type-display text-[clamp(2.75rem,7.2vw,6.25rem)]">
+              <span className="sr-only">One pass runs the whole fest</span>
+              <span aria-hidden="true">
+                <span className="block">One pass</span>
+                <span className="block">runs the</span>
+                <span className="landing-line block">
+                  <AnimatePresence initial={false} mode="popLayout">
+                    <motion.span
+                      key={run.word}
+                      className="block whitespace-nowrap"
+                      initial={{ y: "105%" }}
+                      animate={{ y: 0 }}
+                      exit={{ y: "-105%" }}
+                      transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
+                    >
+                      {run.word}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+              </span>
             </h1>
-            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-slate-700 sm:text-xl">
-              Festra gives every squad a QR pass. Scan it at the gate, at lunch and at the swag desk.
-              The same record carries on into judging, certificates and your NAAC report.
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed sm:text-xl">
+              Festra is event software for colleges. Students register and get a QR pass, volunteers scan it
+              at every desk, and your results, certificates and NAAC report come from the same record.
             </p>
 
             <form onSubmit={handleHeroQuickSubmit} className="mt-8 max-w-[34rem]">
@@ -386,7 +411,7 @@ export const LandingPage: React.FC = () => {
                   placeholder="coordinator@college.edu"
                   value={heroQuickEmail}
                   onChange={(e) => setHeroQuickEmail(e.target.value)}
-                  className="h-12 min-w-0 rounded-md border border-slate-400 sm:flex-1 bg-white px-4 text-base placeholder:text-slate-500"
+                  className="h-12 min-w-0 rounded-md border border-slate-900 sm:flex-1 bg-white px-4 text-base placeholder:text-slate-500"
                 />
                 <button
                   type="submit"
@@ -401,10 +426,11 @@ export const LandingPage: React.FC = () => {
             </button>
           </div>
 
-          <PassDemo />
+          <PassDemo run={run} />
         </section>
       </div>
 
+      <WhatItDoes />
       <FestDay />
       <DeskAccess />
 
@@ -543,10 +569,10 @@ export const LandingPage: React.FC = () => {
         <h2 className="type-display text-4xl sm:text-5xl">Questions organisers ask</h2>
         <div className="divide-y divide-slate-300 border-y border-slate-300">
           {FAQ_ITEMS.map((item) => (
-            <details key={item.q} className="group">
+            <details key={item.q} className="landing-faq group">
               <summary className="flex cursor-pointer list-none items-baseline justify-between gap-6 py-5 text-lg font-semibold hover:text-blue-600 [&::-webkit-details-marker]:hidden">
                 {item.q}
-                <span aria-hidden="true" className="text-2xl font-normal leading-none text-blue-600 group-open:rotate-45">
+                <span aria-hidden="true" className="text-2xl font-normal leading-none text-blue-600 transition-transform duration-200 group-open:rotate-45">
                   +
                 </span>
               </summary>

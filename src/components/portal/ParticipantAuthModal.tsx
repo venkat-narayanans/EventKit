@@ -40,7 +40,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
     try {
       const res = await startGoogleOAuth("participant");
       if (!res.ok) {
-        setError(res.error || "Could not start Google Sign-In.");
+        setError(res.error || "Google sign-in did not open. Please try again.");
       }
     } finally {
       setIsGoogleLoading(false);
@@ -72,7 +72,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
       };
 
       if (!res.ok || !data.ok || !data.participant) {
-        setError(data.error || "Authentication failed.");
+        setError(data.error || "That did not work. Check your email and password.");
         return;
       }
 
@@ -91,7 +91,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
       setParticipantSession(data.participant, data.teams || [], data.submissions || []);
       onClose();
     } catch {
-      setError("Network error while connecting to participant auth server.");
+      setError("The server cannot be reached. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -109,10 +109,10 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
         <div className="flex items-start justify-between border-b border-slate-100 pb-3">
           <div>
             <div className="text-xs font-bold text-blue-600">
-              Free Participant Account
+              Student account
             </div>
             <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 mt-0.5">
-              {tab === "signup" ? "Create Participant Account" : "Participant Log In"}
+              {tab === "signup" ? "Create your account" : "Log in"}
             </h2>
           </div>
           <button
@@ -135,7 +135,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
               tab === "signup" ? "bg-white text-blue-600 shadow-sm" : "hover:text-slate-900"
             }`}
           >
-            Create Account
+            Create account
           </button>
           <button
             type="button"
@@ -147,7 +147,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
               tab === "login" ? "bg-white text-blue-600 shadow-sm" : "hover:text-slate-900"
             }`}
           >
-            Log In
+            Log in
           </button>
         </div>
 
@@ -183,7 +183,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="Your Full Name"
+                  placeholder="Your name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
@@ -193,12 +193,12 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
               <div>
                 <label className="font-semibold text-slate-700 flex items-center gap-1.5">
                   <Building className="h-3.5 w-3.5 text-blue-600" />
-                  <span>College / Institution</span>
+                  <span>College</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Your Institution Name"
+                  placeholder="Your college"
                   value={college}
                   onChange={(e) => setCollege(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
@@ -210,7 +210,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
           <div>
             <label className="font-semibold text-slate-700 flex items-center gap-1.5">
               <Mail className="h-3.5 w-3.5 text-blue-600" />
-              <span>Email Address</span>
+              <span>Email</span>
             </label>
             <input
               type="email"
@@ -233,7 +233,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
               minLength={tab === "signup" ? 8 : 6}
               placeholder={
                 tab === "signup"
-                  ? "Min 8 chars, include letter & number"
+                  ? "At least 8 characters, with a number"
                   : "Enter your password"
               }
               value={password}
@@ -250,14 +250,14 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             <span>
               {tab === "signup"
-                ? "Create Participant Account"
-                : "Log In to Submit Phases"}
+                ? "Create your account"
+                : "Log in"}
             </span>
           </button>
 
           <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 pt-1">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Submit deliverables &amp; links across every event phase.</span>
+            <span>You need an account to hand in your project.</span>
           </div>
         </form>
       </div>

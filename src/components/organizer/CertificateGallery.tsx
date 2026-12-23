@@ -140,8 +140,8 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     const sampleTitle = activeList[0]?.eventTitle || "Campus Event";
     setEmailSubject(
       activeTab === "winner"
-        ? `🏆 Congratulations! Your Official Winner Certificate — ${sampleTitle}`
-        : `Your Official Certificate of Participation — ${sampleTitle}`
+        ? `Your winner certificate for ${sampleTitle}`
+        : `Your certificate for ${sampleTitle}`
     );
     setSendProgress(0);
     setIsEmailModalOpen(true);
@@ -173,7 +173,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
         showToast(
           `Nothing was sent: email is not set up yet. ${
             result.readyCount ?? 0
-          } certificate(s) are ready. Use the Mail App button until then.`
+          } certificate(s) are ready. Use the Mail app button until then.`
         );
       } else {
         setSendProgress(100);
@@ -258,7 +258,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   const handleCopyAllEmails = () => {
     const emails = activeList.map((c) => c.recipient.email).join(", ");
     navigator.clipboard?.writeText(emails);
-    showToast(`Copied ${activeList.length} registered email addresses to clipboard!`);
+    showToast(`Copied ${activeList.length} email addresses.`);
   };
 
   const handleDownloadDispatchCsv = () => {
@@ -393,23 +393,23 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       )}
 
       {/* BATCH SWITCHER: PARTICIPATION CERTIFICATES vs WINNER CERTIFICATES */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-white p-2 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2 ">
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               onChangeTab("participation");
               setLightboxIndex(null);
             }}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
               activeTab === "participation"
-                ? "bg-blue-600 text-white shadow-sm"
-                : "text-slate-600 hover:bg-slate-100 hover:text-blue-950"
+                ? "bg-blue-600 text-white "
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <Users className="h-4 w-4" />
-            <span>Participation Certificates (Same Layout, Name Only)</span>
+            <span>Participation</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                 activeTab === "participation"
                   ? "bg-white/20 text-white"
                   : "bg-slate-100 text-slate-600"
@@ -424,16 +424,16 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               onChangeTab("winner");
               setLightboxIndex(null);
             }}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
               activeTab === "winner"
-                ? "bg-amber-500 text-slate-950 shadow-sm"
+                ? "bg-amber-500 text-slate-950 "
                 : "text-slate-600 hover:bg-amber-50 hover:text-amber-900"
             }`}
           >
             <Trophy className="h-4 w-4" />
-            <span>Winner Certificates (From Finalized Leaderboard)</span>
+            <span>Winners</span>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                 activeTab === "winner"
                   ? "bg-slate-950/15 text-slate-950"
                   : "bg-amber-100 text-amber-800"
@@ -449,13 +449,13 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
           className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Edit Sample Design</span>
+          <span>Edit design</span>
         </button>
       </div>
 
       {/* EMPTY STATE FOR WINNER TAB OR PARTICIPATION TAB */}
       {activeList.length === 0 ? (
-        <div className="rounded-3xl border border-blue-100 bg-white p-10 text-center space-y-4 shadow-sm">
+        <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center space-y-4 ">
           <div
             className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
               activeTab === "winner"
@@ -473,34 +473,31 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
           {activeTab === "winner" ? (
             <>
               <div className="space-y-1">
-                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950  tracking-wide">
+                <h3 className="font-semibold tracking-tight text-2xl text-slate-900">
                   {isLeaderboardFinalized
-                    ? "LEADERBOARD FINALIZED — GENERATE WINNER CERTIFICATES"
-                    : "FINALIZE LEADERBOARD FIRST TO GENERATE WINNER CERTIFICATES"}
+                    ? "No winner certificates yet"
+                    : "Make the results final first"}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                  Winner certificates automatically pull each winning squad&apos;s{" "}
-                  <strong>Place (#1, #2, #3)</strong>, <strong>Team Name</strong>,{" "}
-                  <strong>Project Title</strong>, and every member&apos;s{" "}
-                  <strong>Registered Email ID</strong> directly from the finalized Leaderboard.
+                  Each one shows the place, squad and project from the final results.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 {!isLeaderboardFinalized ? (
                   <button
                     onClick={onGoToLeaderboard}
-                    className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 shadow-sm"
+                    className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 "
                   >
                     <Lock className="h-4 w-4" />
-                    <span>Go to Leaderboard &amp; Finalize</span>
+                    <span>Go to results</span>
                   </button>
                 ) : (
                   <button
                     onClick={onGenerateWinners}
-                    className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-400 shadow-sm"
+                    className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-950 hover:bg-amber-400 "
                   >
                     <Trophy className="h-4 w-4" />
-                    <span>Generate Certificates for Winners</span>
+                    <span>Make winner certificates</span>
                   </button>
                 )}
               </div>
@@ -508,20 +505,20 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
           ) : (
             <>
               <div className="space-y-1">
-                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950  tracking-wide">
+                <h3 className="font-semibold tracking-tight text-2xl text-slate-900">
                   No participation certificates yet
                 </h3>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                  Every participant receives the exact same sample certificate design — with ONLY their student name and unique verification ID personalized.
+                  Everyone gets the same design with their own name and certificate number.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
                   onClick={onRegenerateParticipation}
-                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 "
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>Generate Participation Certificates Now</span>
+                  <span>Make certificates</span>
                 </button>
               </div>
             </>
@@ -531,7 +528,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
         <>
           {/* TOP BANNER WITH BULK EMAIL DISPATCH + PRINT ALL PDF */}
           <div
-            className={`rounded-2xl border p-5 sm:p-6 shadow-md ${
+            className={`rounded-2xl border p-5 sm:p-6 ${
               activeTab === "winner"
                 ? "border-amber-300 bg-amber-400 text-slate-950"
                 : "border-blue-200 bg-blue-600 text-white"
@@ -540,7 +537,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold uppercase tracking-wider ${
                     activeTab === "winner"
                       ? "bg-slate-950/10 text-slate-950"
                       : "bg-white/15 text-blue-100"
@@ -549,14 +546,14 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>
                     {activeTab === "winner"
-                      ? "Auto-Filled from Finalized Leaderboard"
-                      : "Uniform Participation Batch • Name-Only Personalization"}
+                      ? "From the final results"
+                      : "One for each participant"}
                   </span>
                 </div>
-                <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl   leading-none">
+                <h3 className="font-semibold tracking-tight text-2xl sm:text-3xl leading-none">
                   {activeTab === "winner"
-                    ?`${winnerCerts.length} WINNER CERTIFICATES READY TO DOWNLOAD OR EMAIL`
-                    : `${participationCerts.length} PARTICIPATION CERTIFICATES READY TO DOWNLOAD OR EMAIL`}
+                    ?`${winnerCerts.length} winner certificates`
+                    : `${participationCerts.length} participation certificates`}
                 </h3>
                 <p
                   className={`text-xs max-w-2xl ${
@@ -564,8 +561,8 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   }`}
                 >
                   {activeTab === "winner"
-                    ? `Each winner certificate is auto-populated with Leaderboard Place (#1, #2, #3), Team Name, Project Title, and your custom branding. ${sentCount}/${winnerCerts.length} emailed.`
-                    : `All ${participationCerts.length} certificates share 100% identical participation content and branding — only each student's name and SHA-256 ID change. ${sentCount}/${participationCerts.length} emailed.`}
+                    ? `${sentCount} of ${winnerCerts.length} emailed.`
+                    : `All ${participationCerts.length} certificates are ready. ${sentCount}/${participationCerts.length} emailed.`}
                 </p>
               </div>
 
@@ -574,7 +571,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   onClick={
                     activeTab === "winner" ? onGenerateWinners : onRegenerateParticipation
                   }
-                  className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-bold transition ${
+                  className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                     activeTab === "winner"
                       ? "bg-slate-950/10 border-slate-950/20 text-slate-950 hover:bg-slate-950/20"
                       : "bg-white/15 border-white/25 text-white hover:bg-white/25"
@@ -588,49 +585,49 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   type="button"
                   onClick={handleSendAllToTeamLeads}
                   disabled={isSendingEmails || teamLeadBatches.length === 0}
-                  className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-600 transition shadow-sm disabled:opacity-60"
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-600 transition disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
                   <span>
                     {isSendingEmails
-                      ? "Sending..."
-                      : `Send All Squad Certs to Team Leads (${teamLeadBatches.length})`}
+                      ? "Sending"
+                      : `Email team leads (${teamLeadBatches.length})`}
                   </span>
                 </button>
 
                 <button
                   onClick={openBulkEmailModal}
-                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition shadow-sm ${
+                  className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
                     activeTab === "winner"
                       ? "bg-slate-950 text-white hover:bg-slate-800"
                       : "bg-white/15 border border-white/25 text-white hover:bg-white/25"
                   }`}
                 >
                   <Mail className="h-4 w-4" />
-                  <span>Email Options ({activeList.length})</span>
+                  <span>Email ({activeList.length})</span>
                 </button>
 
                 <button
                   onClick={() => handlePrintAllBooklet(filtered)}
-                  className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-bold text-blue-800 hover:bg-blue-50 transition shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-blue-800 hover:bg-blue-50 transition "
                 >
                   <Printer className="h-4 w-4" />
-                  <span>Print / PDF ({filtered.length})</span>
+                  <span>Print or PDF ({filtered.length})</span>
                 </button>
               </div>
             </div>
           </div>
 
           {/* SEARCH & GRID CONTROLS */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 ">
             <div className="relative flex-1 max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search student name, email, team, project title, or Cert ID..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+                placeholder="Search name, squad or certificate number"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -643,7 +640,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   onClick={() => setColumns(2)}
                   title="2 Columns"
                   className={`rounded-lg p-1.5 transition ${
-                    columns === 2 ? "bg-white text-blue-600 shadow-sm" : "text-slate-500"
+                    columns === 2 ? "bg-white text-blue-600 " : "text-slate-500"
                   }`}
                 >
                   <Grid2x2 className="h-4 w-4" />
@@ -652,7 +649,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   onClick={() => setColumns(3)}
                   title="3 Columns"
                   className={`rounded-lg p-1.5 transition ${
-                    columns === 3 ? "bg-white text-blue-600 shadow-sm" : "text-slate-500"
+                    columns === 3 ? "bg-white text-blue-600 " : "text-slate-500"
                   }`}
                 >
                   <Grid3x3 className="h-4 w-4" />
@@ -663,7 +660,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
 
           {/* CERTIFICATES GALLERY GRID */}
           {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-blue-100 bg-white p-12 text-center text-xs text-slate-500 space-y-2 shadow-sm">
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-500 space-y-2 ">
               <Award className="h-8 w-8 text-slate-500 mx-auto" />
               <p>No certificates match &ldquo;{searchQuery}&rdquo;.</p>
               <button
@@ -695,7 +692,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 return (
                   <div
                     key={cert.id}
-                    className={`group rounded-2xl border bg-white overflow-hidden shadow-sm hover:shadow-md transition flex flex-col ${
+                    className={`group rounded-2xl border bg-white overflow-hidden hover:transition flex flex-col ${
                       isWinnerCard
                         ? "border-amber-200 hover:border-amber-400"
                         : "border-slate-200 hover:border-blue-400"
@@ -712,26 +709,26 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         eventTitle={cert.eventTitle}
                         interactive={false}
                       />
-                      <div className="absolute top-2.5 left-2.5 rounded-lg bg-slate-900/75 px-2 py-0.5 text-xs font-bold text-white backdrop-blur-sm">
+                      <div className="absolute top-2.5 left-2.5 rounded-lg bg-slate-900/75 px-2 py-0.5 text-xs font-semibold text-white backdrop-blur-sm">
                         {isWinnerCard && cert.recipient.leaderboardRank
-                          ? `Rank #${cert.recipient.leaderboardRank}`
+                          ? `Place ${cert.recipient.leaderboardRank}`
                           : `#${String(idx + 1).padStart(2, "0")}`}
                       </div>
                       {cert.revokedAt ? (
-                        <div className="absolute top-2.5 right-2.5 rounded-lg bg-rose-600/95 px-2 py-0.5 text-xs font-bold text-white flex items-center gap-1 backdrop-blur-sm">
+                        <div className="absolute top-2.5 right-2.5 rounded-lg bg-rose-600/95 px-2 py-0.5 text-xs font-semibold text-white flex items-center gap-1 backdrop-blur-sm">
                           <Ban className="h-3 w-3" />
-                          <span>REVOKED</span>
+                          <span>Revoked</span>
                         </div>
                       ) : isSent && (
-                        <div className="absolute top-2.5 right-2.5 rounded-lg bg-emerald-600/90 px-2 py-0.5 text-xs font-bold text-white flex items-center gap-1 backdrop-blur-sm">
+                        <div className="absolute top-2.5 right-2.5 rounded-lg bg-emerald-600/90 px-2 py-0.5 text-xs font-semibold text-white flex items-center gap-1 backdrop-blur-sm">
                           <CheckCircle2 className="h-3 w-3" />
-                          <span>SENT</span>
+                          <span>Sent</span>
                         </div>
                       )}
                       <div className="absolute inset-0 bg-blue-950/0 group-hover:bg-blue-950/20 transition flex items-center justify-center opacity-0 group-hover:opacity-100">
-                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-blue-950 shadow-lg">
+                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 shadow-lg">
                           <Eye className="h-3.5 w-3.5 text-blue-600" />
-                          View Full Size
+                          View
                         </span>
                       </div>
                     </div>
@@ -740,11 +737,11 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                     <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
                       <div className="space-y-1">
                         <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950   leading-tight truncate">
+                          <h4 className="font-semibold tracking-tight text-lg text-slate-900 leading-tight truncate">
                             {cert.recipient.name}
                           </h4>
                           <span
-                            className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${
                               isWinnerCard
                                 ? "bg-amber-100 text-amber-800 border border-amber-200"
                                 : "bg-blue-50 text-blue-700 border border-blue-200"
@@ -757,13 +754,13 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         </div>
 
                         {/* Registered Email ID */}
-                        <div className="flex items-center gap-1 text-[11px] text-blue-700 font-medium truncate">
+                        <div className="flex items-center gap-1 text-xs text-blue-700 font-medium truncate">
                           <Mail className="h-3 w-3 flex-shrink-0 text-blue-500" />
                           <span className="truncate">{cert.recipient.email}</span>
                         </div>
 
                         {isWinnerCard ? (
-                          <div className="space-y-0.5 pt-0.5 text-[11px]">
+                          <div className="space-y-0.5 pt-0.5 text-xs">
                             <div className="font-semibold text-amber-800 truncate">
                               {cert.recipient.leaderboardPlace}
                             </div>
@@ -777,21 +774,21 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                             )}
                           </div>
                         ) : (
-                          <div className="text-[11px] text-slate-500 truncate">
-                            {cert.recipient.teamName} • {cert.recipient.collegeName}
+                          <div className="text-xs text-slate-500 truncate">
+                            {cert.recipient.teamName}, {cert.recipient.collegeName}
                           </div>
                         )}
 
-                        <div className="text-[11px] font-medium text-slate-500 tabular-nums">
-                          ID: {cert.recipient.certificateCode}
+                        <div className="text-xs font-medium text-slate-500 tabular-nums">
+                          {cert.recipient.certificateCode}
                         </div>
                       </div>
 
                       {/* Quick Actions: View, Email, PNG, SVG, LinkedIn */}
-                      <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 text-[11px]">
+                      <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
                         <button
                           onClick={() => setLightboxIndex(idx)}
-                          className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-blue-600 py-1.5 font-semibold text-white hover:bg-blue-700 transition"
+                          className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-slate-900 py-1.5 font-semibold text-white hover:bg-slate-700 transition"
                         >
                           <Eye className="h-3 w-3" />
                           <span>View</span>
@@ -811,14 +808,14 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                         <button
                           onClick={() => handleDownloadPng(cert)}
                           disabled={downloadingId === cert.id}
-                          title="Download Hi-Res PNG"
+                          title="Download PNG"
                           className="flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
                         >
                           <FileImage className="h-3 w-3" />
                         </button>
                         <button
                           onClick={() => handleDownloadSvg(cert)}
-                          title="Download Vector SVG"
+                          title="Download SVG"
                           className="flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
                         >
                           <FileCode2 className="h-3 w-3" />
@@ -839,7 +836,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                               ? reinstateCertificate(cert.recipient.certificateCode)
                               : revokeCertificate(cert.recipient.certificateCode, "Revoked by organizer")
                           }
-                          title={cert.revokedAt ? "Reinstate Credential" : "Revoke Credential"}
+                          title={cert.revokedAt ? "Restore certificate" : "Revoke certificate"}
                           className={`flex items-center justify-center rounded-lg border p-1.5 transition ${
                             cert.revokedAt
                               ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
@@ -866,7 +863,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       {activeLightboxCert && lightboxIndex !== null && (
         <div
           onClick={() => setLightboxIndex(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -876,7 +873,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`rounded-lg px-2 py-0.5 text-xs font-bold ${
+                    className={`rounded-lg px-2 py-0.5 text-xs font-semibold ${
                       activeLightboxCert.batchType === "winner"
                         ? "bg-amber-500 text-slate-950"
                         : "bg-blue-600 text-white"
@@ -884,30 +881,19 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   >
                     {lightboxIndex + 1} / {filtered.length}
                   </span>
-                  <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
+                  <h3 className="font-semibold tracking-tight text-2xl text-slate-900 uppercase">
                     {activeLightboxCert.recipient.name}
                   </h3>
                   {activeLightboxCert.emailSentAt && (
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                      ✓ Emailed
+                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                      Emailed
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Email:{" "}
-                  <span className="font-semibold text-blue-700">
-                    {activeLightboxCert.recipient.email}
-                  </span>{" "}
-                  • Team: <strong>{activeLightboxCert.recipient.teamName}</strong>
-                  {activeLightboxCert.batchType === "winner" &&
-                    activeLightboxCert.recipient.projectTitle && (
-                      <> • Project: {activeLightboxCert.recipient.projectTitle}</>
-                    )}{" "}
-                  •{" "}
-                  <span className="text-blue-600 font-semibold tabular-nums">
-                    {activeLightboxCert.recipient.certificateCode}
-                  </span>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  {activeLightboxCert.recipient.email}, {activeLightboxCert.recipient.teamName}
                 </p>
+                <p className="text-sm tabular-nums text-slate-600">{activeLightboxCert.recipient.certificateCode}</p>
               </div>
 
               <div className="flex items-center gap-2">
@@ -951,7 +937,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => handleSingleEmailDispatch(activeLightboxCert)}
-                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 transition "
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Send to {activeLightboxCert.recipient.email}</span>
@@ -961,7 +947,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   <Mail className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Open in Mail App</span>
+                  <span>Open in mail app</span>
                 </a>
               </div>
 
@@ -975,17 +961,17 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 </button>
                 <button
                   onClick={() => handleDownloadSvg(activeLightboxCert)}
-                  className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-bold text-blue-800 hover:bg-blue-100 transition"
+                  className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-800 hover:bg-blue-100 transition"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>SVG</span>
                 </button>
                 <button
                   onClick={() => handleDownloadPng(activeLightboxCert)}
-                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 transition "
                 >
                   <FileImage className="h-3.5 w-3.5" />
-                  <span>Hi-Res PNG</span>
+                  <span>PNG</span>
                 </button>
               </div>
             </div>
@@ -997,19 +983,19 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       {isEmailModalOpen && (
         <div
           onClick={() => !isSendingEmails && setIsEmailModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-2xl space-y-5 text-xs"
+            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5 text-xs"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
-                  SEND {activeTab === "winner" ? "WINNER" : "PARTICIPATION"} CERTIFICATES VIA EMAIL ({activeList.length})
+                <h3 className="font-semibold tracking-tight text-2xl text-slate-900 uppercase">
+                  Send {activeTab === "winner" ? "WINNER" : "PARTICIPATION"} certificates by email ({activeList.length})
                 </h3>
-                <p className="text-slate-500 text-[11px]">
-                  Dispatches each personalized certificate link & verification code directly to the student&apos;s registered email ID.
+                <p className="text-slate-500 text-xs">
+                  Each student gets a link to their own certificate.
                 </p>
               </div>
               <button
@@ -1021,52 +1007,52 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
             </div>
 
             {/* Delivery Mode Switcher: Team Lead Bundles vs Individual Emails */}
-            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold text-slate-600">
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold text-slate-600">
               <button
                 type="button"
                 onClick={() => setEmailDispatchMode("team_leads")}
                 className={`flex-1 py-2 rounded-lg transition ${
                   emailDispatchMode === "team_leads"
-                    ? "bg-white text-blue-700 shadow-sm"
+                    ? "bg-white text-blue-700 "
                     : "hover:text-slate-900"
                 }`}
               >
-                Team Lead Bundles ({teamLeadBatches.length} Squads)
+                To team leads ({teamLeadBatches.length} Squads)
               </button>
               <button
                 type="button"
                 onClick={() => setEmailDispatchMode("individual")}
                 className={`flex-1 py-2 rounded-lg transition ${
                   emailDispatchMode === "individual"
-                    ? "bg-white text-blue-700 shadow-sm"
+                    ? "bg-white text-blue-700 "
                     : "hover:text-slate-900"
                 }`}
               >
-                Individual Emails ({activeList.length} Students)
+                To each student ({activeList.length} Students)
               </button>
             </div>
 
             <div className="space-y-1.5">
-              <label className="font-bold text-slate-700">Email Subject Line</label>
+              <label className="font-semibold text-slate-700">Subject</label>
               <input
                 type="text"
                 value={emailSubject}
                 onChange={(e) => setEmailSubject(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
 
             {/* Live Progress Bar */}
             {(isSendingEmails || sendProgress === 100) && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-emerald-800">
+                <div className="flex items-center justify-between text-xs font-semibold text-emerald-800">
                   <span className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     {sendProgress === 100
                       ? emailDispatchMode === "team_leads"
-                        ? `All ${activeList.length} Member Certificates Delivered to ${teamLeadBatches.length} Team Leads!`
-                        : `All ${activeList.length} Certificates Delivered to Registered Emails!`
-                      : `Dispatching certificates...`}
+                        ? `All ${activeList.length} certificates sent to ${teamLeadBatches.length} team leads`
+                        : `All ${activeList.length} certificates sent`
+                      : `Sending`}
                   </span>
                   <span className="tabular-nums">{sendProgress}%</span>
                 </div>
@@ -1082,37 +1068,37 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
             {/* Recipients Preview Table */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-700">
+                <span className="font-semibold text-slate-700">
                   {emailDispatchMode === "team_leads"
-                    ?`Team Lead Recipients (${teamLeadBatches.length} Squads • ${activeList.length} Members)`
-                    : `Registered Email Recipients (${activeList.length})`}
+                    ?`${teamLeadBatches.length} team leads, ${activeList.length} people`
+                    : `${activeList.length} people`}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleCopyAllEmails}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                   >
                     <Copy className="h-3 w-3" />
-                    <span>Copy Emails</span>
+                    <span>Copy emails</span>
                   </button>
                   <button
                     onClick={handleDownloadDispatchCsv}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700"
                   >
                     <FileSpreadsheet className="h-3 w-3" />
-                    <span>Export CSV Log</span>
+                    <span>Export CSV</span>
                   </button>
                 </div>
               </div>
 
               <div className="max-h-56 overflow-y-auto rounded-2xl border border-slate-200">
                 {emailDispatchMode === "team_leads" ? (
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 bg-slate-100 text-xs font-semibold uppercase text-slate-500">
                       <tr>
                         <th className="px-3 py-2">Squad &amp; Team Lead</th>
                         <th className="px-3 py-2">Lead Email</th>
-                        <th className="px-3 py-2">Members Included</th>
+                        <th className="px-3 py-2">Members</th>
                         <th className="px-3 py-2 text-right">Mailto</th>
                       </tr>
                     </thead>
@@ -1120,11 +1106,11 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                       {teamLeadBatches.map((batch) => (
                         <tr key={batch.teamKey} className="hover:bg-blue-50/40">
                           <td className="px-3 py-2">
-                            <div className="font-bold text-slate-900">{batch.teamName}</div>
-                            <div className="text-[10px] text-slate-500">Lead: {batch.leaderName}</div>
+                            <div className="font-semibold text-slate-900">{batch.teamName}</div>
+                            <div className="text-xs text-slate-500">Lead: {batch.leaderName}</div>
                           </td>
                           <td className="px-3 py-2 text-blue-700">
-                            {batch.leaderEmail || "Missing Email"}
+                            {batch.leaderEmail || "No email saved"}
                           </td>
                           <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
                             {batch.memberCerts.map((m) => m.recipient.name).join(", ")}
@@ -1136,10 +1122,10 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                                   batch,
                                   typeof window !== "undefined" ? window.location.origin : "https://festra.app"
                                 )}
-                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-100"
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                               >
                                 <Mail className="h-3 w-3" />
-                                <span>Mail App</span>
+                                <span>Mail app</span>
                               </a>
                             )}
                           </td>
@@ -1148,8 +1134,8 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                     </tbody>
                   </table>
                 ) : (
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 bg-slate-100 text-xs font-semibold uppercase text-slate-500">
                       <tr>
                         <th className="px-3 py-2">Student</th>
                         <th className="px-3 py-2">Registered Email</th>
@@ -1162,7 +1148,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                     <tbody className="divide-y divide-slate-100 bg-white">
                       {activeList.map((c) => (
                         <tr key={c.id} className="hover:bg-blue-50/40">
-                          <td className="px-3 py-2 font-bold text-slate-900">
+                          <td className="px-3 py-2 font-semibold text-slate-900">
                             {c.recipient.name}
                           </td>
                           <td className="px-3 py-2 text-blue-700">
@@ -1170,16 +1156,16 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                           </td>
                           <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
                             {activeTab === "winner"
-                              ? `${c.recipient.leaderboardPlace} • ${c.recipient.teamName}`
+                              ? `${c.recipient.leaderboardPlace}, ${c.recipient.teamName}`
                               : c.recipient.certificateCode}
                           </td>
                           <td className="px-3 py-2 text-right">
                             {c.emailSentAt ? (
-                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                Sent ✓
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                                Sent
                               </span>
                             ) : (
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
                                 Ready
                               </span>
                             )}
@@ -1202,15 +1188,15 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               <button
                 onClick={handleBulkEmailSend}
                 disabled={isSendingEmails}
-                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 shadow-sm disabled:opacity-60"
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
                 <Send className="h-4 w-4" />
                 <span>
                   {isSendingEmails
-                    ? "Sending Emails..."
+                    ? "Sending"
                     : emailDispatchMode === "team_leads"
-                    ? `Send ${activeList.length} Certs to ${teamLeadBatches.length} Team Leads`
-                    : `Send to All ${activeList.length} Registered Emails`}
+                    ? `Send ${activeList.length} certificates to ${teamLeadBatches.length} team leads`
+                    : `Send ${activeList.length} certificates`}
                 </span>
               </button>
             </div>

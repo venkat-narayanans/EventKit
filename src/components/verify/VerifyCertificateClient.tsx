@@ -171,7 +171,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 type="text"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="Enter Certificate Code..."
+                placeholder="Certificate number"
                 className="w-full rounded-full border border-slate-200 bg-slate-50 pl-8 pr-3 py-1.5 text-xs focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
@@ -190,7 +190,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
           <Breadcrumbs
             items={[
               { label: "Home", href: "/" },
-              { label: "Verify Credential", href: `/verify/${encodeURIComponent(rawCode || "LOOKUP")}` },
+              { label: "Check a certificate", href: `/verify/${encodeURIComponent(rawCode || "LOOKUP")}` },
             ]}
           />
           <Link
@@ -198,7 +198,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to FESTRA Home</span>
+            <span>Back to Festra</span>
           </Link>
         </div>
 
@@ -209,10 +209,10 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 <ShieldAlert className="h-6 w-6" />
               </div>
               <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 border border-rose-200 px-3 py-0.5 text-xs font-semibold text-rose-700">
-                Credential Revoked
+                Withdrawn
               </span>
               <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900">
-                Certificate Revoked
+                This certificate was withdrawn
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Credential <strong className="text-slate-900 tabular-nums">{matchedCert.recipient.certificateCode}</strong>{" "}
@@ -236,7 +236,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                   </div>
                   <div>
                     <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                      Cryptographically Verified Credential
+                      Genuine certificate
                     </span>
                     <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900 mt-1">
                       {matchedCert.recipient.name}
@@ -277,12 +277,12 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     {linkCopied ? (
                       <>
                         <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">Link Copied</span>
+                        <span className="text-emerald-700">Link copied</span>
                       </>
                     ) : (
                       <>
                         <Share2 className="h-3.5 w-3.5" />
-                        <span>Share Link</span>
+                        <span>Copy link</span>
                       </>
                     )}
                   </button>
@@ -292,7 +292,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shadow-sm disabled:opacity-60"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>{isDownloading ? "Rendering..." : "Download PNG"}</span>
+                    <span>{isDownloading ? "Preparing" : "Download PNG"}</span>
                   </button>
                   <button
                     onClick={handleDownloadSvg}
@@ -315,7 +315,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                   <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Award className="h-3 w-3 text-blue-600" />
-                    Award / Recognition
+                    Award
                   </div>
                   <div className="font-bold text-slate-900">
                     {matchedCert.recipient.leaderboardPlace || matchedCert.recipient.awardRole}
@@ -328,7 +328,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                   <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Building className="h-3 w-3 text-blue-600" />
-                    Squad &amp; Institution
+                    Squad and college
                   </div>
                   <div className="font-bold text-slate-900">
                     {matchedCert.recipient.teamName}
@@ -341,20 +341,20 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                   <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Calendar className="h-3 w-3 text-blue-600" />
-                    Issue Date
+                    Issued on
                   </div>
                   <div className="font-bold text-slate-900">
                     {matchedCert.recipient.issueDate}
                   </div>
                   <div className="text-xs text-slate-500">
-                    {matchedCert.recipient.projectTitle || "Verified Official Issue"}
+                    {matchedCert.recipient.projectTitle}
                   </div>
                 </div>
 
                 <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                   <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Hash className="h-3 w-3 text-blue-600" />
-                    Verification Hash
+                    Check code
                   </div>
                   <div className="font-bold text-slate-900 tabular-nums truncate">
                     {matchedCert.recipient.certificateCode}
@@ -383,25 +383,25 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
             </div>
             <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-slate-900">
               {isLookingUpCloud
-                ? "Checking Verification Registry..."
+                ? "Checking the certificate"
                 : rawCode === "LOOKUP"
-                ? "Verify a FESTRA Certificate"
+                ? "Check a certificate"
                 : lookupFailed
-                ? "Could Not Check This Certificate"
-                : "Certificate Not Found in Registry"}
+                ? "This certificate could not be checked"
+                : "No certificate with that number"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {rawCode === "LOOKUP"
-                ? "Enter a FESTRA certificate ID in the search bar above (for example, FST-2026-0001) to inspect its authenticity, verification hash, and downloadable credential."
+                ? "Type the number printed on the certificate, for example FST-2026-0001."
                 : lookupFailed
-                ? "The certificate registry cannot be reached right now. Check your connection and reload this page."
+                ? "Festra cannot be reached right now. Check your connection and reload this page."
                 : (
                   <>
-                    No issued certificate matching code{" "}
+                    No certificate numbered{" "}
                     <span className="font-bold text-slate-900 tabular-nums">
                       {rawCode || "N/A"}
                     </span>{" "}
-                    was issued on FESTRA. Check the code for typing mistakes, or ask the organizer who issued it.
+                    was issued on FESTRA. Check the code for typing mistakes, or ask the organiser who issued it.
                   </>
                 )}
             </p>

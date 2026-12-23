@@ -357,7 +357,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
   return (
     <div
-      className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white">
+      className="min-h-screen bg-white text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white">
       <Header
         onOpenCreateEvent={openCreateEvent}
         onOpenQrModal={() => openQrModal()}
@@ -374,8 +374,9 @@ export const HomeClient: React.FC<HomeClientProps> = ({
           <StudentPortal />
         ) : (
           <div className="flex flex-col md:flex-row md:items-start print:block">
-            <OrganizerSideNav />
-            <div className="min-w-0 flex-1 px-4 py-4 sm:px-6 print:p-0">
+            <OrganizerSideNav onOpenCreateEvent={openCreateEvent} onOpenQrModal={() => openQrModal()} />
+            <div className="min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-8 md:pt-9 lg:px-12 print:p-0">
+              <div className="mx-auto max-w-6xl print:max-w-none">
               {activeSection === "events" && (
                 <EventsManager
                   onOpenCreate={openCreateEvent}
@@ -392,6 +393,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               {activeSection === "compliance" && <ComplianceDossier />}
               {activeSection === "sponsors" && <SponsorAlertsManager />}
               {activeSection === "volunteers" && <VolunteersManager />}
+              </div>
             </div>
           </div>
         )}

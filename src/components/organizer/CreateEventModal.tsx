@@ -12,10 +12,18 @@ interface CreateEventModalProps {
 }
 
 const DEFAULT_RULES = [
-  "All participants must carry a valid institutional student ID card",
-  "Plagiarism or pre-built code is strictly grounds for disqualification",
-  "Jury decisions are finalized via normalized rubric scores",
+  "Bring your college ID card",
+  "Copied or pre-built work is disqualified",
+  "The judges' decision is final",
 ];
+
+/** A new event starts a month from now until the organiser picks a date. */
+function dateFromToday(days: number, time: string): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}`;
+}
 
 export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   isOpen,
@@ -30,9 +38,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
   const [venue, setVenue] = useState("Main Seminar Hall");
-  const [startDate, setStartDate] = useState("2026-11-20T09:00");
-  const [endDate, setEndDate] = useState("2026-11-21T18:00");
-  const [registrationDeadline, setRegistrationDeadline] = useState("2026-11-19T23:59");
+  const [startDate, setStartDate] = useState(() => dateFromToday(30, "09:00"));
+  const [endDate, setEndDate] = useState(() => dateFromToday(31, "18:00"));
+  const [registrationDeadline, setRegistrationDeadline] = useState(() => dateFromToday(29, "23:59"));
   const [isPaid, setIsPaid] = useState(false);
   const [ticketPrice, setTicketPrice] = useState(0);
   const [upiId, setUpiId] = useState("fest@okicici");
@@ -78,9 +86,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setTagline("");
       setDescription("");
       setVenue("Main Seminar Hall");
-      setStartDate("2026-11-20T09:00");
-      setEndDate("2026-11-21T18:00");
-      setRegistrationDeadline("2026-11-19T23:59");
+      setStartDate(dateFromToday(30, "09:00"));
+      setEndDate(dateFromToday(31, "18:00"));
+      setRegistrationDeadline(dateFromToday(29, "23:59"));
       setIsPaid(false);
       setTicketPrice(0);
       setUpiId("fest@okicici");
@@ -111,7 +119,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       title: title.trim(),
       category,
       tagline: tagline.trim() || "National college technical competition",
-      description: description.trim() || "Open to all verified college students.",
+      description: description.trim() || "Open to all college students.",
       accentColor:
         category === "hackathon"
           ? "#3b82f6"
@@ -142,7 +150,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           id: p.id || `phase-${Date.now()}-${idx + 1}`,
           order: idx + 1,
           title: p.title.trim(),
-          instructions: p.instructions.trim() || "Submit your deliverables for this phase.",
+          instructions: p.instructions.trim() || "Hand in your work for this phase.",
         })),
     };
 
@@ -161,11 +169,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+      className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-blue-100 bg-white p-5 sm:p-8 shadow-2xl"
+        className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
@@ -177,12 +185,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               )}
             </div>
             <div>
-              <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 leading-none">
-                {isEditMode ? "Edit Event Track" : "Create New Event Track"}
+              <h2 className="font-semibold tracking-tight text-2xl text-slate-900 leading-none">
+                {isEditMode ? "Edit event" : "New event"}
               </h2>
               {isEditMode && (
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Updates sync immediately across Events, Student Portal, Certificates & NAAC Dossier.
+                <p className="text-sm text-slate-600 mt-0.5">
+                  Students see changes as soon as you save.
                 </p>
               )}
             </div>
@@ -198,14 +206,14 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
           {/* Title */}
           <div>
-            <label className="font-semibold text-slate-700">Event Title</label>
+            <label className="font-semibold text-slate-700">Event name</label>
             <input
               type="text"
               required
-              placeholder="e.g. CodeSprint 2026, RoboCombat, Paper Presentation"
+              placeholder="Hack the Monsoon"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -216,7 +224,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as EventCategory)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               >
                 <option value="hackathon">Hackathon</option>
                 <option value="symposium">Technical Symposium</option>
@@ -229,27 +237,27 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </div>
 
             <div>
-              <label className="font-semibold text-slate-700">Venue / Lab Room</label>
+              <label className="font-semibold text-slate-700">Venue</label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Main Auditorium Hall B / Lab 402"
+                placeholder="Main Auditorium, Block C"
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
           {/* Tagline & Description */}
           <div>
-            <label className="font-semibold text-slate-700">One-line Tagline</label>
+            <label className="font-semibold text-slate-700">Short summary</label>
             <input
               type="text"
-              placeholder="e.g. 24 hours of autonomous agent design and systems hacking"
+              placeholder="A 24-hour build on flood and water problems"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -257,40 +265,40 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             <label className="font-semibold text-slate-700">Description</label>
             <textarea
               rows={2}
-              placeholder="Detailed overview of the track format and expectations"
+              placeholder="What happens, who it is for and what to bring"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
 
           {/* Schedule: Start Date, End Date, Reg Deadline */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="font-semibold text-slate-700">Start Date & Time</label>
+              <label className="font-semibold text-slate-700">Starts</label>
               <input
                 type="datetime-local"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700">End Date & Time</label>
+              <label className="font-semibold text-slate-700">Ends</label>
               <input
                 type="datetime-local"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700">Registration Deadline</label>
+              <label className="font-semibold text-slate-700">Registration closes</label>
               <input
                 type="datetime-local"
                 value={registrationDeadline}
                 onChange={(e) => setRegistrationDeadline(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -298,81 +306,81 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           {/* Capacity & Squad Size */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="font-semibold text-slate-700">Max Teams Capacity</label>
+              <label className="font-semibold text-slate-700">Most squads</label>
               <input
                 type="number"
                 min={5}
                 max={500}
                 value={maxTeams}
                 onChange={(e) => setMaxTeams(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700">Min Squad Size</label>
+              <label className="font-semibold text-slate-700">Smallest squad</label>
               <input
                 type="number"
                 min={1}
                 max={6}
                 value={teamSizeMin}
                 onChange={(e) => setTeamSizeMin(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700">Max Squad Size</label>
+              <label className="font-semibold text-slate-700">Largest squad</label>
               <input
                 type="number"
                 min={1}
                 max={10}
                 value={teamSizeMax}
                 onChange={(e) => setTeamSizeMax(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
           {/* Prize Pool Breakdown */}
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
-            <h3 className="font-extrabold tracking-tight text-base text-blue-950">
-              Prize Pool & Awards
+          <div className="rounded-2xl border border-slate-200 bg-blue-50/40 p-4 space-y-3">
+            <h3 className="font-semibold tracking-tight text-base text-slate-900">
+              Prizes
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
-                <label className="font-medium text-slate-700">Total Pool</label>
+                <label className="font-medium text-slate-700">Total</label>
                 <input
                   type="text"
                   value={prizePool}
                   onChange={(e) => setPrizePool(e.target.value)}
                   placeholder="₹55,000"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-medium text-slate-700">1st Prize</label>
+                <label className="font-medium text-slate-700">First</label>
                 <input
                   type="text"
                   value={prizeFirst}
                   onChange={(e) => setPrizeFirst(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-medium text-slate-700">2nd Prize</label>
+                <label className="font-medium text-slate-700">Second</label>
                 <input
                   type="text"
                   value={prizeSecond}
                   onChange={(e) => setPrizeSecond(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-medium text-slate-700">3rd Prize</label>
+                <label className="font-medium text-slate-700">Third</label>
                 <input
                   type="text"
                   value={prizeThird}
                   onChange={(e) => setPrizeThird(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
             </div>
@@ -382,11 +390,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-extrabold tracking-tight text-base text-blue-950">
-                  Delegate Fee & Payment
+                <h3 className="font-semibold tracking-tight text-base text-slate-900">
+                  Entry fee
                 </h3>
-                <div className="text-xs text-slate-500">
-                  Collect delegate fee via direct UPI Intent
+                <div className="text-sm text-slate-600">
+                  Charge an entry fee by UPI
                 </div>
               </div>
               <input
@@ -400,23 +408,23 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             {isPaid && (
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
                 <div>
-                  <label className="font-medium text-slate-700">Fee per Team (₹)</label>
+                  <label className="font-medium text-slate-700">Fee per squad (₹)</label>
                   <input
                     type="number"
                     min={10}
                     value={ticketPrice}
                     onChange={(e) => setTicketPrice(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
                   />
                 </div>
                 <div>
-                  <label className="font-medium text-slate-700">Organizer UPI ID</label>
+                  <label className="font-medium text-slate-700">Your UPI ID</label>
                   <input
                     type="text"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                     placeholder="e.g. acm@sbi"
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
                   />
                 </div>
               </div>
@@ -426,25 +434,25 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           {/* Rules & Guidelines */}
           <div>
             <label className="font-semibold text-slate-700">
-              Track Rules & Guidelines (1 rule per line)
+              Rules, one per line
             </label>
             <textarea
               rows={3}
               value={rulesText}
               onChange={(e) => setRulesText(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
 
           {/* Organizer-Configured Submission Phases */}
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-blue-50/40 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-extrabold tracking-tight text-base text-blue-950">
-                  Submission Phases ({phases.length})
+                <h3 className="font-semibold tracking-tight text-base text-slate-900">
+                  Submission phases ({phases.length})
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Create custom phases and specify what participants must submit in each round.
+                <p className="text-sm text-slate-600">
+                  What squads hand in, and when.
                 </p>
               </div>
               <button
@@ -463,10 +471,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                     },
                   ])
                 }
-                className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+                className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Add Phase</span>
+                <span>Add phase</span>
               </button>
             </div>
 
@@ -475,10 +483,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 {phases.map((p, idx) => (
                   <div
                     key={p.id}
-                    className="rounded-xl border border-blue-100 bg-white p-3 space-y-2"
+                    className="rounded-xl border border-slate-200 bg-white p-3 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-blue-700">
+                      <span className="text-xs font-semibold text-blue-700">
                         Phase {idx + 1}
                       </span>
                       <button
@@ -493,7 +501,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                     </div>
                     <input
                       type="text"
-                      placeholder="Phase Title (e.g. Idea Pitch & Wireframes)"
+                      placeholder="Phase name, such as Idea pitch"
                       value={p.title}
                       onChange={(e) =>
                         setPhases((prev) =>
@@ -502,11 +510,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                           )
                         )
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                     />
                     <textarea
                       rows={2}
-                      placeholder="What needs to be done & submitted in this phase..."
+                      placeholder="What squads should do and send"
                       value={p.instructions}
                       onChange={(e) =>
                         setPhases((prev) =>
@@ -517,7 +525,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                           )
                         )
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                     />
                   </div>
                 ))}
@@ -535,9 +543,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
+              className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-700 transition "
             >
-              {isEditMode ? "Save Changes" : "Create Track"}
+              {isEditMode ? "Save changes" : "Create event"}
             </button>
           </div>
         </form>

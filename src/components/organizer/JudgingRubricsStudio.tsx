@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { btn, PageHeader, Tabs } from "./ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
@@ -8,28 +9,15 @@ import { loadLocalStationState } from "@/lib/stationMode";
 import { calculateWeightedScore } from "@/lib/normalization";
 import { canJudgeAccessTeam, generateRoundRobinAssignments } from "@/lib/judgingAccess";
 import {
-  FileCheck2,
-  Sliders,
   Plus,
   Trash2,
   CheckCircle2,
-  Trophy,
   Github,
   Globe,
-  Sparkles,
-  ArrowRight,
   ShieldAlert,
-  Users,
   Shuffle,
   Minus,
 } from "lucide-react";
-import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarTrigger,
-} from "@/components/ui/menubar";
 
 export const JudgingRubricsStudio: React.FC = () => {
   const {
@@ -39,7 +27,6 @@ export const JudgingRubricsStudio: React.FC = () => {
     deleteRubric,
     teams,
     submissions,
-    judgeScores,
     submitScore,
     judgeAssignments,
     coiEnabledByEvent,
@@ -112,8 +99,8 @@ export const JudgingRubricsStudio: React.FC = () => {
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
-        title="No Active Event Selected"
-        description="Create an event in Events & Roster first to define custom weighted rubrics and score registered teams."
+        title="No event yet"
+        description="Create an event first, then set the criteria judges score on."
       />
     );
   }
@@ -175,7 +162,7 @@ export const JudgingRubricsStudio: React.FC = () => {
     addRubric({
       eventId: currentEvent.id,
       name: newRubricName.trim(),
-      description: newRubricDesc.trim() || "Criteria defined by event committee",
+      description: newRubricDesc.trim() || "Set by the organiser",
       weightPercentage: Number(newRubricWeight),
       maxPoints: 10,
     });
@@ -233,103 +220,58 @@ export const JudgingRubricsStudio: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 sm:space-y-8 py-4 sm:py-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
-        <div>
-          <h2 className="font-extrabold tracking-tight text-2xl text-blue-950">
-            Rubrics & Live Judging Studio
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Define criteria weightages and score competing teams for {currentEvent?.title}.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {canManageEvents && (
-            <button
-              type="button"
-              onClick={() => setShowAssignmentsPanel((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                showAssignmentsPanel
-                  ? "border-blue-600 bg-blue-50 text-blue-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5 text-blue-600" />
-              <span>Assignments &amp; COI ({eventAssignments.length})</span>
-            </button>
-          )}
-          {(canLeaderboard || canSubmissions || canCertificates) && (
-            <Menubar className="self-start sm:self-auto">
-            <MenubarMenu>
-              <MenubarTrigger>
-                <Trophy className="h-3.5 w-3.5 text-amber-500" />
-                <span>Studio Views</span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                {canLeaderboard && (
-                  <MenubarItem onSelect={() => setActiveSection("leaderboard")}>
-                    <Trophy className="h-4 w-4 text-amber-500" />
-                    <span>Live Leaderboard</span>
-                  </MenubarItem>
-                )}
-                {canSubmissions && (
-                  <MenubarItem onSelect={() => setActiveSection("submissions")}>
-                    <FileCheck2 className="h-4 w-4 text-blue-600" />
-                    <span>Phase Submissions</span>
-                  </MenubarItem>
-                )}
-                {canCertificates && (
-                  <MenubarItem onSelect={() => setActiveSection("certificates")}>
-                    <Sparkles className="h-4 w-4 text-emerald-600" />
-                    <span>Cert Studio</span>
-                  </MenubarItem>
-                )}
-              </MenubarContent>
-            </MenubarMenu>
-          </Menubar>
-          )}
-        </div>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Judging" text={`Set the criteria and score the squads in ${currentEvent?.title}.`}>
+        {canManageEvents && (
+          <button type="button" onClick={() => setShowAssignmentsPanel((v) => !v)} aria-expanded={showAssignmentsPanel} className={btn.secondary}>
+            {showAssignmentsPanel ? "Close judges" : "Assign judges"}
+          </button>
+        )}
+        {canLeaderboard && (
+          <button type="button" onClick={() => setActiveSection("leaderboard")} className={btn.secondary}>
+            See results
+          </button>
+        )}
+      </PageHeader>
 
       {/* ORGANIZER PANEL: JUDGE ASSIGNMENTS & CONFLICT-OF-INTEREST GUARD */}
       {canManageEvents && showAssignmentsPanel && (
-        <div className="rounded-2xl border border-blue-200 bg-white p-5 space-y-4 shadow-xs">
+        <div className="rounded-2xl border border-blue-200 bg-white p-5 space-y-4 ">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                <span>Judge Assignments &amp; Conflict-of-Interest (COI) Filter</span>
+              <h3 className="text-sm font-semibold text-slate-900">
+                <span>Who judges whom</span>
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Automatically distributes judges across teams and blocks scoring if judge &amp; squad share an institution or email domain.
+              <p className="text-sm text-slate-600 mt-0.5">
+                Judges are never given a squad from their own college.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => toggleEventCoi(currentEvent.id, !coiEnabled)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                   coiEnabled
                     ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                     : "border-slate-200 bg-slate-50 text-slate-600"
                 }`}
               >
-                COI Guard: {coiEnabled ? "Enabled" : "Off"}
+                Block same college: {coiEnabled ? "On" : "Off"}
               </button>
               <button
                 type="button"
                 onClick={handleRoundRobinAssign}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 transition"
               >
                 <Shuffle className="h-3.5 w-3.5" />
-                <span>Auto Round-Robin Assign</span>
+                <span>Assign judges</span>
               </button>
             </div>
           </div>
 
           {eventAssignments.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              No panel assignments generated yet. Click <strong>Auto Round-Robin Assign</strong> to pair judges with squads cleanly.
+            <p className="text-sm text-slate-600">
+              No judges assigned yet. Choose <strong>Assign judges</strong> to share out the squads.
             </p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
@@ -345,20 +287,20 @@ export const JudgingRubricsStudio: React.FC = () => {
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900 truncate">
+                      <div className="font-semibold text-slate-900 truncate">
                         {tm?.teamName || a.teamId}
                       </div>
-                      <div className="text-xs text-slate-500 truncate">
+                      <div className="text-sm text-slate-600 truncate">
                         Judge: {a.judgeName}
                       </div>
                       {a.isConflictBlocked && (
                         <div className="text-xs font-semibold text-rose-700">
-                          COI Blocked: {a.conflictReason}
+                          Same college: {a.conflictReason}
                         </div>
                       )}
                     </div>
                     <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${
                         a.isConflictBlocked
                           ? "bg-rose-100 text-rose-700"
                           : "bg-emerald-100 text-emerald-700"
@@ -374,24 +316,17 @@ export const JudgingRubricsStudio: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile Tab Switcher */}
-      <div className="flex lg:hidden rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs">
-        <button
-          onClick={() => setMobileTab("scoring")}
-          className={`flex-1 py-2 font-bold rounded-lg transition ${
-            mobileTab === "scoring" ? "bg-white text-blue-950 shadow-sm" : "text-slate-600"
-          }`}
-        >
-          Live Scoring Pad
-        </button>
-        <button
-          onClick={() => setMobileTab("rubrics")}
-          className={`flex-1 py-2 font-bold rounded-lg transition ${
-            mobileTab === "rubrics" ? "bg-white text-blue-950 shadow-sm" : "text-slate-600"
-          }`}
-        >
-          Rubric Config ({totalWeight}%)
-        </button>
+      {/* Phones show one column at a time */}
+      <div className="lg:hidden">
+        <Tabs
+          label="Judging view"
+          value={mobileTab}
+          onChange={setMobileTab}
+          items={[
+            { id: "scoring", label: "Score" },
+            { id: "rubrics", label: "Criteria", count: eventRubrics.length },
+          ]}
+        />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -401,32 +336,26 @@ export const JudgingRubricsStudio: React.FC = () => {
             mobileTab === "scoring" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="rounded-2xl border border-blue-100 bg-white p-5 space-y-4 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 ">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-lg text-blue-950">Configured Dimensions</h3>
-                <p className="text-xs text-slate-500">Total weight must equal 100%</p>
+                <h3 className="font-semibold tracking-tight text-lg text-slate-900">Criteria</h3>
+                <p className="text-sm text-slate-600">Weights must add up to 100%</p>
               </div>
 
-              <span
-                className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${
-                  totalWeight === 100
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                    : "bg-amber-50 text-amber-700 border border-amber-200"
-                }`}
-              >
-                {totalWeight}% Total
+              <span className={`shrink-0 text-sm tabular-nums ${totalWeight === 100 ? "text-slate-600" : "font-semibold text-amber-800"}`}>
+                {totalWeight}%
               </span>
             </div>
 
             {/* Rubrics List */}
-            <div className="space-y-3">
+            <div className="divide-y divide-slate-200">
               {eventRubrics.map((r) => (
-                <div key={r.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                <div key={r.id} className="space-y-2 py-4 first:pt-0">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-blue-950">{r.name}</span>
+                    <span className="text-sm font-semibold text-slate-900">{r.name}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-blue-600">{r.weightPercentage}%</span>
+                      <span className="text-sm tabular-nums text-slate-700">{r.weightPercentage}%</span>
                       {eventRubrics.length > 1 && (
                         <button
                           onClick={() => deleteRubric(r.id)}
@@ -455,24 +384,24 @@ export const JudgingRubricsStudio: React.FC = () => {
 
             {/* Add New Criterion Form */}
             <form onSubmit={handleAddRubric} className="pt-3 border-t border-slate-100 space-y-3 text-xs">
-              <h4 className="font-extrabold tracking-tight text-sm text-blue-950">Add Evaluation Dimension</h4>
+              <h4 className="font-semibold tracking-tight text-sm text-slate-900">Add a criterion</h4>
               <div>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. System Security, Feasibility, Novelty"
+                  placeholder="Originality"
                   value={newRubricName}
                   onChange={(e) => setNewRubricName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
               </div>
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Short descriptor for jury"
+                  placeholder="What judges should look for"
                   value={newRubricDesc}
                   onChange={(e) => setNewRubricDesc(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
+                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
                 <div className="flex items-center gap-1">
                     <input
@@ -481,17 +410,16 @@ export const JudgingRubricsStudio: React.FC = () => {
                     max={50}
                     value={newRubricWeight}
                     onChange={(e) => setNewRubricWeight(Number(e.target.value))}
-                    className="w-14 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-slate-900 font-bold text-sm text-center focus:outline-none"
+                    className="w-14 rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-slate-900 font-semibold text-sm text-center focus:outline-none"
                   />
-                  <span className="text-slate-500 font-bold">%</span>
+                  <span className="text-slate-500 font-semibold">%</span>
                 </div>
               </div>
               <button
                 type="submit"
-                className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[38px]"
+                className={`${btn.secondary} w-full`}
               >
-                <Plus className="h-4 w-4" />
-                <span>Add Dimension</span>
+                Add criterion
               </button>
             </form>
           </div>
@@ -503,18 +431,18 @@ export const JudgingRubricsStudio: React.FC = () => {
             mobileTab === "rubrics" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="rounded-2xl border border-blue-100 bg-white p-5 space-y-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5 ">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-lg text-blue-950">
-                  Live Scoring Pad
+                <h3 className="font-semibold tracking-tight text-lg text-slate-900">
+                  Score
                 </h3>
-                <p className="text-xs text-slate-500">Select squad and slide criteria scores</p>
+                <p className="text-sm text-slate-600">Choose a squad and give each criterion a mark</p>
               </div>
 
               <div className="text-right">
-                <div className="text-xs text-slate-500 font-bold">Calculated Score</div>
-                <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 leading-none mt-1">
+                <div className="text-sm text-slate-600 font-semibold">Total</div>
+                <div className="text-2xl sm:text-3xl font-semibold tabular-nums text-slate-900 leading-none mt-1">
                   {computedTotal.toFixed(1)} <span className="text-xs font-sans text-slate-500">/ 100</span>
                 </div>
               </div>
@@ -523,31 +451,31 @@ export const JudgingRubricsStudio: React.FC = () => {
             {isScoreSaved && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-emerald-600" />
-                <span>Scorecard recorded! Live leaderboard and standings updated.</span>
+                <span>Score saved.</span>
               </div>
             )}
 
             <form onSubmit={handleSaveEvaluation} className="space-y-4 text-xs">
               {blockedTeams.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+                  <ShieldAlert className="h-4 w-4 text-slate-500 shrink-0" />
                   <span>
-                    {blockedTeams.length} squad(s) hidden due to Judge Assignment / Conflict-of-Interest guard.
+                    {blockedTeams.length} squad(s) hidden, because they are from this judge’s college or assigned to someone else.
                   </span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-slate-700 font-medium">Select Assigned Squad</label>
+                  <label className="text-slate-700 font-medium">Squad</label>
                   <select
                     value={selectedTeam?.id || ""}
                     onChange={(e) => setSelectedTeamId(e.target.value)}
                     disabled={accessibleTeams.length === 0}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
                   >
                     {accessibleTeams.length === 0 ? (
-                      <option value="">No eligible squads assigned</option>
+                      <option value="">No squads to score</option>
                     ) : (
                       accessibleTeams.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -559,28 +487,28 @@ export const JudgingRubricsStudio: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-slate-700 font-medium">Judge Name</label>
+                  <label className="text-slate-700 font-medium">Judge</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Dr. K. Ramanathan"
+                    placeholder="Dr. K. Ramanathan"
                     value={judgeName}
                     onChange={(e) => setJudgeName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
               </div>
 
               {/* Selected Squad Project Context */}
               {selectedTeam && (
-                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 space-y-1.5">
+                <div className="rounded-xl bg-slate-100 p-4 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-blue-950">{selectedTeam.teamName}</span>
+                    <span className="text-sm font-semibold text-slate-900">{selectedTeam.teamName}</span>
                     <span className="text-slate-500 text-xs">{selectedTeam.collegeName}</span>
                   </div>
                   {teamSubmission ? (
                     <div className="text-slate-600 text-xs space-y-1">
-                      <div>Problem: <span className="text-slate-900 font-medium">{teamSubmission.problemStatement}</span></div>
+                      <div><span className="text-slate-900 font-medium">{teamSubmission.problemStatement}</span></div>
                       <div className="flex flex-wrap items-center gap-3 pt-1">
                         <a
                           href={teamSubmission.githubRepoUrl}
@@ -589,41 +517,41 @@ export const JudgingRubricsStudio: React.FC = () => {
                           className="text-blue-600 hover:underline flex items-center gap-1 font-medium"
                         >
                           <Github className="h-3.5 w-3.5" />
-                          <span>Code Repository</span>
+                          <span>Code</span>
                         </a>
                         {teamSubmission.liveDemoUrl && (
                           <a
                             href={teamSubmission.liveDemoUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-emerald-600 hover:underline flex items-center gap-1 font-medium"
+                            className="text-blue-600 hover:underline flex items-center gap-1 font-medium"
                           >
                             <Globe className="h-3.5 w-3.5" />
-                            <span>Live Deployed URL</span>
+                            <span>Live demo</span>
                           </a>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <div className="text-slate-500 text-xs">No formal project submission linked yet.</div>
+                    <div className="text-slate-500 text-xs">No project handed in yet.</div>
                   )}
                 </div>
               )}
 
               {/* Rubric Sliders with Large Touch Targets */}
-              <div className="space-y-3 pt-1">
+              <div className="divide-y divide-slate-200 border-y border-slate-200">
                 {eventRubrics.length === 0 && (
                   <div className="rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-4 text-center space-y-2">
                     <p className="text-xs text-slate-600">
-                      No rubric criteria configured yet for {currentEvent.title}.
+                      No criteria yet for {currentEvent.title}.
                     </p>
                     <button
                       type="button"
                       onClick={() => {
                         [
-                          { name: "Technical Execution", desc: "Code quality, stability & live demo", w: 40 },
-                          { name: "Innovation & Problem Fit", desc: "Originality and real campus impact", w: 30 },
-                          { name: "UI/UX & Pitch Clarity", desc: "Design craft and clear explanation", w: 30 },
+                          { name: "Works end to end", desc: "The demo runs and the code is sound", w: 40 },
+                          { name: "Fits the problem", desc: "Original, and useful to real people", w: 30 },
+                          { name: "Design and pitch", desc: "Easy to use and clearly explained", w: 30 },
                         ].forEach((preset) =>
                           addRubric({
                             eventId: currentEvent.id,
@@ -634,20 +562,20 @@ export const JudgingRubricsStudio: React.FC = () => {
                           })
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-700 transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Load Standard Hackathon Rubrics (100%)</span>
+                      <span>Start with three common criteria</span>
                     </button>
                   </div>
                 )}
                 {eventRubrics.map((r) => {
                   const currentVal = scores[r.id] ?? 8;
                   return (
-                    <div key={r.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+                    <div key={r.id} className="space-y-2 py-4">
                       <div className="flex items-center justify-between">
                         <div>
-                          <span className="text-sm font-bold text-blue-950">{r.name}</span>
+                          <span className="text-sm font-semibold text-slate-900">{r.name}</span>
                           <span className="ml-2 text-slate-500 text-xs">({r.weightPercentage}%)</span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -655,18 +583,18 @@ export const JudgingRubricsStudio: React.FC = () => {
                             type="button"
                             onClick={() => handleScoreChange(r.id, currentVal - 0.5)}
                             aria-label={`Decrease ${r.name}`}
-                            className="h-8 w-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
+                            className="h-10 w-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 transition"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
-                          <span className="min-w-[54px] text-center text-base font-extrabold text-blue-600 tabular-nums">
+                          <span className="min-w-[54px] text-center text-base font-semibold text-slate-900 tabular-nums">
                             {currentVal} <span className="text-xs font-sans text-slate-500">/ 10</span>
                           </span>
                           <button
                             type="button"
                             onClick={() => handleScoreChange(r.id, currentVal + 0.5)}
                             aria-label={`Increase ${r.name}`}
-                            className="h-8 w-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition"
+                            className="h-10 w-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 transition"
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </button>
@@ -688,13 +616,13 @@ export const JudgingRubricsStudio: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-slate-700 font-medium">Jury Evaluation Notes</label>
+                <label className="text-slate-700 font-medium">Notes</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Robust architecture, crisp technical defense on concurrency."
+                  placeholder="Works well, but the demo ran over time."
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
 
@@ -702,19 +630,18 @@ export const JudgingRubricsStudio: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!selectedTeam}
-                  className="flex-1 rounded-xl bg-blue-600 py-3.5 px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50 transition shadow-sm min-h-[44px]"
+                  className={accessibleTeams.length > 1 ? btn.secondary : btn.primary}
                 >
-                  Submit Scorecard
+                  Save score
                 </button>
                 {accessibleTeams.length > 1 && (
                   <button
                     type="button"
                     disabled={!selectedTeam}
                     onClick={() => saveEvaluationCore(true)}
-                    className="sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-3.5 px-5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50 transition shadow-sm min-h-[44px]"
+                    className={btn.primary}
                   >
-                    <span>Save &amp; Next Team</span>
-                    <ArrowRight className="h-4 w-4" />
+                    Save and go to next squad
                   </button>
                 )}
               </div>

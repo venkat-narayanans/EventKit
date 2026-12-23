@@ -43,10 +43,10 @@ interface PortalAppAndAlertsBarProps {
 }
 
 const CATEGORY_LABELS: Record<EventAlert["category"], string> = {
-  meal_announcement: "Meals & Catering",
-  phase_deadline: "Submission Deadline",
-  judging_callout: "Judging Callout",
-  general: "Event Notice",
+  meal_announcement: "Meals",
+  phase_deadline: "Deadline",
+  judging_callout: "Judging",
+  general: "Notice",
 };
 
 const CATEGORY_BADGE_CLASSES: Record<EventAlert["category"], string> = {
@@ -130,7 +130,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
       clearEarlyCapturedInstallPrompt();
       setDeferredPrompt(null);
       setIsInstallModalOpen(false);
-      setInstallFeedback("FESTRA app installed on your home screen!");
+      setInstallFeedback("Festra is on your home screen.");
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
@@ -204,7 +204,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
           clearEarlyCapturedInstallPrompt();
           setDeferredPrompt(null);
           setIsInstallModalOpen(false);
-          setInstallFeedback("Installing FESTRA app on your device...");
+          setInstallFeedback("Installing");
           return;
         }
       } catch {
@@ -242,7 +242,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
     setNotifPermission(res);
     if (res === "granted") {
       setInstallFeedback(
-        "Notifications active! Meal announcements, phase deadlines, and judging calls will alert your phone even when minimized."
+        "Alerts are on. You will hear about meals, deadlines and judging."
       );
     } else if (res === "denied") {
       setInstallFeedback(
@@ -290,10 +290,10 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">
-                    {env.isIos ? "Install on iPhone / iPad" : "Install FESTRA App"}
+                    {env.isIos ? "Install on iPhone or iPad" : "Install Festra"}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Works offline + receives event floor notifications
+                    Works offline and gets event alerts
                   </p>
                 </div>
               </div>
@@ -310,7 +310,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
             {env.isInAppBrowser && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
                 <p className="font-semibold">
-                  You opened this QR inside an in-app viewer (such as WhatsApp, Instagram, or a scanner popup).
+                  This page is open inside another app, such as WhatsApp or Instagram.
                 </p>
                 <p>
                   Tap the browser menu and select <strong>Open in {env.isIos ? "Safari" : "Chrome"}</strong> first, or copy the link below and open it in {env.isIos ? "Safari" : "Chrome"}.
@@ -345,7 +345,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                     2
                   </span>
                   <span>
-                    Scroll down and tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.
+                    Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
@@ -353,7 +353,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                     3
                   </span>
                   <span>
-                    Launch <strong>FESTRA</strong> from your Home Screen and tap <strong>Turn On Alerts</strong> to receive lunch &amp; deadline notifications.
+                    Open <strong>Festra</strong> from your home screen and tap <strong>Turn on alerts</strong> for lunch and deadline messages.
                   </span>
                 </li>
               </ol>
@@ -376,7 +376,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                     2
                   </span>
                   <span>
-                    Select <strong>Install app</strong> (or <strong>Add to Home screen</strong>). Note: Private/Incognito tabs disable app installation.
+                    Select <strong>Install app</strong> (or <strong>Add to Home screen</strong>). This does not work in a private tab.
                   </span>
                 </li>
               </ol>
@@ -407,8 +407,8 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
             </span>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-300">
-                <span>Live Event Alert</span>
-                <span>&middot;</span>
+                <span>New</span>
+                
                 <span>{CATEGORY_LABELS[liveToastAlert.category]}</span>
               </div>
               <div className="text-sm font-bold text-white">{liveToastAlert.title}</div>
@@ -437,14 +437,11 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-extrabold text-slate-900">
-                    Get the FESTRA Mobile App (iOS &amp; Android)
-                  </span>
-                  <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                    Instant Alerts + Offline QR Pass
+                    Keep your pass on your phone
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Install FESTRA directly onto your phone after scanning the registration QR to receive meal calls, phase deadlines, and gate passes offline.
+                  Install Festra to open your pass without internet and hear about meals and deadlines.
                 </p>
               </div>
             </div>
@@ -458,10 +455,10 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                 <Download className="h-3.5 w-3.5" />
                 <span>
                   {deferredPrompt
-                    ? "Install App Now"
+                    ? "Install"
                     : env.isIos
-                    ? "Install on iPhone / iPad"
-                    : "Download / Install App"}
+                    ? "Install on iPhone or iPad"
+                    : "Install"}
                 </span>
               </button>
 
@@ -496,7 +493,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 transition"
                 >
                   <Bell className="h-3.5 w-3.5" />
-                  <span>Enable Push Alerts</span>
+                  <span>Turn on alerts</span>
                 </button>
               )}
 
@@ -552,15 +549,15 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
               </span>
               <div>
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-900">
-                  <span>Event Notifications &amp; Floor Updates</span>
+                  <span>Announcements</span>
                   {unreadAlerts.length > 0 && (
                     <span className="rounded-md bg-blue-700 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
-                      {unreadAlerts.length} New
+                      {unreadAlerts.length} new
                     </span>
                   )}
                 </div>
                 <div className="text-xs text-slate-500">
-                  Live organizer announcements for meals, phase deadlines &amp; judging rooms
+                  Meals, deadlines and judging
                 </div>
               </div>
             </button>
@@ -579,12 +576,12 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   {notifPermission === "granted" ? (
                     <>
                       <Check className="h-3.5 w-3.5" />
-                      <span>App Alerts Active</span>
+                      <span>Alerts on</span>
                     </>
                   ) : (
                     <>
                       <Bell className="h-3.5 w-3.5" />
-                      <span>Turn On Alerts</span>
+                      <span>Turn on alerts</span>
                     </>
                   )}
                 </button>
@@ -597,7 +594,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
                 >
                   <CheckCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>Mark Read</span>
+                  <span>Mark read</span>
                 </button>
               )}
             </div>
@@ -625,7 +622,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                           CATEGORY_BADGE_CLASSES.general
                         }`}
                       >
-                        {CATEGORY_LABELS[alert.category] || "Event Notice"}
+                        {CATEGORY_LABELS[alert.category] || "Notice"}
                       </span>
                       <span className="text-xs text-slate-500 tabular-nums">
                         {new Date(alert.createdAt).toLocaleTimeString([], {
@@ -654,7 +651,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
 
           {isAlertsExpanded && visibleAlerts.length === 0 && (
             <p className="text-xs text-slate-500 border-t border-slate-100 pt-2.5">
-              No organizer broadcasts posted yet. Lunch announcements and phase reminders will appear here automatically.
+              Nothing yet.
             </p>
           )}
         </div>

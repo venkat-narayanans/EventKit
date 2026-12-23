@@ -15,58 +15,58 @@ export interface PermissionMeta {
 export const ALL_VOLUNTEER_PERMISSIONS: PermissionMeta[] = [
   {
     id: "gate_scanner",
-    label: "Gate QR Scanner",
-    description: "Scan participant QR passes and check squads in at the venue.",
+    label: "Check-in",
+    description: "Scan passes at the venue.",
   },
   {
     id: "on_spot_register",
-    label: "On-Spot Registration",
-    description: "Register walk-in participants & issue instant gate passes.",
+    label: "Walk-ins",
+    description: "Register people who arrive without a pass.",
   },
   {
     id: "name_list",
-    label: "Participant Name List",
-    description: "View event attendee roster and mark member presence.",
+    label: "Name list",
+    description: "See who registered and mark them present.",
   },
   {
     id: "manage_events",
-    label: "Create / Edit Events & Phases",
-    description: "Create, edit, delete events, QR posters, and submission phases.",
+    label: "Events",
+    description: "Create, edit and delete events and phases.",
   },
   {
     id: "submissions",
-    label: "Submissions & GitHub Verifier",
-    description: "Review project links, phases, and live commit history.",
+    label: "Submissions",
+    description: "See project links and commits.",
   },
   {
     id: "judging",
-    label: "Rubrics & Judging",
-    description: "Configure scoring criteria and submit team evaluations.",
+    label: "Judging",
+    description: "Set criteria and score squads.",
   },
   {
     id: "leaderboard",
-    label: "Leaderboard & Winners",
-    description: "View live standings and lock finalized Top 3 winners.",
+    label: "Results",
+    description: "See the ranking and make it final.",
   },
   {
     id: "certificates",
-    label: "Certificate Studio",
-    description: "Design templates, inspect galleries, and issue certificates.",
+    label: "Certificates",
+    description: "Design and send certificates.",
   },
   {
     id: "naac_dossier",
-    label: "NAAC Compliance Dossier",
-    description: "View and export institutional IQAC / NAAC event reports.",
+    label: "NAAC report",
+    description: "View and print the report.",
   },
   {
     id: "mentor_queue",
-    label: "Mentor Helpdesk Queue",
-    description: "Claim, assist, and resolve live participant mentor support tickets.",
+    label: "Mentor help",
+    description: "Answer squads who ask for a mentor.",
   },
   {
     id: "sponsor_portal",
-    label: "Sponsor Bounties & Alerts",
-    description: "Manage sponsor tracks, bounties, and broadcast event alerts.",
+    label: "Sponsors and alerts",
+    description: "Add sponsor prizes and send alerts.",
   },
 ];
 
@@ -81,58 +81,58 @@ export interface VolunteerRolePreset {
 export const VOLUNTEER_ROLE_PRESETS: Record<VolunteerRoleId, VolunteerRolePreset> = {
   registration_desk: {
     id: "registration_desk",
-    label: "Registration Desk",
-    shortLabel: "Registration Desk",
-    description: "Gate QR scanner, on-spot walk-in registration, and attendance name list.",
+    label: "Registration desk",
+    shortLabel: "Registration desk",
+    description: "Scan passes, add walk-ins and see the name list.",
     permissions: ["gate_scanner", "on_spot_register", "name_list"],
   },
   gate_only: {
     id: "gate_only",
-    label: "Gate Check-In Only",
-    shortLabel: "Gate Only",
-    description: "Strictly limited to scanning Admit Pass QR codes at venue entry.",
+    label: "Gate",
+    shortLabel: "Gate",
+    description: "Scan passes only.",
     permissions: ["gate_scanner"],
   },
   submissions_desk: {
     id: "submissions_desk",
-    label: "Submissions & Roster",
-    shortLabel: "Submissions Desk",
-    description: "Verify GitHub project submissions and inspect attendee name lists.",
+    label: "Submissions desk",
+    shortLabel: "Submissions desk",
+    description: "See projects and the name list.",
     permissions: ["submissions", "name_list"],
   },
   judging_panel: {
     id: "judging_panel",
-    label: "Judge / Jury Panel",
-    shortLabel: "Judge Panel",
-    description: "Score competing teams with rubrics, inspect deliverables, and view standings.",
+    label: "Judge",
+    shortLabel: "Judge",
+    description: "Score squads, open their projects and see results.",
     permissions: ["judging", "submissions", "leaderboard"],
   },
   certificate_desk: {
     id: "certificate_desk",
-    label: "Certificates & NAAC Desk",
-    shortLabel: "Cert Desk",
-    description: "Manage Certificate Studio, winner certificates, and NAAC compliance dossiers.",
+    label: "Certificates desk",
+    shortLabel: "Certificates",
+    description: "Make certificates and the NAAC report.",
     permissions: ["certificates", "leaderboard", "naac_dossier"],
   },
   mentor_desk: {
     id: "mentor_desk",
-    label: "Mentor Helpdesk Staff",
-    shortLabel: "Mentor Desk",
-    description: "Strictly scoped to Mentor Queue tickets, claiming teams, and marking tickets resolved.",
+    label: "Mentor",
+    shortLabel: "Mentor",
+    description: "Answer requests for help.",
     permissions: ["mentor_queue"],
   },
   sponsor_desk: {
     id: "sponsor_desk",
-    label: "Sponsor Partner Portal",
-    shortLabel: "Sponsor Portal",
-    description: "Upload sponsor bounties, inspect track submissions, and export track metrics.",
+    label: "Sponsor",
+    shortLabel: "Sponsor",
+    description: "Add sponsor prizes and see who entered.",
     permissions: ["sponsor_portal", "submissions"],
   },
   custom: {
     id: "custom",
-    label: "Custom Access",
-    shortLabel: "Custom Role",
-    description: "Hand-pick exact permissions for specialized volunteers.",
+    label: "Custom",
+    shortLabel: "Custom",
+    description: "Choose the pages yourself.",
     permissions: ["gate_scanner"],
   },
 };
@@ -277,7 +277,7 @@ export function getRoleDisplayLabel(user?: AccountLike | null): string {
   if (user.volunteerRole && user.volunteerRole in VOLUNTEER_ROLE_PRESETS) {
     return VOLUNTEER_ROLE_PRESETS[user.volunteerRole].shortLabel;
   }
-  return "Volunteer Staff";
+  return "Volunteer";
 }
 
 export function canVolunteerPerformWorkspaceAction(

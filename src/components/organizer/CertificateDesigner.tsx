@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { btn, PageHeader, Tabs } from "./ui";
 import confetti from "canvas-confetti";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
@@ -25,31 +26,18 @@ import { CertificateGallery } from "./CertificateGallery";
 import { compressImageFile } from "@/lib/media";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarRadioGroup,
-  MenubarRadioItem,
-  MenubarSeparator,
-  MenubarTrigger,
-} from "@/components/ui/menubar";
-import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   ArrowDown,
   ArrowUp,
-  Award,
   Bold,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Copy,
-  Download,
   Eye,
   EyeOff,
-  FileImage,
   FileSpreadsheet,
   Grid,
   ImagePlus,
@@ -61,18 +49,14 @@ import {
   Minus,
   Palette,
   PenTool,
-  Plus,
   QrCode,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Square,
   Trash2,
-  Trophy,
   Type,
   Unlock,
   Upload,
-  Users,
   Wand2,
   X,
   Undo2,
@@ -250,7 +234,7 @@ export const CertificateDesigner: React.FC = () => {
       applyBorderStyle: true,
     });
     applyCertTemplate(themed);
-    showToast(`Applied "${theme.name}" theme & font pairing!`);
+    showToast(`Applied "${theme.name}" theme.`);
   };
   const [selectedElementId, setSelectedElementId] = useState<string | null>(
     certConfig.elements[0]?.id || null
@@ -382,8 +366,8 @@ export const CertificateDesigner: React.FC = () => {
     updateCertBackground(dataUrl);
     showToast(
       savedPercent > 5
-        ? `Custom background compressed (${savedPercent}% space saved) & applied!`
-        : "Custom certificate background artwork applied!"
+        ? `Background added.`
+        : "Background added."
     );
   };
 
@@ -422,8 +406,8 @@ export const CertificateDesigner: React.FC = () => {
     const savedSuffix = savedPercent > 5 ? ` (${savedPercent}% compressed)` : "";
     showToast(
       isLogo
-        ? `College logo added${savedSuffix}! Drag & resize anywhere.`
-        : `Signature image added${savedSuffix}!`
+        ? `College logo added. Drag it into place.`
+        : `Signature added.`
     );
   };
 
@@ -437,7 +421,7 @@ export const CertificateDesigner: React.FC = () => {
       quality: 0.85,
     });
     updateCertElement(selectedElement.id, { imageDataUrl: dataUrl });
-    showToast("Image compressed & updated!");
+    showToast("Image replaced.");
   };
 
   const handleAddTextPreset = (
@@ -585,7 +569,7 @@ export const CertificateDesigner: React.FC = () => {
         colors: ["#2563eb", "#38bdf8", "#f59e0b", "#10b981", "#ffffff"],
       });
       showToast(
-        `Generated ${allRecipients.length} uniform Participation certificates — same design, unique student names!`
+        `Made ${allRecipients.length} certificates.`
       );
     }, 300);
   };
@@ -604,7 +588,7 @@ export const CertificateDesigner: React.FC = () => {
       colors: ["#f59e0b", "#2563eb", "#10b981", "#ffffff"],
     });
     showToast(
-      `Generated ${created.length} Winner certificates with Leaderboard Place, Team Name & Project Title!`
+      `Made ${created.length} winner certificates.`
     );
   };
 
@@ -615,7 +599,7 @@ export const CertificateDesigner: React.FC = () => {
     if (parsed.length === 0) return;
     addCustomRecipients(eventId, parsed);
     setCsvPasteText("");
-    showToast(`Imported ${parsed.length} participant(s) into certificate roster!`);
+    showToast(`Imported ${parsed.length} people.`);
   };
 
   const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -628,7 +612,7 @@ export const CertificateDesigner: React.FC = () => {
         const parsed = parseRecipientsFromText(content, eventId);
         if (parsed.length > 0) {
           addCustomRecipients(eventId, parsed);
-          showToast(`Imported ${parsed.length} participants from ${file.name}!`);
+          showToast(`Imported ${parsed.length} people from ${file.name}.`);
         }
       }
     };
@@ -639,14 +623,14 @@ export const CertificateDesigner: React.FC = () => {
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
-        title="No Active Event Selected"
-        description="Create an event in Events & Roster first to design custom certificates and issue verified credentials."
+        title="No event yet"
+        description="Create an event first, then design its certificates."
       />
     );
   }
 
   return (
-    <div className="space-y-5 py-4 sm:py-6">
+    <div className="space-y-8">
       {/* Hidden File Inputs */}
       <input
         type="file"
@@ -692,106 +676,30 @@ export const CertificateDesigner: React.FC = () => {
         </div>
       )}
 
-      {/* TOP STUDIO HEADER & COMMAND MENUBAR */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
-              Certificate studio
-            </h2>
-            <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-blue-700">
-              {eventTitle} • {allRecipients.length} Recipients
-            </span>
-          </div>
-          <p className="text-xs text-slate-500">
-            Design print-ready templates with custom seals, typography, and signature graphics, then issue personalized verified credentials for all{" "}
-            <span className="font-bold text-blue-700">{allRecipients.length}</span> registered participants in one click.
-          </p>
-        </div>
+      <PageHeader
+        title="Certificates"
+        text={`Design one certificate, then make a copy for each of the ${allRecipients.length} people in ${eventTitle}.`}
+      >
+        <button type="button" onClick={() => setIsRosterModalOpen(true)} className={btn.quiet}>
+          People
+        </button>
+        <button type="button" onClick={handleGenerateWinnerCertificates} className={btn.secondary}>
+          {isLeaderboardFinalized ? "Make winner certificates" : "Finish results for winners"}
+        </button>
+        <button type="button" disabled={isGenerating} onClick={handleGenerateAllCertificates} className={btn.primary}>
+          {isGenerating ? "Making certificates" : `Make ${allRecipients.length} certificates`}
+        </button>
+      </PageHeader>
 
-        <Menubar className="self-start xl:self-auto shrink-0">
-          <MenubarMenu>
-            <MenubarTrigger className="whitespace-nowrap gap-1.5">
-              <Download className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-              <span>Export</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem onSelect={handleDownloadSamplePng}>
-                <FileImage className="h-4 w-4 text-blue-600" />
-                <span>Download Sample PNG</span>
-              </MenubarItem>
-              <MenubarItem onSelect={handleDownloadSampleSvg}>
-                <Download className="h-4 w-4 text-slate-600" />
-                <span>Download Vector SVG</span>
-              </MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
-
-          <MenubarMenu>
-            <MenubarTrigger className="whitespace-nowrap gap-1.5">
-              <Eye className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-              <span>
-                {studioView === "editor"
-                  ? "Design Editor"
-                  : `Generated Gallery (${eventGeneratedCerts.length})`}
-              </span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarRadioGroup
-                value={studioView}
-                onValueChange={(val) => setStudioView(val as "editor" | "gallery")}
-              >
-                <MenubarRadioItem value="editor">1. Design Sample</MenubarRadioItem>
-                <MenubarRadioItem value="gallery">
-                  2. Generated Gallery ({eventGeneratedCerts.length})
-                </MenubarRadioItem>
-              </MenubarRadioGroup>
-            </MenubarContent>
-          </MenubarMenu>
-
-          <MenubarMenu>
-            <MenubarTrigger className="whitespace-nowrap gap-1.5">
-              <Users className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-              <span>Roster ({allRecipients.length})</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem onSelect={() => setIsRosterModalOpen(true)}>
-                <Users className="h-4 w-4 text-blue-600" />
-                <span>Manage Roster & CSV ({allRecipients.length})</span>
-              </MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
-
-          <MenubarMenu>
-            <MenubarTrigger className="whitespace-nowrap gap-1.5">
-              <Wand2 className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-              <span>{isGenerating ? "Generating..." : "Generate"}</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem
-                disabled={isGenerating}
-                onSelect={handleGenerateAllCertificates}
-              >
-                <Wand2 className="h-4 w-4 text-blue-600" />
-                <span>
-                  {isGenerating
-                    ? "Generating..."
-                    : `Generate Participation (${allRecipients.length})`}
-                </span>
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={handleGenerateWinnerCertificates}>
-                <Trophy className="h-4 w-4 text-amber-500" />
-                <span>
-                  {isLeaderboardFinalized
-                    ? "Generate Winners"
-                    : "Finalize Leaderboard → Winners"}
-                </span>
-              </MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
-        </Menubar>
-      </div>
+      <Tabs
+        label="Certificates view"
+        value={studioView}
+        onChange={setStudioView}
+        items={[
+          { id: "editor", label: "Design" },
+          { id: "gallery", label: "Made", count: eventGeneratedCerts.length },
+        ]}
+      />
 
       {/* VIEW 2: GENERATED CERTIFICATES GALLERY PAGE */}
       {studioView === "gallery" ? (
@@ -812,7 +720,7 @@ export const CertificateDesigner: React.FC = () => {
         /* VIEW 1: PRO 3-PANE DESIGN STUDIO SHELL */
         <div className="space-y-3">
           {/* TOP CONTEXTUAL FORMATTING RIBBON */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 text-xs shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-3 py-2 text-xs ">
             {/* Undo / Redo / Guides */}
             <div className="flex items-center gap-1">
               <button
@@ -839,7 +747,7 @@ export const CertificateDesigner: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSnapEnabled(!snapEnabled)}
-                title="Magnetic Center Snapping"
+                title="Snap to the centre"
                 className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
                   snapEnabled
                     ? "bg-blue-50 text-blue-700 border border-blue-200"
@@ -852,7 +760,7 @@ export const CertificateDesigner: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowGrid(!showGrid)}
-                title="Toggle Design Grid"
+                title="Show the grid"
                 className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
                   showGrid
                     ? "bg-blue-50 text-blue-700 border border-blue-200"
@@ -871,7 +779,7 @@ export const CertificateDesigner: React.FC = () => {
                   {selectedKind === "text" && (
                     <>
                       <select
-                        aria-label="Quick Font Family"
+                        aria-label="Quick Font"
                         value={currentFontName(selectedElement.fontFamily)}
                         onChange={(e) =>
                           updateCertElement(selectedElement.id, {
@@ -894,12 +802,12 @@ export const CertificateDesigner: React.FC = () => {
                               fontSize: Math.max(12, selectedElement.fontSize - 2),
                             })
                           }
-                          className="px-1.5 py-1 text-slate-600 hover:text-slate-950 font-bold"
+                          className="px-1.5 py-1 text-slate-600 hover:text-slate-950 font-semibold"
                           title="Decrease font size"
                         >
                           -
                         </button>
-                        <span className="px-1.5 text-xs font-bold text-slate-800 tabular-nums">
+                        <span className="px-1.5 text-xs font-semibold text-slate-800 tabular-nums">
                           {selectedElement.fontSize}
                         </span>
                         <button
@@ -909,7 +817,7 @@ export const CertificateDesigner: React.FC = () => {
                               fontSize: Math.min(96, selectedElement.fontSize + 2),
                             })
                           }
-                          className="px-1.5 py-1 text-slate-600 hover:text-slate-950 font-bold"
+                          className="px-1.5 py-1 text-slate-600 hover:text-slate-950 font-semibold"
                           title="Increase font size"
                         >
                           +
@@ -961,7 +869,7 @@ export const CertificateDesigner: React.FC = () => {
                     disabled={Boolean(selectedElement.locked)}
                     className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition"
                   >
-                    Center H
+                    Centre across
                   </button>
                   <button
                     type="button"
@@ -970,11 +878,11 @@ export const CertificateDesigner: React.FC = () => {
                       updateCertElement(selectedElement.id, { yPercent: 50 })
                     }
                     disabled={Boolean(selectedElement.locked)}
-                    title="Center Vertically on Canvas"
+                    title="Centre from top to bottom"
                     className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-40 transition hidden sm:inline-flex items-center gap-1"
                   >
                     <AlignCenterVertical className="h-3 w-3" />
-                    <span>Center V</span>
+                    <span>Centre down</span>
                   </button>
                 </>
               ) : (
@@ -986,15 +894,14 @@ export const CertificateDesigner: React.FC = () => {
 
             {/* Quick Generate CTA */}
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleGenerateAllCertificates}
-                disabled={isGenerating}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-sm disabled:opacity-60"
-              >
-                <Wand2 className="h-3.5 w-3.5" />
-                <span>{isGenerating ? "Generating..." : `Generate All (${allRecipients.length})`}</span>
-              </button>
+              <div className="flex items-center">
+                <button type="button" onClick={handleDownloadSamplePng} className={btn.quiet}>
+                  Download PNG
+                </button>
+                <button type="button" onClick={handleDownloadSampleSvg} className={btn.quiet}>
+                  SVG
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1002,7 +909,7 @@ export const CertificateDesigner: React.FC = () => {
           <div className="flex flex-col xl:flex-row gap-2.5 items-stretch rounded-3xl border border-slate-200/90 bg-slate-100 p-2 sm:p-2.5 shadow-inner xl:h-[560px] 2xl:h-[640px]">
             {/* LEFT PANE: Dark Vertical Icon Rail + Crisp Collapsible Tool Drawer */}
             <div
-              className={`shrink-0 flex flex-col sm:flex-row xl:flex-row rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden ${
+              className={`shrink-0 flex flex-col sm:flex-row xl:flex-row rounded-2xl border border-slate-200 bg-white overflow-hidden ${
                 drawerOpen ? "xl:w-[276px] 2xl:w-[308px]" : "xl:w-[64px]"
               }`}
             >
@@ -1030,14 +937,14 @@ export const CertificateDesigner: React.FC = () => {
                         }
                       }}
                       title={active ? `Collapse ${t.label} panel` : `Open ${t.label}`}
-                      className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 sm:w-full text-xs font-semibold transition ${
+                      className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 sm:w-full text-xs font-semibold transition ${
                         active
-                          ? "bg-white/12 text-white ring-1 ring-white/20 shadow-sm"
+                          ? "bg-white/12 text-white ring-1 ring-white/20 "
                           : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
                       }`}
                     >
                       <Icon className={`h-4 w-4 ${active ? "text-blue-400" : ""}`} />
-                      <span>{t.label}</span>
+                      <span className="text-[11px]">{t.label}</span>
                     </button>
                   );
                 })}
@@ -1051,9 +958,9 @@ export const CertificateDesigner: React.FC = () => {
               {leftTab === "themes" && (
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <h4 className="font-bold text-slate-900">1-Click Style Themes</h4>
+                    <h4 className="font-semibold text-slate-900">Themes</h4>
                     <p className="text-xs text-slate-500">
-                      Recolor your entire certificate + apply paired typography while keeping your custom text, logos, and positions.
+                      Changes the colours and fonts. Your text and logos stay where they are.
                     </p>
                   </div>
 
@@ -1073,13 +980,13 @@ export const CertificateDesigner: React.FC = () => {
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-slate-900 text-xs">{theme.name}</span>
+                            <span className="font-semibold text-slate-900 text-xs">{theme.name}</span>
                             <div className="flex items-center -space-x-1">
                               {theme.swatches.map((hex, i) => (
                                 <span
                                   key={`${theme.id}-sw-${i}`}
                                   style={{ backgroundColor: hex }}
-                                  className="h-4 w-4 rounded-full border border-white shadow-sm"
+                                  className="h-4 w-4 rounded-full border border-white "
                                 />
                               ))}
                             </div>
@@ -1091,7 +998,7 @@ export const CertificateDesigner: React.FC = () => {
                   </div>
 
                   <div className="space-y-2 border-t border-slate-100 pt-3">
-                    <span className="font-bold text-slate-900 block">Quick Canvas Backdrops</span>
+                    <span className="font-semibold text-slate-900 block">Backgrounds</span>
                     <div className="grid grid-cols-3 gap-1.5">
                       {[
                         {
@@ -1133,7 +1040,7 @@ export const CertificateDesigner: React.FC = () => {
                               backgroundColor: swatch.bg,
                               backgroundGradient: swatch.grad,
                             });
-                            showToast(`Backdrop switched to ${swatch.label}!`);
+                            showToast(`Background changed to ${swatch.label}.`);
                           }}
                           className="rounded-xl border border-slate-200 p-1.5 text-center hover:border-blue-400 transition"
                         >
@@ -1154,8 +1061,8 @@ export const CertificateDesigner: React.FC = () => {
               {leftTab === "templates" && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <div className="text-xs font-bold text-blue-950">
-                      {CERTIFICATE_TEMPLATES.length} Designer Templates
+                    <div className="text-xs font-semibold text-slate-900">
+                      {CERTIFICATE_TEMPLATES.length} templates
                     </div>
                     <div className="space-y-2">
                       {CERTIFICATE_TEMPLATES.map((tpl) => {
@@ -1166,7 +1073,7 @@ export const CertificateDesigner: React.FC = () => {
                             onClick={() => {
                               applyCertTemplate({ ...tpl.config, eventId });
                               setSelectedElementId(tpl.config.elements[0]?.id || null);
-                              showToast(`Applied "${tpl.name}" template!`);
+                              showToast(`Applied "${tpl.name}".`);
                             }}
                             className={`w-full text-left rounded-xl border p-2.5 transition flex items-center gap-3 ${
                               isActive
@@ -1182,7 +1089,7 @@ export const CertificateDesigner: React.FC = () => {
                               className="h-10 w-14 flex-shrink-0 rounded-lg border-2 shadow-inner"
                             />
                             <div className="min-w-0">
-                              <div className="font-bold text-slate-900 text-xs truncate">
+                              <div className="font-semibold text-slate-900 text-xs truncate">
                                 {tpl.name}
                               </div>
                               <div className="text-xs text-slate-500 line-clamp-1">
@@ -1197,33 +1104,33 @@ export const CertificateDesigner: React.FC = () => {
 
                   {/* Custom Artwork Upload */}
                   <div className="space-y-2 border-t border-slate-100 pt-3">
-                    <div className="text-xs font-bold text-blue-950">
-                      Custom Background Artwork
+                    <div className="text-xs font-semibold text-slate-900">
+                      Your own background
                     </div>
                     <button
                       onClick={() => bgFileInputRef.current?.click()}
                       className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-blue-300 bg-blue-50/50 py-2.5 font-semibold text-blue-700 hover:bg-blue-50 transition"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      <span>Upload Canva / Custom BG</span>
+                      <span>Upload a background</span>
                     </button>
                     {certConfig.backgroundDataUrl && (
                       <button
                         onClick={() => updateCertBackground("")}
                         className="w-full text-xs text-rose-600 font-semibold hover:underline"
                       >
-                        Remove Uploaded Background
+                        Remove background
                       </button>
                     )}
                   </div>
 
                   {/* Background Color & Frame Border */}
                   <div className="space-y-2.5 border-t border-slate-100 pt-3">
-                    <div className="text-xs font-bold text-blue-950">
-                      Canvas Color & Frame
+                    <div className="text-xs font-semibold text-slate-900">
+                      Colour and border
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-slate-600 font-medium">Canvas Fill</span>
+                      <span className="text-xs text-slate-600 font-medium">Colour</span>
                       <input
                         type="color"
                         value={certConfig.backgroundColor || "#ffffff"}
@@ -1239,7 +1146,7 @@ export const CertificateDesigner: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5">
-                      <span className="text-xs text-slate-600 font-medium">Border Style</span>
+                      <span className="text-xs text-slate-600 font-medium">Border</span>
                       <div className="grid grid-cols-2 gap-1.5">
                         {BORDER_OPTIONS.map((b) => (
                           <button
@@ -1258,7 +1165,7 @@ export const CertificateDesigner: React.FC = () => {
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-xs text-slate-600 font-medium">Border Accent</span>
+                      <span className="text-xs text-slate-600 font-medium">Border colour</span>
                       <input
                         type="color"
                         value={certConfig.borderColor || "#2563eb"}
@@ -1274,29 +1181,29 @@ export const CertificateDesigner: React.FC = () => {
               {leftTab === "assets" && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <div className="text-xs font-bold text-blue-950">
-                      Upload Logos & Signatures
+                    <div className="text-xs font-semibold text-slate-900">
+                      Logos and signatures
                     </div>
                     <button
                       onClick={() => logoFileInputRef.current?.click()}
-                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 transition "
                     >
                       <ImagePlus className="h-4 w-4" />
-                      <span>+ Upload College Logo</span>
+                      <span>Add college logo</span>
                     </button>
                     <button
                       onClick={() => sigFileInputRef.current?.click()}
                       className="w-full flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/70 py-2 font-semibold text-blue-800 hover:bg-blue-100 transition"
                     >
                       <PenTool className="h-3.5 w-3.5" />
-                      <span>+ Upload Dean / HOD Signature PNG</span>
+                      <span>Add a signature</span>
                     </button>
                   </div>
 
                   {/* Built-in Vector Seals & Crests */}
                   <div className="space-y-2 border-t border-slate-100 pt-3">
-                    <div className="text-xs font-bold text-blue-950">
-                      Vector Seals & Crests
+                    <div className="text-xs font-semibold text-slate-900">
+                      Seals
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -1318,18 +1225,18 @@ export const CertificateDesigner: React.FC = () => {
                         Star Crest
                       </button>
                       <button
-                        onClick={() => handleAddBadge("verified_stamp", "Verified Stamp", "#0284c7")}
+                        onClick={() => handleAddBadge("verified_stamp", "Stamp", "#0284c7")}
                         className="rounded-xl border border-sky-200 bg-sky-50/60 p-2.5 text-center font-semibold text-sky-900 hover:bg-sky-100/70 transition"
                       >
-                        Verified Stamp
+                        Stamp
                       </button>
                     </div>
                   </div>
 
                   {/* Shapes, Dividers & QR Code */}
                   <div className="space-y-2 border-t border-slate-100 pt-3">
-                    <div className="text-xs font-bold text-blue-950">
-                      Shapes, Dividers & QR
+                    <div className="text-xs font-semibold text-slate-900">
+                      Lines and QR code
                     </div>
                     <div className="space-y-1.5">
                       <button
@@ -1337,21 +1244,21 @@ export const CertificateDesigner: React.FC = () => {
                         className="w-full flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-white hover:border-blue-300 transition"
                       >
                         <Minus className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Add Accent Divider Line</span>
+                        <span>Add a line</span>
                       </button>
                       <button
                         onClick={() => handleAddShape("pill", "Header Accent Ribbon", 28, 3.8)}
                         className="w-full flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-white hover:border-blue-300 transition"
                       >
                         <Square className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Add Pill Banner Shape</span>
+                        <span>Add a banner</span>
                       </button>
                       <button
                         onClick={handleAddQrLayer}
                         className="w-full flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold text-slate-700 hover:bg-white hover:border-blue-300 transition"
                       >
                         <QrCode className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Add / Focus Verification QR</span>
+                        <span>Add the QR code</span>
                       </button>
                     </div>
                   </div>
@@ -1362,15 +1269,15 @@ export const CertificateDesigner: React.FC = () => {
               {leftTab === "text" && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <div className="text-xs font-bold text-blue-950">
-                      Add Text Elements
+                    <div className="text-xs font-semibold text-slate-900">
+                      Text
                     </div>
                     <button
                       onClick={() => handleAddTextPreset("Custom Heading", "CERTIFICATE TITLE", 46, "800")}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left hover:bg-blue-50 hover:border-blue-300 transition"
                     >
-                      <div className="text-xs font-bold text-blue-950">
-                        + Add a Heading
+                      <div className="text-xs font-semibold text-slate-900">
+                        Add a heading
                       </div>
                     </button>
                     <button
@@ -1379,7 +1286,7 @@ export const CertificateDesigner: React.FC = () => {
                       }
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:bg-blue-50 hover:border-blue-300 transition"
                     >
-                      <div className="font-bold text-slate-800 text-xs">+ Add a Subheading</div>
+                      <div className="font-semibold text-slate-800 text-xs">Add a subheading</div>
                     </button>
                     <button
                       onClick={() =>
@@ -1387,17 +1294,17 @@ export const CertificateDesigner: React.FC = () => {
                       }
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:bg-blue-50 hover:border-blue-300 transition"
                     >
-                      <div className="text-slate-600 text-xs">+ Add Body / Citation Line</div>
+                      <div className="text-slate-600 text-xs">Add a line of text</div>
                     </button>
                   </div>
 
                   {/* Dynamic Auto-Replace Registration Variables */}
                   <div className="space-y-2 border-t border-slate-100 pt-3">
-                    <div className="text-xs font-bold text-blue-950">
-                      Auto-Merge Student Fields
+                    <div className="text-xs font-semibold text-slate-900">
+                      Student details
                     </div>
                     <p className="text-xs text-slate-500 leading-relaxed">
-                      These fields automatically change for every student when you click <strong>Generate All</strong>!
+                      These fill in with each student&rsquo;s own details.
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {VARIABLE_TOKENS.map((v) => (
@@ -1426,8 +1333,8 @@ export const CertificateDesigner: React.FC = () => {
               {leftTab === "layers" && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-blue-950">
-                      Canvas Layers ({certConfig.elements.length})
+                    <span className="text-xs font-semibold text-slate-900">
+                      Layers ({certConfig.elements.length})
                     </span>
                     <span className="text-xs text-slate-500">Top to bottom</span>
                   </div>
@@ -1460,7 +1367,7 @@ export const CertificateDesigner: React.FC = () => {
                                 e.stopPropagation();
                                 reorderCertElement(el.id, "up");
                               }}
-                              title="Bring Forward"
+                              title="Bring forward"
                               className="p-1 text-slate-500 hover:text-blue-600"
                             >
                               <ArrowUp className="h-3 w-3" />
@@ -1470,7 +1377,7 @@ export const CertificateDesigner: React.FC = () => {
                                 e.stopPropagation();
                                 reorderCertElement(el.id, "down");
                               }}
-                              title="Send Backward"
+                              title="Send backward"
                               className="p-1 text-slate-500 hover:text-blue-600"
                             >
                               <ArrowDown className="h-3 w-3" />
@@ -1480,7 +1387,7 @@ export const CertificateDesigner: React.FC = () => {
                                 e.stopPropagation();
                                 updateCertElement(el.id, { enabled: !el.enabled });
                               }}
-                              title={el.enabled ? "Hide Layer" : "Show Layer"}
+                              title={el.enabled ? "Hide" : "Show"}
                               className="p-1 text-slate-500 hover:text-blue-600"
                             >
                               {el.enabled ? (
@@ -1495,7 +1402,7 @@ export const CertificateDesigner: React.FC = () => {
                                 deleteCertElement(el.id);
                                 if (selectedElementId === el.id) setSelectedElementId(null);
                               }}
-                              title="Delete Layer"
+                              title="Delete"
                               className="p-1 text-slate-500 hover:text-rose-600"
                             >
                               <Trash2 className="h-3 w-3" />
@@ -1546,15 +1453,15 @@ export const CertificateDesigner: React.FC = () => {
               </div>
 
               {/* Bottom Pro Status & Zoom Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 text-xs shadow-sm min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-2.5 py-1.5 text-xs min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0 max-w-full">
-                  <span className="rounded-md bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-xs font-bold text-blue-700 shrink-0">
+                  <span className="rounded-md bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-xs font-semibold text-blue-700 shrink-0">
                     Preview
                   </span>
                   <span className="font-semibold text-slate-800 truncate max-w-[115px] 2xl:max-w-[200px]">
                     {previewRecipient
                       ? `${previewRecipient.name} (${previewRecipient.collegeName})`
-                      : "No recipients"}
+                      : "Nobody yet"}
                   </span>
                   <div className="flex items-center gap-0.5 shrink-0">
                     <button
@@ -1585,7 +1492,7 @@ export const CertificateDesigner: React.FC = () => {
 
                 <div className="flex items-center gap-1 shrink-0 max-w-full flex-wrap">
                   <span className="hidden 2xl:inline text-xs text-slate-500 mr-1 whitespace-nowrap">
-                    A4 Landscape • Del removes
+                    A4 landscape
                   </span>
                   <button
                     type="button"
@@ -1606,7 +1513,7 @@ export const CertificateDesigner: React.FC = () => {
                       onClick={() => setCanvasZoom(z)}
                       className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums transition whitespace-nowrap shrink-0 ${
                         canvasZoom === z
-                          ? "bg-blue-600 text-white shadow-sm"
+                          ? "bg-blue-600 text-white "
                           : "text-slate-600 hover:bg-slate-100"
                       }`}
                     >
@@ -1631,15 +1538,15 @@ export const CertificateDesigner: React.FC = () => {
           </div>
 
           {/* RIGHT PANEL: CONTEXT-AWARE ELEMENT INSPECTOR */}
-          <div className="xl:w-[236px] 2xl:w-[264px] shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm space-y-3.5 text-xs max-h-[520px] xl:max-h-none xl:h-full overflow-y-auto">
+          <div className="xl:w-[236px] 2xl:w-[264px] shrink-0 rounded-2xl border border-slate-200 bg-white p-3.5 space-y-3.5 text-xs max-h-[520px] xl:max-h-none xl:h-full overflow-y-auto">
             {!selectedElement ? (
               <div className="py-12 text-center space-y-2 text-slate-500">
                 <Sliders className="h-7 w-7 mx-auto text-slate-300" />
-                <div className="text-sm font-bold text-blue-950">
-                  Select an Element
+                <div className="text-sm font-semibold text-slate-900">
+                  Nothing selected
                 </div>
                 <p className="text-xs text-slate-500">
-                  Click any text, logo, seal, or divider on the canvas to edit its font, size, color, or position.
+                  Click something on the certificate to change it.
                 </p>
               </div>
             ) : (
@@ -1647,7 +1554,7 @@ export const CertificateDesigner: React.FC = () => {
                 {/* Selected Element Header + Quick Actions */}
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-blue-950 truncate">
+                    <div className="text-sm font-semibold text-slate-900 truncate">
                       {selectedElement.label}
                     </div>
                     <div className="text-xs font-semibold capitalize text-blue-600">
@@ -1675,7 +1582,7 @@ export const CertificateDesigner: React.FC = () => {
                         const copyId = duplicateCertElement(selectedElement.id);
                         if (copyId) setSelectedElementId(copyId);
                       }}
-                      title="Duplicate Layer"
+                      title="Duplicate"
                       className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
                     >
                       <Copy className="h-3.5 w-3.5" />
@@ -1685,7 +1592,7 @@ export const CertificateDesigner: React.FC = () => {
                         deleteCertElement(selectedElement.id);
                         setSelectedElementId(null);
                       }}
-                      title="Delete Layer"
+                      title="Delete"
                       className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1698,7 +1605,7 @@ export const CertificateDesigner: React.FC = () => {
                   <div className="space-y-3">
                     <div className="space-y-1">
                       <label className="text-xs text-slate-600 font-semibold">
-                        Text Content / Variable
+                        Text
                       </label>
                       <input
                         type="text"
@@ -1706,7 +1613,7 @@ export const CertificateDesigner: React.FC = () => {
                         onChange={(e) =>
                           updateCertElement(selectedElement.id, { text: e.target.value })
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                       />
                       {/* Quick insert variable tokens */}
                       <div className="flex flex-wrap gap-1 pt-1">
@@ -1719,7 +1626,7 @@ export const CertificateDesigner: React.FC = () => {
                                 text: `${selectedElement.text} ${v.token}`.trim(),
                               })
                             }
-                            className="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-xs font-bold text-blue-700 hover:bg-blue-100"
+                            className="rounded bg-blue-50 border border-blue-200 px-1.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                           >
                             +{v.label}
                           </button>
@@ -1729,10 +1636,10 @@ export const CertificateDesigner: React.FC = () => {
 
                     {selectedKind === "text" && (
                       <>
-                        {/* Font Family */}
+                        {/* Font */}
                         <div className="space-y-1">
                           <label className="text-xs text-slate-600 font-semibold">
-                            Font Family
+                            Font
                           </label>
                           <select
                             value={currentFontName(selectedElement.fontFamily)}
@@ -1741,7 +1648,7 @@ export const CertificateDesigner: React.FC = () => {
                                 fontFamily: e.target.value,
                               })
                             }
-                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                           >
                             {FONT_OPTIONS.map((f) => (
                               <option key={f.value} value={f.value}>
@@ -1751,10 +1658,10 @@ export const CertificateDesigner: React.FC = () => {
                           </select>
                         </div>
 
-                        {/* Font Size */}
+                        {/* Size */}
                         <div className="space-y-1">
                           <div className="flex justify-between text-xs text-slate-600">
-                            <span className="font-semibold">Font Size</span>
+                            <span className="font-semibold">Size</span>
                             <span className="font-semibold text-xs text-blue-600 tabular-nums">
                               {selectedElement.fontSize}px
                             </span>
@@ -1817,7 +1724,7 @@ export const CertificateDesigner: React.FC = () => {
                                       : "uppercase",
                                 })
                               }
-                              className={`rounded-lg border px-2 py-1 text-xs font-bold ${
+                              className={`rounded-lg border px-2 py-1 text-xs font-semibold ${
                                 selectedElement.textTransform === "uppercase"
                                   ? "border-blue-600 bg-blue-50 text-blue-700"
                                   : "border-slate-200 text-slate-600"
@@ -1854,10 +1761,10 @@ export const CertificateDesigner: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Letter Spacing */}
+                        {/* Letter spacing */}
                         <div className="space-y-1">
                           <div className="flex justify-between text-xs text-slate-600">
-                            <span className="font-semibold">Letter Spacing</span>
+                            <span className="font-semibold">Letter spacing</span>
                             <span className="font-semibold text-blue-600 tabular-nums">
                               {selectedElement.letterSpacing || 0}px
                             </span>
@@ -1882,7 +1789,7 @@ export const CertificateDesigner: React.FC = () => {
                     <div className="space-y-2 border-t border-slate-100 pt-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-slate-600">
-                          Text Badge Pill
+                          Highlight
                         </span>
                         {selectedElement.backgroundPillColor && (
                           <button
@@ -1893,7 +1800,7 @@ export const CertificateDesigner: React.FC = () => {
                             }
                             className="text-xs font-semibold text-rose-600 hover:underline"
                           >
-                            Clear Pill
+                            Remove highlight
                           </button>
                         )}
                       </div>
@@ -1911,7 +1818,7 @@ export const CertificateDesigner: React.FC = () => {
                                 })
                               }
                               style={{ backgroundColor: pillHex }}
-                              className={`h-5 w-5 rounded-full border shadow-sm transition ${
+                              className={`h-5 w-5 rounded-full border transition ${
                                 selectedElement.backgroundPillColor === pillHex
                                   ? "ring-2 ring-blue-600 ring-offset-1"
                                   : "border-slate-300"
@@ -1934,7 +1841,7 @@ export const CertificateDesigner: React.FC = () => {
                             : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
                         }`}
                       >
-                        {selectedElement.textShadow ? "Drop Shadow: ON" : "Add Drop Shadow"}
+                        {selectedElement.textShadow ? "Remove shadow" : "Add shadow"}
                       </button>
                     </div>
                   </div>
@@ -1948,12 +1855,12 @@ export const CertificateDesigner: React.FC = () => {
                       className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 py-2 font-semibold text-blue-800 hover:bg-blue-100 transition"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      <span>Replace Logo / Image</span>
+                      <span>Replace image</span>
                     </button>
 
                     <div className="space-y-1">
                       <span className="text-xs text-slate-600 font-semibold">
-                        Quick Corner Place
+                        Position
                       </span>
                       <div className="grid grid-cols-2 gap-1.5">
                         {[
@@ -2023,7 +1930,7 @@ export const CertificateDesigner: React.FC = () => {
 
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-slate-600">
-                        <span>Corner Rounding</span>
+                        <span>Rounded corners</span>
                         <span className="font-semibold text-blue-600 tabular-nums">
                           {(selectedElement.borderRadius || 0) >= 90
                             ? "Circle"
@@ -2050,7 +1957,7 @@ export const CertificateDesigner: React.FC = () => {
                 {selectedKind === "badge" && (
                   <div className="space-y-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-slate-600 font-semibold">Seal Style</label>
+                      <label className="text-xs text-slate-600 font-semibold">Seal</label>
                       <select
                         value={selectedElement.badgeStyle || "blue_crest"}
                         onChange={(e) =>
@@ -2063,12 +1970,12 @@ export const CertificateDesigner: React.FC = () => {
                         <option value="gold_seal">Gold Excellence Seal</option>
                         <option value="blue_crest">Blue Academic Crest</option>
                         <option value="star_ribbon">Star Honor Ribbon</option>
-                        <option value="verified_stamp">Official Verified Stamp</option>
+                        <option value="verified_stamp">Stamp</option>
                       </select>
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-slate-600">
-                        <span>Seal Size</span>
+                        <span>Size</span>
                         <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.widthPercent || 10}%
                         </span>
@@ -2151,7 +2058,7 @@ export const CertificateDesigner: React.FC = () => {
                           key={hex}
                           onClick={() => updateCertElement(selectedElement.id, { color: hex })}
                           style={{ backgroundColor: hex }}
-                          className={`h-5 w-5 rounded-full border shadow-sm transition ${
+                          className={`h-5 w-5 rounded-full border transition ${
                             selectedElement.color.toLowerCase() === hex
                               ? "ring-2 ring-blue-600 ring-offset-1"
                               : "border-slate-300"
@@ -2185,7 +2092,7 @@ export const CertificateDesigner: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-slate-600">
-                        <span>X Pos</span>
+                        <span>Across</span>
                         <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.xPercent}%
                         </span>
@@ -2207,7 +2114,7 @@ export const CertificateDesigner: React.FC = () => {
 
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-slate-600">
-                        <span>Y Pos</span>
+                        <span>Down</span>
                         <span className="font-semibold text-blue-600 tabular-nums">
                           {selectedElement.yPercent}%
                         </span>
@@ -2283,19 +2190,19 @@ export const CertificateDesigner: React.FC = () => {
       {isRosterModalOpen && (
         <div
           onClick={() => setIsRosterModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-2xl space-y-5 text-xs"
+            className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5 text-xs"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-2xl text-blue-950">
-                  CERTIFICATE RECIPIENT ROSTER ({allRecipients.length})
+                <h3 className="font-semibold tracking-tight text-2xl text-slate-900">
+                  People who get a certificate ({allRecipients.length})
                 </h3>
                 <p className="text-slate-500 text-xs">
-                  Automatically synced with event registrations. Upload a CSV or paste a participant list below.
+                  Everyone who registered is here already. You can add more from a CSV file or a pasted list.
                 </p>
               </div>
               <button
@@ -2313,7 +2220,7 @@ export const CertificateDesigner: React.FC = () => {
                 className="flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 font-semibold text-blue-800 hover:bg-blue-100 transition"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                <span>Upload CSV File</span>
+                <span>Upload CSV</span>
               </button>
 
               {(customRecipients[eventId]?.length || 0) > 0 && (
@@ -2324,14 +2231,14 @@ export const CertificateDesigner: React.FC = () => {
                   }}
                   className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 font-semibold text-rose-700 hover:bg-rose-100 transition"
                 >
-                  Clear Imported
+                  Remove added people
                 </button>
               )}
             </div>
 
             {/* Paste Student Names / CSV Box */}
             <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-              <label className="font-bold text-slate-700">
+              <label className="font-semibold text-slate-700">
                 Paste Student Names (1 per line, or CSV: Name, Team, College, Award)
               </label>
               <textarea
@@ -2339,15 +2246,15 @@ export const CertificateDesigner: React.FC = () => {
                 value={csvPasteText}
                 onChange={(e) => setCsvPasteText(e.target.value)}
                 placeholder={"Aarav Sharma, Team Alpha, IIT Madras, 1st Place Winner\nPriya Nair, CodePulse, NIT Trichy, Certificate of Participation\nVikram Patel"}
-                className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:outline-none"
               />
               <div className="flex justify-end">
                 <button
                   onClick={handleImportCsvText}
                   disabled={!csvPasteText.trim()}
-                  className="rounded-xl bg-blue-950 px-4 py-1.5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-40 transition"
+                  className="rounded-xl bg-blue-950 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-40 transition"
                 >
-                  + Add Pasted Participants
+                  Add these people
                 </button>
               </div>
             </div>
@@ -2355,32 +2262,32 @@ export const CertificateDesigner: React.FC = () => {
             {/* Live Merged Recipients Preview Table */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-700">
-                  Ready for Bulk Generation ({allRecipients.length} Students)
+                <span className="font-semibold text-slate-700">
+                  {allRecipients.length} people
                 </span>
-                <span className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  Unique SHA-256 IDs assigned
+                  Each gets their own certificate number
                 </span>
               </div>
 
               <div className="max-h-56 overflow-y-auto rounded-2xl border border-slate-200">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-slate-100 text-xs font-semibold uppercase text-slate-500">
                     <tr>
                       <th className="px-3 py-2">#</th>
                       <th className="px-3 py-2">Student Name</th>
                       <th className="px-3 py-2">Team & College</th>
-                      <th className="px-3 py-2">Cert ID</th>
+                      <th className="px-3 py-2">Certificate number</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {allRecipients.map((r, i) => (
                       <tr key={r.id} className="hover:bg-blue-50/40">
                         <td className="px-3 py-2 text-slate-500 tabular-nums">{i + 1}</td>
-                        <td className="px-3 py-2 font-bold text-slate-900">{r.name}</td>
+                        <td className="px-3 py-2 font-semibold text-slate-900">{r.name}</td>
                         <td className="px-3 py-2 text-slate-600">
-                          {r.teamName} • {r.collegeName}
+                          {r.teamName}, {r.collegeName}
                         </td>
                         <td className="px-3 py-2 text-blue-600 font-semibold tabular-nums">
                           {r.certificateCode}
@@ -2405,10 +2312,10 @@ export const CertificateDesigner: React.FC = () => {
                   setIsRosterModalOpen(false);
                   handleGenerateAllCertificates();
                 }}
-                className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 shadow-sm"
+                className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 "
               >
                 <Wand2 className="h-4 w-4" />
-                <span>Generate All {allRecipients.length} Certificates</span>
+                <span>Make {allRecipients.length} certificates</span>
               </button>
             </div>
           </div>

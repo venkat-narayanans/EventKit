@@ -21,7 +21,7 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
   const { currentUser, setOrganizerSession, logout, setViewMode } = useStore();
   const [name, setName] = useState(currentUser?.name || "");
   const [institution, setInstitution] = useState(
-    currentUser?.institution === "Campus Organizer"
+    currentUser?.institution === "Organiser"
       ? ""
       : currentUser?.institution || ""
   );
@@ -65,7 +65,7 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
 
       const data = await res.json();
       if (!res.ok || !data.ok || !data.organizer) {
-        setErrorMsg(data.error || "Unable to complete organizer account setup.");
+        setErrorMsg(data.error || "Your account was not saved. Please try again.");
         return;
       }
 
@@ -86,7 +86,7 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
 
       setOrganizerSession(data.organizer, undefined, true);
     } catch {
-      setErrorMsg("Network error while saving your organizer account.");
+      setErrorMsg("The server cannot be reached. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -121,29 +121,29 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Log Out</span>
+              <span>Log out</span>
             </button>
           </div>
         </div>
       </header>
 
       <main className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div className="rounded-3xl border border-blue-100 bg-white p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-md bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Google Identity Verified</span>
+              <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" />
+              <span>Signed in with Google</span>
             </div>
-            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
-              Complete Organizer Account Setup
+            <h1 className="font-semibold tracking-tight text-2xl sm:text-3xl text-slate-900">
+              Finish your account
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              Set your institution details and create an account password so you can sign in anytime with either Google or Email + Password.
+              Add your college and a password, so you can also sign in with your email.
             </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex items-center gap-2 text-xs text-slate-700">
-            <Mail className="h-4 w-4 text-blue-600 shrink-0" />
+            <Mail className="h-4 w-4 text-slate-500 shrink-0" />
             <span className="font-semibold">{currentUser.email}</span>
           </div>
 
@@ -156,77 +156,77 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <Building className="h-3.5 w-3.5 text-blue-600" />
-                <span>College / Institution / Organization</span>
+                <Building className="h-3.5 w-3.5 text-slate-500" />
+                <span>College or organisation</span>
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g. National Institute of Technology"
+                placeholder="Government College of Technology"
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5 text-blue-600" />
-                <span>Organizer Full Name</span>
+                <User className="h-3.5 w-3.5 text-slate-500" />
+                <span>Your name</span>
               </label>
               <input
                 type="text"
                 required
-                placeholder="Your Full Name"
+                placeholder="Meera Krishnan"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <Lock className="h-3.5 w-3.5 text-blue-600" />
-                <span>Create Account Password</span>
+                <Lock className="h-3.5 w-3.5 text-slate-500" />
+                <span>Password</span>
               </label>
               <input
                 type="password"
                 required
                 minLength={8}
-                placeholder="Min 8 chars, include letter & number"
+                placeholder="At least 8 characters, with a number"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <Lock className="h-3.5 w-3.5 text-blue-600" />
-                <span>Confirm Password</span>
+                <Lock className="h-3.5 w-3.5 text-slate-500" />
+                <span>Password again</span>
               </label>
               <input
                 type="password"
                 required
                 minLength={8}
-                placeholder="Re-enter your password"
+                placeholder="Type it again"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md disabled:opacity-60"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 py-3 text-sm font-semibold text-white hover:bg-slate-700 transition disabled:opacity-60"
             >
               {isSaving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <ShieldCheck className="h-4 w-4" />
               )}
-              <span>Save Password &amp; Continue</span>
+              <span>Continue</span>
             </button>
           </form>
         </div>

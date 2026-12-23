@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useStore } from "@/lib/store";
-import { Layers, Plus } from "lucide-react";
+import { btn, Empty } from "./ui";
 
 interface EmptyWorkspaceStateProps {
   title: string;
@@ -10,33 +10,17 @@ interface EmptyWorkspaceStateProps {
   onCreateEvent?: () => void;
 }
 
-export const EmptyWorkspaceState: React.FC<EmptyWorkspaceStateProps> = ({
-  title,
-  description,
-  onCreateEvent,
-}) => {
+export const EmptyWorkspaceState: React.FC<EmptyWorkspaceStateProps> = ({ title, description, onCreateEvent }) => {
   const { setActiveSection } = useStore();
-
   return (
-    <div className="rounded-3xl border border-blue-100 bg-white p-10 sm:p-14 text-center space-y-4 shadow-sm max-w-2xl mx-auto my-8">
-      <div className="mx-auto h-12 w-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-        <Layers className="h-6 w-6" />
-      </div>
-      <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
-        {title}
-      </h3>
-      <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-        {description}
-      </p>
-      <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-        <button
-          onClick={() => (onCreateEvent ? onCreateEvent() : setActiveSection("events"))}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{onCreateEvent ? "Create First Event" : "Go to Events & Roster"}</span>
-        </button>
-      </div>
-    </div>
+    <Empty title={title} text={description}>
+      <button
+        type="button"
+        onClick={() => (onCreateEvent ? onCreateEvent() : setActiveSection("events"))}
+        className={btn.primary}
+      >
+        {onCreateEvent ? "Create event" : "Go to events"}
+      </button>
+    </Empty>
   );
 };

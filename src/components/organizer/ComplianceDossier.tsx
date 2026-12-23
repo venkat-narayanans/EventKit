@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { btn, PageHeader } from "./ui";
 import { useStore, getOrganizerEvents, getEventPhases, getNormalizedTeamMembers } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
@@ -9,21 +10,8 @@ import { normalizeJudgeScores, aggregateTeamRankings } from "@/lib/normalization
 import { computeMentorQueueMetrics } from "@/lib/matchmaking";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
-  GraduationCap,
-  Award,
-  Printer,
   ShieldCheck,
-  FileDown,
-  SlidersHorizontal,
 } from "lucide-react";
-import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarSeparator,
-  MenubarTrigger,
-} from "@/components/ui/menubar";
 
 const CATEGORY_LABELS: Record<string, string> = {
   hackathon: "Hackathon & Engineering Sprint",
@@ -63,9 +51,7 @@ export const ComplianceDossier: React.FC = () => {
     checkpointScans,
     mentorTickets,
     selectedEventId,
-    setSelectedEventId,
     currentUser,
-    setActiveSection,
   } = useStore();
 
   const [showCustomizeDrawer, setShowCustomizeDrawer] = useState(false);
@@ -88,8 +74,8 @@ export const ComplianceDossier: React.FC = () => {
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
-        title="No Active Event Selected"
-        description="Create an event and track registrations to automatically compile NAAC Criteria 3.3.2 & 5.3.3 IQAC audit dossiers."
+        title="No event yet"
+        description="Create an event first. The report fills in from its registrations and attendance."
       />
     );
   }
@@ -209,94 +195,41 @@ export const ComplianceDossier: React.FC = () => {
 
   return (
     <div className="space-y-4 py-2 sm:py-4 max-w-[920px] mx-auto print:max-w-none print:w-full print:py-0 print:space-y-0">
-      {/* Screen Toolbar — Hidden cleanly during Print / PDF Export */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4 print:hidden">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950">
-            <span>Institutional NAAC &amp; IQAC Compliance Dossier</span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Publication-ready A4 institutional report formatted for Dean of Student Affairs &amp; IQAC review.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {myEvents.length > 1 && (
-            <select
-              aria-label="Select event for NAAC dossier"
-              value={currentEvent.id}
-              onChange={(e) => setSelectedEventId(e.target.value)}
-              className="h-10 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-xs outline-none focus:border-blue-500"
-            >
-              {myEvents.map((ev) => (
-                <option key={ev.id} value={ev.id}>
-                  {ev.title}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <Menubar>
-            <MenubarMenu>
-              <MenubarTrigger className="whitespace-nowrap gap-1.5">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
-                <span>Configure Sections</span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                <MenubarItem onSelect={() => setShowCustomizeDrawer((v) => !v)}>
-                  <SlidersHorizontal className="h-4 w-4 text-blue-600" />
-                  <span>{showCustomizeDrawer ? "Hide Narrative & Toggles" : "Customize Report & Narrative"}</span>
-                </MenubarItem>
-              </MenubarContent>
-            </MenubarMenu>
-            <MenubarMenu>
-              <MenubarTrigger className="whitespace-nowrap gap-1.5">
-                <Printer className="h-3.5 w-3.5 text-blue-600" />
-                <span>Print / Export</span>
-              </MenubarTrigger>
-              <MenubarContent align="end">
-                <MenubarItem onSelect={handlePrint}>
-                  <Printer className="h-4 w-4 text-blue-600" />
-                  <span>Print Complete A4 Report / PDF</span>
-                </MenubarItem>
-                <MenubarItem onSelect={handleExportWordDoc}>
-                  <FileDown className="h-4 w-4 text-emerald-600" />
-                  <span>Export Accreditation Report (.doc)</span>
-                </MenubarItem>
-                {canCertificates && (
-                  <>
-                    <MenubarSeparator />
-                    <MenubarItem onSelect={() => setActiveSection("certificates")}>
-                      <Award className="h-4 w-4 text-emerald-600" />
-                      <span>Open Cert Studio</span>
-                    </MenubarItem>
-                  </>
-                )}
-              </MenubarContent>
-            </MenubarMenu>
-          </Menubar>
-        </div>
-      </div>
+      <PageHeader
+        title="NAAC report"
+        text="Criteria 3.3.2 and 5.3.3, filled in from this event. Check it, then print it on A4."
+      >
+        <button type="button" onClick={() => setShowCustomizeDrawer((v) => !v)} aria-expanded={showCustomizeDrawer} className={btn.quiet}>
+          {showCustomizeDrawer ? "Close editor" : "Edit"}
+        </button>
+        <button type="button" onClick={handleExportWordDoc} className={btn.secondary}>
+          Download for Word
+        </button>
+        <button type="button" onClick={handlePrint} className={btn.primary}>
+          Print or save PDF
+        </button>
+      </PageHeader>
 
       {/* Screen-Only Report Customizer & Narrative Panel */}
       {showCustomizeDrawer && (
-        <div className="rounded-xl border border-blue-200 bg-white p-4 sm:p-5 space-y-4 shadow-xs text-xs print:hidden">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 text-xs print:hidden">
           <div className="font-bold text-slate-900">
-            Toggle Accreditation Sections &amp; Optional Narrative Fields
+            Sections and text
           </div>
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ["institutions", "Institutions Table"],
-                ["checkpoints", "Checkpoint Breakdown"],
-                ["mentorHelpdesk", "Mentor Helpdesk Stats"],
-                ["phases", "Milestones & Guidelines"],
-                ["meritAudit", "Rubric & Merit Audit"],
+                ["institutions", "Colleges"],
+                ["checkpoints", "Check-in points"],
+                ["mentorHelpdesk", "Mentor help"],
+                ["phases", "Submission phases"],
+                ["meritAudit", "Judging and scores"],
               ] as const
             ).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
+                aria-pressed={sections[key]}
                 onClick={() => setSections((prev) => ({ ...prev, [key]: !prev[key] }))}
                 className={`rounded-lg border px-3 py-1.5 font-semibold transition ${
                   sections[key]
@@ -304,39 +237,39 @@ export const ComplianceDossier: React.FC = () => {
                     : "border-slate-200 bg-slate-50 text-slate-500"
                 }`}
               >
-                {sections[key] ? "✓ " : ""}{label}
+                {label}
               </button>
             ))}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="font-semibold text-slate-700 block">Event Narrative Summary (Optional)</label>
+              <label className="font-semibold text-slate-700 block">Summary (optional)</label>
               <textarea
                 rows={2}
                 value={narrativeSummary}
                 onChange={(e) => setNarrativeSummary(e.target.value)}
-                placeholder="Objectives, key engineering themes, and student outcomes..."
+                placeholder="What the event set out to do and what students gained"
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700 block">Resource Person / Chief Guest Bio (Optional)</label>
+              <label className="font-semibold text-slate-700 block">Chief guest or resource person (optional)</label>
               <textarea
                 rows={2}
                 value={resourcePersonBio}
                 onChange={(e) => setResourcePersonBio(e.target.value)}
-                placeholder="Name, designation, organization of chief guest / jury chair..."
+                placeholder="Name, designation and organisation"
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="font-semibold text-slate-700 block">Geo-Tagged Venue Evidence Note (Optional)</label>
+              <label className="font-semibold text-slate-700 block">Geo-tagged photo reference (optional)</label>
               <textarea
                 rows={2}
                 value={geoPhotoNote}
                 onChange={(e) => setGeoPhotoNote(e.target.value)}
-                placeholder="e.g. GPS Coordinates & Photo Archive Ref ID..."
+                placeholder="GPS coordinates and photo file number"
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -355,7 +288,7 @@ export const ComplianceDossier: React.FC = () => {
         {/* 1. Institutional Masthead */}
         <header className="border-b-2 border-slate-900 pb-3 text-center space-y-1">
           <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-600">
-            Internal Quality Assurance Cell (IQAC) &bull; Official Event Audit Dossier
+            Internal Quality Assurance Cell (IQAC) &bull; Event report
           </div>
           <h1
             className="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight"
@@ -377,7 +310,7 @@ export const ComplianceDossier: React.FC = () => {
         {/* Reference Ledger Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 border border-slate-300 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300 bg-slate-50/70 text-[11px]">
           <div className="px-3 py-2">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Dossier Ref</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Report number</div>
             <div className="font-semibold text-slate-900 tabular-nums mt-0.5">{dossierRef}</div>
           </div>
           <div className="px-3 py-2">
@@ -385,7 +318,7 @@ export const ComplianceDossier: React.FC = () => {
             <div className="font-semibold text-slate-900 mt-0.5">Criteria 3.3.2 &amp; 5.3.3</div>
           </div>
           <div className="px-3 py-2">
-            <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Audit Date</div>
+            <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Report date</div>
             <div className="font-semibold text-slate-900 tabular-nums mt-0.5">{auditDateStr}</div>
           </div>
           <div className="px-3 py-2">
@@ -397,7 +330,7 @@ export const ComplianceDossier: React.FC = () => {
         {/* 2. Event Specification Profile Table */}
         <section className="space-y-1.5 break-inside-avoid">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-            1. Event Governance &amp; Schedule Specification
+            1. Event details
           </h3>
           <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px]">
             <tbody>
@@ -441,7 +374,7 @@ export const ComplianceDossier: React.FC = () => {
                   Entry Fee
                 </th>
                 <td className="px-3 py-1.5 text-slate-900 tabular-nums">
-                  {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} per squad` : "Free Institutional Entry"}
+                  {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} per squad` : "Free"}
                 </td>
               </tr>
               <tr>
@@ -453,10 +386,10 @@ export const ComplianceDossier: React.FC = () => {
                   {currentEvent.prizes?.first ? ` (1st: ${currentEvent.prizes.first})` : ""}
                 </td>
                 <th className="bg-slate-50 px-3 py-1.5 text-left font-semibold text-slate-600 border-r border-slate-300">
-                  Credential Status
+                  Results
                 </th>
                 <td className="px-3 py-1.5 text-slate-900">
-                  {isFinalized ? "Results Finalized & Audited" : "Active Monitoring Record"}
+                  {isFinalized ? "Final" : "Not final yet"}
                 </td>
               </tr>
             </tbody>
@@ -466,7 +399,7 @@ export const ComplianceDossier: React.FC = () => {
         {/* 3. NAAC / IQAC Parameter Alignment */}
         <section className="space-y-1.5 break-inside-avoid">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-            2. Mandatory NAAC Accreditation Parameters Mapped
+            2. NAAC criteria covered
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 border border-slate-300 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300 text-[11px]">
             <div className="p-3 space-y-1">
@@ -474,7 +407,7 @@ export const ComplianceDossier: React.FC = () => {
                 NAAC Criterion 3.3.2 &mdash; Research &amp; Skill Workshops
               </div>
               <p className="text-slate-700 leading-relaxed">
-                Documents structured workshops, seminars, and technical hackathons cultivating applied research methodology, intellectual property awareness, and industry engineering skills.
+                Workshops, seminars and hackathons on research methods, intellectual property and technical skills.
               </p>
             </div>
             <div className="p-3 space-y-1">
@@ -482,7 +415,7 @@ export const ComplianceDossier: React.FC = () => {
                 NAAC Criterion 5.3.3 &mdash; Student Participation &amp; Competitions
               </div>
               <p className="text-slate-700 leading-relaxed">
-                Audits technical and co-curricular events organized at institutional and inter-collegiate levels, capturing verified turnout, institutional diversity, and merit outcomes.
+                Technical and co-curricular events within the college and between colleges, with attendance, colleges and results.
               </p>
             </div>
           </div>
@@ -491,7 +424,7 @@ export const ComplianceDossier: React.FC = () => {
         {/* 4. Audited Participation & Outcome KPI Strip */}
         <section className="space-y-1.5 break-inside-avoid">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-            3. Audited Participation, Attendance &amp; Outcome Metrics
+            3. Participation and attendance
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 border border-slate-300 divide-y sm:divide-y-0 sm:divide-x print:divide-y-0 print:divide-x divide-slate-300">
             <div className="p-3 text-center">
@@ -502,12 +435,12 @@ export const ComplianceDossier: React.FC = () => {
                 {eventTeams.length}
               </div>
               <div className="text-[10.5px] text-slate-600 tabular-nums">
-                {totalStudents} verified participants
+                {totalStudents} participants
               </div>
             </div>
             <div className="p-3 text-center">
               <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
-                Verified Gate Turnout
+                Squads checked in
               </div>
               <div className="text-xl font-bold text-emerald-700 tabular-nums mt-0.5">
                 {checkedInCount} / {eventTeams.length}
@@ -518,24 +451,24 @@ export const ComplianceDossier: React.FC = () => {
             </div>
             <div className="p-3 text-center">
               <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
-                Participating HEIs
+                Colleges
               </div>
               <div className="text-xl font-bold text-blue-800 tabular-nums mt-0.5">
                 {collegeBreakdown.length}
               </div>
               <div className="text-[10.5px] text-slate-600">
-                Distinct institutions represented
+                took part
               </div>
             </div>
             <div className="p-3 text-center">
               <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-500">
-                Deliverables &amp; Certs
+                Projects and certificates
               </div>
               <div className="text-xl font-bold text-slate-950 tabular-nums mt-0.5">
                 {eventSubmissions.length} / {eventCerts.length}
               </div>
               <div className="text-[10.5px] text-slate-600 tabular-nums">
-                Submissions / Issued certs
+                handed in / issued
               </div>
             </div>
           </div>
@@ -545,7 +478,7 @@ export const ComplianceDossier: React.FC = () => {
         {(narrativeSummary.trim() || resourcePersonBio.trim() || geoPhotoNote.trim()) && (
           <section className="space-y-1.5 break-inside-avoid border border-slate-300 bg-slate-50/50 p-3 text-[11px]">
             <div className="font-bold text-slate-900 uppercase tracking-wide text-[10px]">
-              Qualitative Summary &amp; Evidence Notes
+              Summary and evidence
             </div>
             {narrativeSummary.trim() && (
               <p className="text-slate-700 leading-relaxed">
@@ -571,7 +504,7 @@ export const ComplianceDossier: React.FC = () => {
             {sections.checkpoints && eventCheckpoints.length > 0 && (
               <div className="border border-slate-300 p-3 space-y-1">
                 <div className="font-bold text-slate-800 uppercase text-[10px]">
-                  Checkpoint Verification Totals
+                  Check-in points
                 </div>
                 <div className="space-y-0.5 text-slate-700 tabular-nums">
                   {eventCheckpoints.map((cp) => {
@@ -579,7 +512,7 @@ export const ComplianceDossier: React.FC = () => {
                     return (
                       <div key={cp.id} className="flex justify-between">
                         <span>{cp.name}</span>
-                        <strong>{count} verified claims</strong>
+                        <strong>{count} scans</strong>
                       </div>
                     );
                   })}
@@ -589,19 +522,19 @@ export const ComplianceDossier: React.FC = () => {
             {sections.mentorHelpdesk && (
               <div className="border border-slate-300 p-3 space-y-1">
                 <div className="font-bold text-slate-800 uppercase text-[10px]">
-                  Mentor Helpdesk Support Metrics
+                  Mentor help
                 </div>
                 <div className="space-y-0.5 text-slate-700 tabular-nums">
                   <div className="flex justify-between">
-                    <span>Total Helpdesk Tickets</span>
+                    <span>Requests</span>
                     <strong>{eventMentorMetrics.total}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span>Resolved Tickets</span>
+                    <span>Finished</span>
                     <strong>{eventMentorMetrics.resolvedCount}</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span>Average Resolution Time</span>
+                    <span>Average time to finish</span>
                     <strong>{eventMentorMetrics.avgResolutionMinutes} min</strong>
                   </div>
                 </div>
@@ -610,11 +543,11 @@ export const ComplianceDossier: React.FC = () => {
           </section>
         ) : null}
 
-        {/* 5. Participating Higher Education Institutions Table */}
+        {/* 5. Participating Higher Education Colleges */}
         {sections.institutions && (
         <section className="space-y-1.5">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-            4. Institution-Wise Participation &amp; Gate Attendance Summary
+            4. Participation by college
           </h3>
           <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px] tabular-nums">
             <thead>
@@ -641,7 +574,7 @@ export const ComplianceDossier: React.FC = () => {
               {collegeBreakdown.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-3 py-3 text-center text-slate-500 italic">
-                    No squads registered yet — institution rows populate automatically as participants enroll.
+                    No squads have registered yet.
                   </td>
                 </tr>
               ) : (
@@ -702,7 +635,7 @@ export const ComplianceDossier: React.FC = () => {
         {sections.phases && (phases.length > 0 || (currentEvent.rules && currentEvent.rules.length > 0)) && (
           <section className="space-y-1.5 break-inside-avoid">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-              5. Program Structure, Milestones &amp; Compliance Guidelines
+              5. Submission phases
             </h3>
             {phases.length > 0 ? (
               <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px]">
@@ -712,12 +645,12 @@ export const ComplianceDossier: React.FC = () => {
                       Phase
                     </th>
                     <th className="w-44 px-3 py-1.5 text-left font-bold border-r border-slate-300">
-                      Milestone Title
+                      Title
                     </th>
                     <th className="w-36 px-3 py-1.5 text-left font-bold border-r border-slate-300">
                       Deliverables
                     </th>
-                    <th className="px-3 py-1.5 text-left font-bold">Evaluation Instructions</th>
+                    <th className="px-3 py-1.5 text-left font-bold">Instructions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -742,7 +675,7 @@ export const ComplianceDossier: React.FC = () => {
                           {reqs.length > 0 ? reqs.join(", ") : p.deliverablesLabel || "Standard"}
                         </td>
                         <td className="px-3 py-1.5 text-slate-700 leading-snug">
-                          {p.instructions || "Standard phase submission."}
+                          {p.instructions || "Project submission."}
                         </td>
                       </tr>
                     );
@@ -763,7 +696,7 @@ export const ComplianceDossier: React.FC = () => {
         {sections.meritAudit && (eventRubrics.length > 0 || meritRankings.length > 0) && (
           <section className="space-y-1.5 break-inside-avoid">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
-              6. Rubric Calibration &amp; Normalized Merit Audit (Z-Score Method)
+              6. Judging criteria and scores
             </h3>
 
             {eventRubrics.length > 0 && (
@@ -787,8 +720,8 @@ export const ComplianceDossier: React.FC = () => {
                     <th className="px-3 py-1.5 text-left font-bold border-r border-slate-300">Squad Name</th>
                     <th className="px-3 py-1.5 text-left font-bold border-r border-slate-300">Institution</th>
                     <th className="w-16 px-2.5 py-1.5 text-right font-bold border-r border-slate-300">Judges</th>
-                    <th className="w-24 px-3 py-1.5 text-right font-bold border-r border-slate-300">Raw Avg</th>
-                    <th className="w-28 px-3 py-1.5 text-right font-bold">Z-Score Index</th>
+                    <th className="w-24 px-3 py-1.5 text-right font-bold border-r border-slate-300">Average</th>
+                    <th className="w-28 px-3 py-1.5 text-right font-bold">Balanced score</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -830,10 +763,10 @@ export const ComplianceDossier: React.FC = () => {
         <section className="border border-slate-300 bg-slate-50/70 p-3.5 space-y-1.5 break-inside-avoid">
           <div className="text-[11px] font-bold text-slate-950 uppercase tracking-wide flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
-            <span>Digital Validation &amp; Verification (DVV) Compliance Statement</span>
+            <span>How these records were made</span>
           </div>
           <p className="text-[10.5px] text-slate-700 leading-relaxed">
-            This institutional compliance record certifies that participant registrations, gate check-ins, project deliverables, and jury evaluations for <strong>{currentEvent.title}</strong> were digitally audited through cryptographic QR admit passes with duplicate-scan prevention. Multi-panel rubric marks undergo automated Z-Score standardization to eliminate evaluator leniency or severity variance, and completion credentials are issued with SHA-256 verification digests under institutional IQAC governance.
+            This report was filled in from the registrations, QR check-ins, project submissions and judges&rsquo; scores recorded in Festra for <strong>{currentEvent.title}</strong>. Balanced scores adjust for judges who mark more strictly or more generously than others.
           </p>
         </section>
 

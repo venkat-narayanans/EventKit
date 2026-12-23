@@ -14,7 +14,6 @@ import MenubarDemo from "@/components/ui/menubar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { VolunteersManager } from "@/components/organizer/VolunteersManager";
 import { CertificateDesigner } from "@/components/organizer/CertificateDesigner";
-import { StatReadout } from "@/components/organizer/StatReadout";
 import { ComplianceDossier } from "@/components/organizer/ComplianceDossier";
 import { LeaderboardManager } from "@/components/organizer/LeaderboardManager";
 import { MentorQueueManager } from "@/components/organizer/MentorQueueManager";
@@ -130,11 +129,11 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       />
     );
 
-    const standeeBtn = screen.getByRole("button", { name: /Print A4 Standee/i });
+    const standeeBtn = screen.getByRole("button", { name: "A4 poster" });
     fireEvent.click(standeeBtn);
 
     expect(
-      await screen.findByText(/A4 poster and desk standee/i)
+      await screen.findByText(/Print it for notice boards/i)
     ).toBeTruthy();
   });
 
@@ -152,7 +151,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     // The sample pass accepts a desk once and refuses the second scan, like the product
     fireEvent.click(screen.getByRole("button", { name: "Lunch" }));
-    expect(screen.getByText(/Lunch recorded for the squad/i)).toBeTruthy();
+    expect(screen.getByText(/Lunch given to the squad/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Lunch" }));
     expect(screen.getByText(/Already used at lunch/i)).toBeTruthy();
 
@@ -164,7 +163,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(authEmailInput?.value).toBe("dean@nit.edu");
 
     // The volunteer table is built from the real role presets
-    expect(screen.getAllByText("Judge / Jury Panel").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Judge").length).toBeGreaterThan(0);
   });
 
   it("GateScannerPage scans a squad QR payload and automatically marks every member Present", () => {
@@ -184,11 +183,11 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     const signedPayload = buildTicketQrPayload(createdEventId, team.id, team.ticketId);
     render(<GateScannerPage />);
 
-    const input = screen.getByPlaceholderText(/CF-TKT-6751/i);
+    const input = screen.getByPlaceholderText(/CF-TKT-/i);
     fireEvent.change(input, { target: { value: signedPayload } });
-    fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
 
-    expect(screen.getByText(/(Main Entry Verified|Present Marked): Vertex Labs/i)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toMatch(/Vertex Labs.*Checked in at Main Entry/i);
 
     const updatedTeam = useStore.getState().teams.find((t) => t.id === team.id)!;
     expect(updatedTeam.checkedIn).toBe(true);
@@ -198,12 +197,12 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     // Independent checkpoint scan (Day 1 Lunch) + duplicate scan blocking
     fireEvent.click(screen.getByRole("button", { name: /Day 1 Lunch/i }));
     fireEvent.change(input, { target: { value: signedPayload } });
-    fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
-    expect(screen.getByText(/Day 1 Lunch Verified: Vertex Labs/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
+    expect(screen.getByRole("status").textContent).toMatch(/Vertex Labs.*Checked in at Day 1 Lunch/i);
 
     fireEvent.change(input, { target: { value: signedPayload } });
-    fireEvent.click(screen.getByRole("button", { name: /Check In Squad/i }));
-    expect(screen.getByText(/Already Claimed \(Day 1 Lunch\): Vertex Labs/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
+    expect(screen.getByRole("status").textContent).toMatch(/Vertex Labs, already scanned.*Day 1 Lunch/i);
   });
 
   it("StudentPortal registers a squad and immediately displays an accessible Admit Pass", async () => {
@@ -212,10 +211,10 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<StudentPortal />);
 
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Alpha Squad/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Team Kaveri/i), {
       target: { value: "Nova Syndicate" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Full Name/i), {
+    fireEvent.change(screen.getByPlaceholderText("Your name"), {
       target: { value: "Karthik Raja" },
     });
     fireEvent.change(screen.getByPlaceholderText(/lead@college\.edu/i), {
@@ -235,8 +234,8 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     expect(await screen.findByText(/Your squad is registered/i)).toBeTruthy();
     expect(screen.getAllByText(/Festra admit pass/i).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /Print \/ Save Pass/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Fullscreen Pass/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Print or save/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Full screen/i })).toBeTruthy();
   });
 
   it("takes newly registered organizers directly into the organizer workspace without a payment gate", async () => {
@@ -283,40 +282,20 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("link", { name: "Inbox, 2 unread messages" })).toBeTruthy();
   });
 
-  it("renders OrganizerSideNav, filters links, toggles collapse, and switches active section", () => {
+  it("renders OrganizerSideNav groups and switches the active section without leaving the page", () => {
     useStore.setState({ activeSection: "events" });
-    render(<OrganizerSideNav />);
+    render(<OrganizerSideNav onOpenCreateEvent={() => {}} onOpenQrModal={() => {}} />);
 
-    expect(screen.getByText("Operations")).toBeTruthy();
-    expect(screen.getByText("Judging & Credentials")).toBeTruthy();
-    expect(screen.getByText("Institutional")).toBeTruthy();
+    expect(screen.getByText("On the day")).toBeTruthy();
+    expect(screen.getByText("Judging and after")).toBeTruthy();
+    expect(screen.getByText("People")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Events" }).getAttribute("aria-current")).toBe("page");
 
-    const searchInput = screen.getByRole("searchbox", { name: "Find a page" });
-    fireEvent.change(searchInput, { target: { value: "Cert" } });
-    expect(screen.queryByRole("link", { name: "Gate Scanner" })).toBeNull();
-
-    const certLink = screen.getByRole("link", { name: "Cert Studio" });
-    expect(certLink.getAttribute("href")).toBe("#certificates");
-    fireEvent.click(certLink);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    fireEvent(screen.getByRole("link", { name: "Certificates" }), click);
+    expect(click.defaultPrevented).toBe(true);
     expect(useStore.getState().activeSection).toBe("certificates");
-
-    // Clicking the bottom account link must prevent default document navigation
-    const accountLink = screen.getByRole("link", { name: /Dr\. Sundar/i });
-    const clickEvent = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
-    accountLink.dispatchEvent(clickEvent);
-    expect(clickEvent.defaultPrevented).toBe(true);
-
-    const toggleBtn = screen.getByRole("button", { name: "Collapse navigation" });
-    fireEvent.click(toggleBtn);
-    expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
-
-    // Hovering a collapsed icon link must show its name as a tooltip
-    const collapsedCertLink = screen.getByRole("link", { name: "Cert Studio" });
-    fireEvent.mouseEnter(collapsedCertLink);
-    const tooltip = screen.getByRole("tooltip");
-    expect(tooltip.textContent).toContain("Cert Studio");
-    fireEvent.mouseLeave(collapsedCertLink);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(screen.getByRole("link", { name: "Certificates" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("keeps Events & Roster on the event cards list when returning from another section", async () => {
@@ -325,58 +304,47 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<HomeClient />);
 
-    expect(await screen.findByText(/Your events \(1\)/i)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Events" })).toBeTruthy();
 
     // Navigate away to Gate Scanner via sidebar
-    fireEvent.click(screen.getByRole("link", { name: "Gate Scanner" }));
+    fireEvent.click(screen.getAllByRole("link", { name: "Check-in" })[0]);
     expect(useStore.getState().activeSection).toBe("scanner");
     expect(window.location.search).toContain("section=scanner");
 
     // Navigate back to Events & Roster via sidebar
-    fireEvent.click(screen.getByRole("link", { name: "Events & Roster" }));
+    fireEvent.click(screen.getAllByRole("link", { name: "Events" })[0]);
     expect(useStore.getState().activeSection).toBe("events");
     expect(window.location.search).toBe("?view=dashboard&section=events");
-    expect(await screen.findByText(/Your events \(1\)/i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Back to Events/i })).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: "Events" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /All events/i })).toBeNull();
   });
 
-  it("renders shadcn MenubarDemo and EventsManager Menubar triggers cleanly", () => {
+  it("renders shadcn MenubarDemo cleanly", () => {
     render(<MenubarDemo />);
     expect(screen.getByRole("menubar")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "File" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Edit" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "View" })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Profiles" })).toBeTruthy();
-
-    cleanup();
-
-    render(
-      <EventsManager
-        onOpenCreate={() => {}}
-        onEditEvent={() => {}}
-        onOpenQrModal={() => {}}
-      />
-    );
-    expect(screen.getByRole("menubar")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Event" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Operations" })).toBeNull();
   });
 
   it("allows owner to create a Registration Desk volunteer in VolunteersManager and enforces role-only access in UI", async () => {
     render(<VolunteersManager />);
+    fireEvent.click(screen.getByRole("button", { name: "Add volunteer" }));
 
-    fireEvent.change(screen.getByPlaceholderText(/Volunteer 1/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Priya Nair/i), {
       target: { value: "Volunteer 1" },
     });
     fireEvent.change(screen.getByPlaceholderText(/volunteer1@college\.edu/i), {
       target: { value: "vol1@nitt.edu" },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Min 8 chars/i), {
+    fireEvent.change(screen.getByPlaceholderText(/At least 8 characters/i), {
       target: { value: "VolPass123" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Create Volunteer Account/i }));
+    const addButtons = screen.getAllByRole("button", { name: "Add volunteer" });
+    fireEvent.click(addButtons[addButtons.length - 1]);
 
-    expect(await screen.findByText(/Created volunteer account for Volunteer 1/i)).toBeTruthy();
+    expect(await screen.findByText(/Volunteer 1 can sign in now/i)).toBeTruthy();
     expect(screen.getAllByText(/Registration Desk/i).length).toBeGreaterThan(0);
 
     // Sign in as Volunteer 1 and verify restricted sidebar + HomeClient enforcement
@@ -395,21 +363,22 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     });
 
     // Sidebar shows ONLY Gate Scanner & Events & Roster (no Judging, Cert Studio, or Team & Roles)
-    expect(screen.getByRole("link", { name: "Gate Scanner" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Events & Roster" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Cert Studio" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Team & Roles" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Check-in" })[0]).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Events" })[0]).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Certificates" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Volunteers" })).toBeNull();
 
     // Opening Events & Roster allows Name List & On-Spot Register, while hiding Create/Edit/Submission Phases
-    fireEvent.click(screen.getByRole("link", { name: "Events & Roster" }));
-    fireEvent.click(await screen.findByRole("heading", { name: "HackCampus AI Sprint" }));
+    fireEvent.click(screen.getAllByRole("link", { name: "Events" })[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "HackCampus AI Sprint" }));
 
-    expect(await screen.findByText("Name list")).toBeTruthy();
-    expect(screen.queryByText(/ORGANIZER-MANAGED EVENT SUBMISSION PHASES/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Edit Event/i })).toBeNull();
+    expect(await screen.findByRole("button", { name: /^People/ })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Add a walk-in" })[0]).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Submission phases/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
-  it("renders redesigned Canva-style CertificateDesigner workspace with updated heading, menubar, and 5-tool rail", () => {
+  it("renders redesigned Canva-style CertificateDesigner workspace with direct actions and a 5-tool rail", () => {
     if (!globalThis.ResizeObserver) {
       globalThis.ResizeObserver = class {
         observe() {}
@@ -420,40 +389,18 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<CertificateDesigner />);
 
-    expect(screen.getByText(/Certificate studio/i)).toBeTruthy();
+    expect(screen.getByText(/Design one certificate/i)).toBeTruthy();
     expect(screen.queryByText(/CANVA-STYLE CERTIFICATE STUDIO/i)).toBeNull();
 
-    expect(screen.getByRole("menubar")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Export/i })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Roster/i })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /Generate/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Download PNG/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "People" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Make \d+ certificates/i })).toBeTruthy();
 
     expect(screen.getByRole("button", { name: /Templates/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Themes/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Logos/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Text/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Layers/i })).toBeTruthy();
-  });
-
-  it("renders StatReadout with the value, label and subtitle as separate text", () => {
-    const { container } = render(
-      <StatReadout
-        label="Teams Registered"
-        value={3}
-        subtitle="of 40 max capacity"
-        progress={8}
-      />
-    );
-
-    const orb = container.querySelector(".stat-value");
-    expect(orb).toBeTruthy();
-    expect(orb?.textContent?.trim()).toBe("3");
-
-    const labelEl = screen.getByText("Teams Registered");
-    const subtitleEl = screen.getByText("of 40 max capacity");
-    expect(orb?.contains(labelEl)).toBe(false);
-    expect(orb?.contains(subtitleEl)).toBe(false);
-    expect(labelEl.className).not.toContain("truncate");
   });
 
   it("renders complete print-ready ComplianceDossier without font-fortnite, raw TeX, or hardcoded college", () => {
@@ -465,7 +412,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(dossier?.textContent).toContain("NIT Trichy");
     expect(dossier?.textContent).toContain("Dr. Sundar");
     expect(dossier?.textContent).toContain("HackCampus AI Sprint");
-    expect(dossier?.textContent).toContain("Z-Score standardization");
+    expect(dossier?.textContent).toContain("Balanced scores adjust for judges");
 
     // Must NOT leak display gaming font, raw TeX $Z$-Score, or hardcoded college
     expect(container.innerHTML).not.toContain("font-fortnite");
@@ -473,35 +420,27 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(dossier?.textContent).not.toContain("National Institute of Technology");
 
     // Structured full-page institutional sections present
-    expect(dossier?.textContent).toContain("1. Event Governance & Schedule Specification");
-    expect(dossier?.textContent).toContain("2. Mandatory NAAC Accreditation Parameters Mapped");
-    expect(dossier?.textContent).toContain("3. Audited Participation, Attendance & Outcome Metrics");
-    expect(dossier?.textContent).toContain("4. Institution-Wise Participation & Gate Attendance Summary");
+    expect(dossier?.textContent).toContain("1. Event details");
+    expect(dossier?.textContent).toContain("2. NAAC criteria covered");
+    expect(dossier?.textContent).toContain("3. Participation and attendance");
+    expect(dossier?.textContent).toContain("4. Participation by college");
     expect(dossier?.textContent).toContain("IQAC Coordinator");
     expect(dossier?.textContent).toContain("Head of Department / Dean");
   });
 
-  it("anchors organizer dashboard header and main full-width without max-w-7xl side gaps", async () => {
+  it("gives the organizer workspace the full width and its own sidebar", async () => {
     useStore.setState({ viewMode: "dashboard", activeSection: "events" });
     window.history.replaceState({}, "", "/?view=dashboard&section=events");
 
     const { container } = render(<HomeClient />);
     const main = container.querySelector("main");
-    const headerRow = container.querySelector("header > div");
-
-    expect(main).toBeTruthy();
     expect(main?.className).toContain("w-full");
     expect(main?.className).not.toContain("max-w-7xl");
-    expect(main?.className).not.toContain("mx-auto");
-
-    expect(headerRow).toBeTruthy();
-    expect(headerRow?.className).toContain("w-full");
-    expect(headerRow?.className).not.toContain("max-w-7xl");
-    expect(headerRow?.className).not.toContain("mx-auto");
+    expect(screen.getAllByRole("navigation", { name: "Workspace pages" }).length).toBeGreaterThan(0);
     expect(container.innerHTML).not.toContain("font-fortnite");
   });
 
-  it("renders redesigned LeaderboardManager with telemetry strip, podium cards, table, and finalize state", () => {
+  it("renders redesigned LeaderboardManager with a ranked table and a final state", () => {
     if (!window.matchMedia) {
       window.matchMedia = ((query: string) =>
         ({
@@ -558,14 +497,13 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     const { container } = render(<LeaderboardManager />);
     expect(container.innerHTML).not.toContain("font-fortnite");
     expect(container.innerHTML).not.toContain("font-mono");
-    expect(screen.getByText(/Leaderboard & Final Standings/i)).toBeTruthy();
-    expect(screen.getByText("Evaluated squads")).toBeTruthy();
-    expect(screen.getByText("All Evaluated Squads (2)")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Results" })).toBeTruthy();
+    expect(container.querySelectorAll("tbody tr").length).toBe(2);
     expect(screen.getAllByText(/Nexus Protocol/i).length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole("button", { name: /Finalize Leaderboard/i }));
-    expect(screen.getByText(/Top 3 Winners Locked/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Generate Winner Certificates \(3\)/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make results final" }));
+    expect(screen.getByText("Results are final")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Make winner certificates" })).toBeTruthy();
   });
 
   it("renders MentorQueueManager lifecycle, VerifyCertificateClient states, and NAAC report cleanly", async () => {
@@ -581,10 +519,10 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<MentorQueueManager />);
     expect(screen.getByText("Solaris Squad")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Claim Ticket/i }));
-    expect(screen.getAllByText("CLAIMED").length).toBeGreaterThanOrEqual(2);
-    fireEvent.click(screen.getByRole("button", { name: /Mark Resolved/i }));
-    expect(screen.getAllByText("RESOLVED").length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole("button", { name: "I can help" }));
+    expect(screen.getByRole("button", { name: /^Being helped\s*1$/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mark done" }));
+    expect(screen.getByRole("button", { name: /^Done\s*1$/ })).toBeTruthy();
     cleanup();
 
     // 2. VerifyCertificateClient: valid, revoked, and nonexistent states without login
@@ -629,17 +567,17 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     };
 
     render(<VerifyCertificateClient code="FST-VER-1001" />);
-    expect(await screen.findByText(/Certificate Not Found in Registry/i)).toBeTruthy();
+    expect(await screen.findByText(/No certificate with that number/i)).toBeTruthy();
     cleanup();
 
     registry = { status: 503, body: { ok: false } };
     render(<VerifyCertificateClient code="FST-VER-1001" />);
-    expect(await screen.findByText(/Could Not Check This Certificate/i)).toBeTruthy();
+    expect(await screen.findByText(/could not be checked/i)).toBeTruthy();
     cleanup();
 
     registry = { status: 200, body: { ok: true, certificate: record } };
     render(<VerifyCertificateClient code="FST-VER-1001" />);
-    expect(await screen.findByText(/Cryptographically Verified Credential/i)).toBeTruthy();
+    expect(await screen.findByText(/Genuine certificate/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Add to LinkedIn/i })).toBeTruthy();
     cleanup();
 
@@ -652,7 +590,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       },
     };
     render(<VerifyCertificateClient code="FST-VER-1001" />);
-    expect(await screen.findByRole("heading", { name: /Certificate Revoked/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /certificate was withdrawn/i })).toBeTruthy();
     expect(screen.getByText(/Withdrawn by committee/i)).toBeTruthy();
     cleanup();
     vi.unstubAllGlobals();
@@ -663,31 +601,31 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     const { container } = render(<ComplianceDossier />);
     expect(container.textContent).not.toContain("undefined");
     expect(container.textContent).not.toContain("null");
-    expect(screen.getByText(/Checkpoint Verification Totals/i)).toBeTruthy();
-    expect(screen.getByText(/Mentor Helpdesk Support Metrics/i)).toBeTruthy();
+    expect(screen.getByText(/^Check-in points$/i)).toBeTruthy();
+    expect(screen.getByText(/^Mentor help$/i)).toBeTruthy();
     cleanup();
 
     // 4. SponsorAlertsManager: 1-click presets ("Lunch Ready", "Phase Deadline") + no broken WhatsApp option,
     //    then verifies StudentPortal displays the mobile app install banner and live alert notification!
     render(<SponsorAlertsManager />);
     expect(screen.queryByText(/WhatsApp Adapter/i)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Lunch Ready/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Send Event Alert/i }));
-    expect(useStore.getState().eventAlerts[0]?.title).toMatch(/Lunch Counter Now Open/i);
+    fireEvent.click(screen.getByRole("button", { name: "Lunch is ready" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send alert" }));
+    expect(useStore.getState().eventAlerts[0]?.title).toMatch(/Lunch is ready/i);
     cleanup();
 
     window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
     render(<StudentPortal />);
     await waitFor(() => {
-      expect(screen.getByText(/Get the FESTRA Mobile App \(iOS & Android\)/i)).toBeTruthy();
+      expect(screen.getByText(/Keep your pass on your phone/i)).toBeTruthy();
     });
     // Clicking install without browser native prompt opens the clear guided Install modal
-    fireEvent.click(screen.getByRole("button", { name: /Download \/ Install App/i }));
-    expect(screen.getByText(/Works offline \+ receives event floor notifications/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Install" }));
+    expect(screen.getByText(/Works offline and gets event alerts/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Close install instructions/i }));
 
-    expect(screen.getByText(/Lunch Counter Now Open/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Mark Read/i }));
+    expect(screen.getByText(/Lunch is ready/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Mark read/i }));
     expect(screen.queryByText(/1 New/i)).toBeNull();
   });
 });

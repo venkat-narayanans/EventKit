@@ -19,27 +19,17 @@ import {
   Trophy,
   CheckCircle2,
   QrCode,
-  ArrowRight,
   ArrowLeft,
-  GitBranch,
   Github,
   Globe,
   FileText,
-  Sparkles,
-  Smartphone,
-  CreditCard,
-  ShieldCheck,
-  Code2,
   Search,
-  Filter,
   Copy,
   Check,
-  Medal,
   ChevronRight,
   AlertCircle,
   Plus,
   Trash2,
-  Layers,
   Printer,
   X,
   Ticket,
@@ -393,7 +383,7 @@ export const StudentPortal: React.FC = () => {
       phaseId: selectedPhaseObj?.id,
       phaseTitle: selectedPhaseObj?.title,
       problemStatement:
-        subProblem.trim() || selectedPhaseObj?.title || "Phase Deliverable",
+        subProblem.trim() || selectedPhaseObj?.title || "Project",
       submissionNotes: subNotes.trim() || undefined,
       techStack: ["Web", "Submission"],
       githubRepoUrl: subGithub.trim() || subDemo.trim() || subDeck.trim(),
@@ -428,14 +418,14 @@ export const StudentPortal: React.FC = () => {
     const passTeamId = overrideData?.id || issuedTicket?.id || "pending-registration";
     const passTicketId = overrideData?.ticketId || issuedTicket?.ticketId || "PENDING-REGISTRATION";
     const passTeamName =
-      overrideData?.teamName || issuedTicket?.teamName || teamName.trim() || "Your Squad Name";
+      overrideData?.teamName || issuedTicket?.teamName || teamName.trim() || "Your squad";
     const passLeaderName =
-      overrideData?.leaderName || issuedTicket?.leaderName || leaderName.trim() || "Team Leader Name";
+      overrideData?.leaderName || issuedTicket?.leaderName || leaderName.trim() || "Team lead";
     const passCollegeName =
       overrideData?.collegeName ||
       issuedTicket?.collegeName ||
       collegeName.trim() ||
-      "Participant Institution";
+      "Your college";
     const isVerified = Boolean(overrideData || issuedTicket);
     const isPaymentPending =
       (overrideData || issuedTicket)?.paymentStatus === "pending";
@@ -481,7 +471,7 @@ export const StudentPortal: React.FC = () => {
               value={buildTicketQrPayload(passEvent?.id || "default-event", passTeamId, passTicketId)}
               size={isPreview ? 132 : 200}
               fgColor="#132126"
-              ariaLabel="Student Admit Pass QR Code"
+              ariaLabel="QR pass"
               className={isPreview ? "opacity-25" : ""}
             />
             <div className="text-lg font-bold tabular-nums break-all">
@@ -505,12 +495,12 @@ export const StudentPortal: React.FC = () => {
               {copiedToken === passTicketId ? (
                 <>
                   <Check className="h-4 w-4 text-emerald-600" />
-                  <span className="text-emerald-700">Token Copied</span>
+                  <span className="text-emerald-700">Copied</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-4 w-4 text-blue-600" />
-                  <span>Copy Admit Token</span>
+                  <span>Copy pass number</span>
                 </>
               )}
             </button>
@@ -540,7 +530,7 @@ export const StudentPortal: React.FC = () => {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-100 transition"
                 >
                   <QrCode className="h-4 w-4" />
-                  <span>Fullscreen Pass</span>
+                  <span>Full screen</span>
                 </button>
               )}
 
@@ -550,7 +540,7 @@ export const StudentPortal: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
               >
                 <Printer className="h-4 w-4" />
-                <span>Print / Save Pass</span>
+                <span>Print or save</span>
               </button>
             </div>
           </div>
@@ -576,7 +566,7 @@ export const StudentPortal: React.FC = () => {
           <button
             type="button"
             onClick={() => setPassModalData(null)}
-            aria-label="Close Admit Pass"
+            aria-label="Close pass"
             className="absolute top-1 right-0 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-700 border border-slate-200 shadow-lg hover:bg-slate-50 transition"
           >
             <X className="h-4 w-4" />
@@ -671,14 +661,14 @@ export const StudentPortal: React.FC = () => {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>Log Out</span>
+            <span>Log out</span>
           </button>
         </>
       ) : (
         <>
           <div className="text-xs sm:text-sm text-slate-600">
-            <strong className="text-blue-950">Participant Account:</strong>{" "}
-            Sign up or log in to manage your passes and submit links across every event phase.
+            <strong className="text-blue-950">Student account:</strong>{" "}
+            Keep your passes and project links in one place.
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -689,7 +679,7 @@ export const StudentPortal: React.FC = () => {
               }}
               className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
             >
-              Log In
+              Log in
             </button>
             <button
               type="button"
@@ -699,7 +689,7 @@ export const StudentPortal: React.FC = () => {
               }}
               className="rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shadow-xs"
             >
-              Create Participant Account
+              Create account
             </button>
           </div>
         </>
@@ -742,7 +732,7 @@ export const StudentPortal: React.FC = () => {
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                 <input
                   type="text"
-                  placeholder="Search events by title, keyword, or venue..."
+                  placeholder="Search events"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none transition shadow-sm"
@@ -786,10 +776,10 @@ export const StudentPortal: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="font-extrabold tracking-tight text-xl sm:text-2xl text-emerald-950">
-                    My Registered Admit Passes ({teams.length})
+                    Your passes ({teams.length})
                   </h2>
                   <p className="text-xs sm:text-sm text-emerald-800">
-                    Quick access to your generated QR passes for entrance check-in.
+                    Show one at the gate.
                   </p>
                 </div>
               </div>
@@ -861,7 +851,7 @@ export const StudentPortal: React.FC = () => {
                         </button>
                       )}
                       <span className="rounded-md px-3 py-1 text-xs font-semibold tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {ev.isPaid ? `₹${ev.ticketPrice} / Squad` : "Free Entry"}
+                        {ev.isPaid ? `₹${ev.ticketPrice} per squad` : "Free"}
                       </span>
                     </div>
                   </div>
@@ -900,7 +890,7 @@ export const StudentPortal: React.FC = () => {
                 {/* Card Action Footer */}
                 <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
                   <span className="text-xs sm:text-sm font-medium text-slate-500">
-                    {ev.maxTeams - ev.currentTeamsCount} slots open
+                    {ev.maxTeams - ev.currentTeamsCount} places left
                   </span>
 
                   <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white group-hover:bg-blue-700 transition shadow-sm">
@@ -919,14 +909,14 @@ export const StudentPortal: React.FC = () => {
             <h3 className="font-extrabold tracking-tight text-2xl text-blue-950">
               {events.length === 0
                 ? isSyncingEvents
-                  ? "Loading Published Events..."
-                  : "No Published Events Yet"
-                : "No Matching Events Found"}
+                  ? "Loading events"
+                  : "No events yet"
+                : "No events found"}
             </h3>
             <p className="text-sm text-slate-500">
               {events.length === 0
-                ? "Waiting for organizer event sync. Tap refresh if an event was just published."
-                : "Try adjusting your search query or category filter."}
+                ? "If an event was just added, refresh."
+                : "Try another search."}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
               {events.length > 0 && (
@@ -937,7 +927,7 @@ export const StudentPortal: React.FC = () => {
                   }}
                   className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
                 >
-                  Reset Filters
+                  Clear search
                 </button>
               )}
               <button
@@ -946,7 +936,7 @@ export const StudentPortal: React.FC = () => {
                 disabled={isSyncingEvents}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-100 transition disabled:opacity-60"
               >
-                {isSyncingEvents ? "Refreshing..." : "Refresh Events"}
+                {isSyncingEvents ? "Refreshing" : "Refresh"}
               </button>
             </div>
           </div>
@@ -985,7 +975,7 @@ export const StudentPortal: React.FC = () => {
             className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-50 transition shadow-sm"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Browse Events</span>
+            <span>All events</span>
           </button>
           <span className="text-sm text-slate-500">/</span>
           <span className="text-xs sm:text-sm font-bold text-slate-500 capitalize">
@@ -1001,7 +991,7 @@ export const StudentPortal: React.FC = () => {
               className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-sm font-bold text-emerald-700 hover:bg-emerald-100 transition shadow-sm"
             >
               <QrCode className="h-4 w-4" />
-              <span>View Admit Pass ({latestEventTeam.ticketId})</span>
+              <span>Show pass ({latestEventTeam.ticketId})</span>
             </button>
           )}
           <a
@@ -1033,10 +1023,10 @@ export const StudentPortal: React.FC = () => {
             </div>
 
             <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-center sm:min-w-[200px] flex-shrink-0">
-              <div className="text-xs font-bold text-slate-500">Total Prize Pool</div>
+              <div className="text-xs font-bold text-slate-500">Prizes</div>
               <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">{currentEvent.prizes.pool}</div>
               <div className="text-xs sm:text-sm text-emerald-700 font-bold mt-1">
-                {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} / Squad` : "Free Entry"}
+                {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} per squad` : "Free"}
               </div>
             </div>
           </div>
@@ -1049,11 +1039,11 @@ export const StudentPortal: React.FC = () => {
             </div>
             <div className="flex items-center gap-1.5">
               <Users className="h-4 w-4 text-blue-500" />
-              <span>{currentEvent.teamSizeMin}–{currentEvent.teamSizeMax} Members / Squad</span>
+              <span>{currentEvent.teamSizeMin}–{currentEvent.teamSizeMax} per squad</span>
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="h-4 w-4 text-blue-500" />
-              <span className="text-emerald-700 font-semibold">Registration Open</span>
+              <span className="text-emerald-700 font-semibold">Registration open</span>
             </div>
           </div>
         </div>
@@ -1076,19 +1066,19 @@ export const StudentPortal: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-bold text-slate-500">Event Starts</div>
+                  <div className="text-xs font-bold text-slate-500">Starts</div>
                   <div className="font-bold text-slate-900">{formatDate(currentEvent.startDate)}</div>
                   <div className="text-xs text-slate-500">{formatTime(currentEvent.startDate)}</div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs font-bold text-slate-500">Event Concludes</div>
+                  <div className="text-xs font-bold text-slate-500">Ends</div>
                   <div className="font-bold text-slate-900">{formatDate(currentEvent.endDate)}</div>
                   <div className="text-xs text-slate-500">{formatTime(currentEvent.endDate)}</div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
-                  <div className="text-xs font-bold text-rose-600">Registration Deadline</div>
+                  <div className="text-xs font-bold text-rose-600">Registration closes</div>
                   <div className="font-bold text-rose-950">{formatDate(currentEvent.registrationDeadline)}</div>
                   <div className="text-xs text-rose-700">{formatTime(currentEvent.registrationDeadline)}</div>
                 </div>
@@ -1113,7 +1103,7 @@ export const StudentPortal: React.FC = () => {
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs sm:text-sm text-slate-500">Standard campus hackathon regulations apply.</p>
+                  <p className="text-xs sm:text-sm text-slate-500">The organiser has not added rules yet.</p>
                 )}
               </div>
             </div>
@@ -1136,7 +1126,7 @@ export const StudentPortal: React.FC = () => {
                       <div className="font-bold text-amber-950 text-sm">
                         Champions
                       </div>
-                      <div className="text-xs text-amber-800">Trophy + Winner Certificate</div>
+                      <div className="text-xs text-amber-800">Trophy and winner certificate</div>
                     </div>
                   </div>
                   <div className="font-extrabold text-lg text-amber-700">
@@ -1147,14 +1137,14 @@ export const StudentPortal: React.FC = () => {
                 {/* 2nd Prize */}
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-100 border border-slate-300">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-400 text-white font-bold text-sm shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-700 text-white font-bold text-sm shadow-sm">
                       2nd
                     </div>
                     <div>
                       <div className="font-bold text-slate-900 text-sm">
-                        Runners-Up
+                        Runners-up
                       </div>
-                      <div className="text-xs text-slate-600">Medal + Merit Certificate</div>
+                      <div className="text-xs text-slate-600">Medal and merit certificate</div>
                     </div>
                   </div>
                   <div className="font-extrabold text-lg text-slate-800">
@@ -1165,12 +1155,12 @@ export const StudentPortal: React.FC = () => {
                 {/* 3rd Prize */}
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-orange-50 border border-orange-200">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-400 text-white font-bold text-sm shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-800 text-white font-bold text-sm shadow-sm">
                       3rd
                     </div>
                     <div>
                       <div className="font-bold text-orange-950 text-sm">
-                        Third Place
+                        Third place
                       </div>
                       <div className="text-xs text-orange-800">Merit Certificate</div>
                     </div>
@@ -1184,7 +1174,7 @@ export const StudentPortal: React.FC = () => {
                 <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-blue-600 flex-shrink-0" />
                   <span>
-                    Official verified digital certificates provided to all participants upon completion.
+                    Everyone who takes part gets a certificate.
                   </span>
                 </div>
               </div>
@@ -1197,16 +1187,16 @@ export const StudentPortal: React.FC = () => {
 
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs sm:text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Entry Fee:</span>
+                    <span className="text-slate-600">Entry fee:</span>
                     <span className="font-extrabold text-lg text-blue-950">
-                      ₹{currentEvent.ticketPrice} / Squad
+                      ₹{currentEvent.ticketPrice} per squad
                     </span>
                   </div>
 
                   <div className="border-t border-slate-200 pt-3 space-y-1">
-                    <div className="text-xs font-bold text-slate-500">Pay via Official UPI ID:</div>
+                    <div className="text-xs font-bold text-slate-500">Pay to</div>
                     <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm tabular-nums">
-                      <span className="text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
+                      <span className="text-blue-600 font-bold">{currentEvent.upiId || "Ask the organiser for the UPI ID"}</span>
                       <button
                         disabled={!currentEvent.upiId}
                         onClick={() => handleCopyUpi(currentEvent.upiId || "")}
@@ -1228,7 +1218,7 @@ export const StudentPortal: React.FC = () => {
                   </div>
 
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Pay using Google Pay, PhonePe, or Paytm. Copy your 12-digit Bank UTR/Transaction number to enter in the registration form below.
+                    Pay with any UPI app, then enter the 12-digit reference number below.
                   </p>
                 </div>
               </div>
@@ -1245,7 +1235,7 @@ export const StudentPortal: React.FC = () => {
               Register your squad
             </h2>
             <p className="text-sm text-slate-600">
-              Registering for <strong className="text-blue-900">{currentEvent.title}</strong>. Fill in details to receive your digital admit ticket.
+              Registering for <strong className="text-blue-900">{currentEvent.title}</strong>. You get your pass straight away.
             </p>
           </div>
 
@@ -1259,7 +1249,7 @@ export const StudentPortal: React.FC = () => {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              1. Register Squad
+              Register
             </button>
             <button
               onClick={() => setActiveTab("submit")}
@@ -1269,7 +1259,7 @@ export const StudentPortal: React.FC = () => {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              2. Submissions ({eventPhases.length})
+              Submissions ({eventPhases.length})
             </button>
             <button
               onClick={() => setActiveTab("community")}
@@ -1279,7 +1269,7 @@ export const StudentPortal: React.FC = () => {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              3. Mentors &amp; Team Finder
+              Mentors and squads
             </button>
           </div>
         </div>
@@ -1300,16 +1290,16 @@ export const StudentPortal: React.FC = () => {
                           Your squad is registered
                         </h3>
                         <p className="text-sm text-slate-700 mt-1">
-                          Team <span className="font-bold text-slate-900">{issuedTicket.teamName}</span> is registered for {currentEvent.title}. Your Admit Pass is ready below.
+                          Team <span className="font-bold text-slate-900">{issuedTicket.teamName}</span> is registered for {currentEvent.title}. Your pass is below.
                         </p>
                         {issuedTicket.paymentStatus === "pending" && (
                           <p className="text-sm font-medium text-amber-800 mt-1">
-                            The organizer still has to confirm your payment. The pass works at the gate after that.
+                            The organiser still has to confirm your payment. The pass works at the gate after that.
                           </p>
                         )}
                         {isWaiting("registerTeam") && (
                           <p className="text-sm font-medium text-amber-800 mt-1">
-                            Saved on this device. It is sent to the organizer when you are back online.
+                            Saved on this device. It is sent to the organiser when you are back online.
                           </p>
                         )}
                       </div>
@@ -1321,13 +1311,13 @@ export const StudentPortal: React.FC = () => {
                           }}
                           className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 transition shadow-sm"
                         >
-                          Register Another Squad
+                          Register another squad
                         </button>
                         <button
                           onClick={handleBackToCatalog}
                           className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
                         >
-                          Browse Events
+                          All events
                         </button>
                       </div>
                     </div>
@@ -1343,17 +1333,17 @@ export const StudentPortal: React.FC = () => {
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">
-                        Squad Information
+                        Your squad
                       </h3>
                       
                     </div>
 
                     <div>
-                      <label className="text-slate-700 font-medium">Squad / Team Name</label>
+                      <label className="text-slate-700 font-medium">Squad name</label>
                       <input
                         type="text"
                         required
-                        placeholder="e.g. Alpha Squad"
+                        placeholder="Team Kaveri"
                         value={teamName}
                         onChange={(e) => setTeamName(e.target.value)}
                         className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1362,18 +1352,18 @@ export const StudentPortal: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-slate-700 font-medium">Team Leader Name</label>
+                        <label className="text-slate-700 font-medium">Team lead</label>
                         <input
                           type="text"
                           required
-                          placeholder="Full Name"
+                          placeholder="Your name"
                           value={leaderName}
                           onChange={(e) => setLeaderName(e.target.value)}
                           className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="text-slate-700 font-medium">Leader College Email</label>
+                        <label className="text-slate-700 font-medium">College email</label>
                         <input
                           type="email"
                           required
@@ -1386,7 +1376,7 @@ export const StudentPortal: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="text-slate-700 font-medium">Institution / University</label>
+                      <label className="text-slate-700 font-medium">College</label>
                       <input
                         type="text"
                         required
@@ -1401,7 +1391,7 @@ export const StudentPortal: React.FC = () => {
                       <div className="space-y-2 border-t border-slate-100 pt-3">
                         <div className="flex items-center justify-between">
                           <label className="text-slate-700 font-medium">
-                            Teammates ({teammates.filter((t) => t.name.trim()).length + 1} / {currentEvent.teamSizeMax} Members)
+                            Teammates ({teammates.filter((t) => t.name.trim()).length + 1} / {currentEvent.teamSizeMax} members)
                           </label>
                           {teammates.length < currentEvent.teamSizeMax - 1 && (
                             <button
@@ -1410,7 +1400,7 @@ export const StudentPortal: React.FC = () => {
                               className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
                             >
                               <Plus className="h-3.5 w-3.5" />
-                              <span>Add Teammate</span>
+                              <span>Add teammate</span>
                             </button>
                           )}
                         </div>
@@ -1419,14 +1409,14 @@ export const StudentPortal: React.FC = () => {
                           <div key={tm.id} className="flex flex-wrap items-center gap-2">
                             <input
                               type="text"
-                              placeholder={`Teammate ${idx + 2} Name`}
+                              placeholder={`Teammate ${idx + 2} name`}
                               value={tm.name}
                               onChange={(e) => handleUpdateTeammate(idx, "name", e.target.value)}
                               className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                             />
                             <input
                               type="email"
-                              placeholder={`Teammate ${idx + 2} Email`}
+                              placeholder={`Teammate ${idx + 2} email`}
                               value={tm.email}
                               onChange={(e) => handleUpdateTeammate(idx, "email", e.target.value)}
                               className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1449,14 +1439,14 @@ export const StudentPortal: React.FC = () => {
                     {currentEvent.isPaid && (
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
                         <div className="flex justify-between items-center text-sm">
-                          <span className="text-slate-700 font-medium">Registration Fee</span>
+                          <span className="text-slate-700 font-medium">Entry fee</span>
                           <span className="font-extrabold text-lg text-blue-950">₹{currentEvent.ticketPrice}</span>
                         </div>
                         <div className="text-xs text-slate-600">
-                          Pay via UPI ID: <span className="text-blue-600 font-bold tabular-nums">{currentEvent.upiId || "Contact organizer for UPI"}</span>
+                          Pay to UPI ID: <span className="text-blue-600 font-bold tabular-nums">{currentEvent.upiId || "Ask the organiser for the UPI ID"}</span>
                         </div>
                         <div className="pt-1">
-                          <label className="text-xs text-slate-700 font-medium">12-Digit Bank UTR / Reference ID</label>
+                          <label className="text-xs text-slate-700 font-medium">12-digit UPI reference</label>
                           <input
                             type="text"
                             required
@@ -1482,9 +1472,9 @@ export const StudentPortal: React.FC = () => {
                       className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isRegistrationClosed
-                        ? "Registration Is Closed"
+                        ? "Registration is closed"
                         : isRegistering
-                        ? "Registering..."
+                        ? "Registering"
                         : "Register and get pass"}
                     </button>
                   </form>
@@ -1499,7 +1489,7 @@ export const StudentPortal: React.FC = () => {
                     <div className="flex items-center gap-2 text-amber-900 font-medium">
                       <Lock className="h-4 w-4 text-amber-600 shrink-0" />
                       <span>
-                        Sign in or create a free Participant Account to keep your phase submissions linked to your profile across devices.
+                        Sign in to see your submissions on any device.
                       </span>
                     </div>
                     <button
@@ -1510,7 +1500,7 @@ export const StudentPortal: React.FC = () => {
                       }}
                       className="rounded-xl bg-amber-400 px-3.5 py-2 font-bold text-slate-900 hover:bg-amber-300 transition shrink-0"
                     >
-                      Sign Up / Log In
+                      Sign in
                     </button>
                   </div>
                 )}
@@ -1520,7 +1510,7 @@ export const StudentPortal: React.FC = () => {
                     <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-emerald-600" />
                     <span>
                       Submission links saved for{" "}
-                      <strong>{selectedPhaseObj?.title || "Phase Deliverable"}</strong>!
+                      <strong>{selectedPhaseObj?.title || "Project"}</strong>!
                     </span>
                   </div>
                 )}
@@ -1529,10 +1519,10 @@ export const StudentPortal: React.FC = () => {
                   <div className="rounded-3xl border border-blue-100 bg-white p-8 text-center space-y-2 shadow-sm">
                     <ListChecks className="h-8 w-8 text-blue-500 mx-auto" />
                     <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
-                      No Submission Phases Published Yet
+                      Nothing to hand in yet
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                      The organizer has not created submission phases for {currentEvent.title} yet. Once phases and instructions are configured, each phase will appear here for link submission.
+                      There is nothing to hand in for {currentEvent.title} yet. Submission phases appear here when the organiser adds them.
                     </p>
                   </div>
                 ) : (
@@ -1611,7 +1601,7 @@ export const StudentPortal: React.FC = () => {
                             {existingForPhase && (
                               <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
                                 <span className="font-semibold text-slate-500">
-                                  Last Submitted ({existingForPhase.teamName}):
+                                  Last sent ({existingForPhase.teamName}):
                                 </span>
                                 {existingForPhase.githubRepoUrl && (
                                   <a
@@ -1622,7 +1612,7 @@ export const StudentPortal: React.FC = () => {
                                     className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline"
                                   >
                                     <Github className="h-3 w-3" />
-                                    <span>Repo Link</span>
+                                    <span>Code</span>
                                     <ExternalLink className="h-2.5 w-2.5" />
                                   </a>
                                 )}
@@ -1648,7 +1638,7 @@ export const StudentPortal: React.FC = () => {
                                     className="inline-flex items-center gap-1 text-amber-700 font-semibold hover:underline"
                                   >
                                     <FileText className="h-3 w-3" />
-                                    <span>Deck / Docs</span>
+                                    <span>Slides</span>
                                     <ExternalLink className="h-2.5 w-2.5" />
                                   </a>
                                 )}
@@ -1667,7 +1657,7 @@ export const StudentPortal: React.FC = () => {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                           <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">
-                            Submit Links: {selectedPhaseObj.title}
+                            Submit {selectedPhaseObj.title}
                           </h3>
                           <span className="text-xs font-semibold text-blue-600">
                             Phase {selectedPhaseObj.order} of {eventPhases.length}
@@ -1677,7 +1667,7 @@ export const StudentPortal: React.FC = () => {
                         {myEnrolledEventTeams.length > 0 ? (
                           <div>
                             <label className="text-slate-700 font-medium">
-                              Select Your Registered Squad
+                              Squad
                             </label>
                             <select
                               value={submitTeam?.id}
@@ -1699,12 +1689,12 @@ export const StudentPortal: React.FC = () => {
 
                         <div>
                           <label className="text-slate-700 font-medium">
-                            Deliverable Title / Problem Summary
+                            Project name
                           </label>
                           <input
                             type="text"
                             required
-                            placeholder="e.g. Distributed Sensor Telemetry"
+                            placeholder="Street-level flood alerts"
                             value={subProblem}
                             onChange={(e) => setSubProblem(e.target.value)}
                             className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1715,8 +1705,8 @@ export const StudentPortal: React.FC = () => {
                           <label className="text-slate-700 font-medium flex items-center gap-1.5">
                             <Github className="h-3.5 w-3.5 text-slate-500" />
                             <span>
-                              GitHub / Code Repository Link{" "}
-                              {selectedPhaseObj.requireGithub ? "(Required)" : "(Optional)"}
+                              GitHub repository{" "}
+                              {selectedPhaseObj.requireGithub ? "(required)" : "(optional)"}
                             </span>
                           </label>
                           <input
@@ -1734,8 +1724,8 @@ export const StudentPortal: React.FC = () => {
                             <label className="text-slate-700 font-medium flex items-center gap-1.5">
                               <Globe className="h-3.5 w-3.5 text-slate-500" />
                               <span>
-                                Live Demo URL{" "}
-                                {selectedPhaseObj.requireDemo ? "(Required)" : "(Optional)"}
+                                Live demo{" "}
+                                {selectedPhaseObj.requireDemo ? "(required)" : "(optional)"}
                               </span>
                             </label>
                             <input
@@ -1752,8 +1742,8 @@ export const StudentPortal: React.FC = () => {
                             <label className="text-slate-700 font-medium flex items-center gap-1.5">
                               <FileText className="h-3.5 w-3.5 text-slate-500" />
                               <span>
-                                Pitch Deck / Document Link{" "}
-                                {selectedPhaseObj.requireDeck ? "(Required)" : "(Optional)"}
+                                Slides or document{" "}
+                                {selectedPhaseObj.requireDeck ? "(required)" : "(optional)"}
                               </span>
                             </label>
                             <input
@@ -1769,11 +1759,11 @@ export const StudentPortal: React.FC = () => {
 
                         <div>
                           <label className="text-slate-700 font-medium">
-                            Phase Submission Notes (Optional)
+                            Notes (optional)
                           </label>
                           <textarea
                             rows={2}
-                            placeholder="Summarize what your squad completed for this phase..."
+                            placeholder="What you finished in this phase"
                             value={subNotes}
                             onChange={(e) => setSubNotes(e.target.value)}
                             className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -1797,8 +1787,8 @@ export const StudentPortal: React.FC = () => {
                           className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {isPhaseClosed
-                            ? "This Phase Is Closed"
-                            : `Submit Links for Phase ${selectedPhaseObj.order}`}
+                            ? "This phase is closed"
+                            : `Submit phase ${selectedPhaseObj.order}`}
                         </button>
                       </form>
                     )}

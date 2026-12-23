@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { btn, Empty, PageHeader } from "./ui";
 import { canSyncWithServer, useStore, getOrganizerEvents } from "@/lib/store";
 import {
   ALL_VOLUNTEER_PERMISSIONS,
@@ -13,28 +14,9 @@ import type {
   VolunteerRoleId,
 } from "@/types";
 import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarTrigger,
-} from "@/components/ui/menubar";
-import {
   CheckCircle2,
-  Copy,
   KeyRound,
-  Mail,
-  PauseCircle,
-  Pencil,
-  PlayCircle,
-  Plus,
-  RefreshCw,
   ShieldAlert,
-  ShieldCheck,
-  Trash2,
-  UserCheck,
-  UserPlus,
-  Users,
   X,
 } from "lucide-react";
 
@@ -78,7 +60,7 @@ export const VolunteersManager: React.FC = () => {
     [events, currentUser]
   );
 
-  const [isFormOpen, setIsFormOpen] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingVolunteerId, setEditingVolunteerId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -101,11 +83,11 @@ export const VolunteersManager: React.FC = () => {
     return (
       <div className="my-8 rounded-3xl border border-amber-200 bg-amber-50/70 p-8 text-center max-w-xl mx-auto space-y-2">
         <ShieldAlert className="h-8 w-8 text-amber-600 mx-auto" />
-        <h2 className="font-extrabold tracking-tight text-2xl text-slate-900">
-          Organizer Owner Access Only
+        <h2 className="font-semibold tracking-tight text-2xl text-slate-900">
+          Only the organiser can open this
         </h2>
         <p className="text-xs text-slate-600">
-          Volunteer accounts can only access their assigned tasks. Only the primary organizer owner can create or modify staff roles.
+          Ask the organiser if you need access to another page.
         </p>
       </div>
     );
@@ -182,7 +164,7 @@ export const VolunteersManager: React.FC = () => {
       const data = await res.json();
       if (res.ok && data.ok && Array.isArray(data.volunteers)) {
         setVolunteers(data.volunteers);
-        setFeedback({ type: "success", text: "Volunteer roster synced." });
+        setFeedback({ type: "success", text: "Up to date." });
       }
     } catch {
       // Keep local list in offline mode
@@ -217,7 +199,7 @@ export const VolunteersManager: React.FC = () => {
     if (permissions.length === 0) {
       setFeedback({
         type: "error",
-        text: "Select at least one permission for this volunteer.",
+        text: "Choose at least one page for this volunteer.",
       });
       return;
     }
@@ -226,7 +208,7 @@ export const VolunteersManager: React.FC = () => {
     if (!scopeAllEvents && scopedIds.length === 0) {
       setFeedback({
         type: "error",
-        text: "Choose at least one event or select 'All Events'.",
+        text: "Choose at least one event, or all events.",
       });
       return;
     }
@@ -250,7 +232,7 @@ export const VolunteersManager: React.FC = () => {
         }
         setFeedback({
           type: "success",
-          text: `Updated permissions for "${name.trim()}".`,
+          text: `Saved changes for ${name.trim()}.`,
         });
         resetForm();
         return;
@@ -283,7 +265,7 @@ export const VolunteersManager: React.FC = () => {
 
       setFeedback({
         type: "success",
-        text: `Created volunteer account for ${name.trim()} (${email.trim().toLowerCase()}). Share their email & password so they can sign in.`,
+        text: `${name.trim()} can sign in now. Share the email and password with them.`,
       });
       resetForm();
     } finally {
@@ -317,42 +299,22 @@ export const VolunteersManager: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 py-4 sm:py-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
-        <div>
-          <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
-            Volunteer Accounts &amp; Role Access ({volunteers.length})
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Create dedicated login accounts for volunteers and lock each volunteer to only their assigned station tasks (e.g., Gate Scanner + On-Spot + Name List).
-          </p>
-        </div>
-
-        <Menubar className="self-start sm:self-auto">
-          <MenubarMenu>
-            <MenubarTrigger>
-              <UserPlus className="h-3.5 w-3.5 text-blue-600" />
-              <span>Staff</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem
-                onSelect={() => {
-                  resetForm();
-                  setIsFormOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4 text-blue-600" />
-                <span>New Volunteer Account</span>
-              </MenubarItem>
-              <MenubarItem onSelect={handleRefreshRoster}>
-                <RefreshCw className="h-4 w-4 text-slate-600" />
-                <span>Sync Volunteer Roster</span>
-              </MenubarItem>
-            </MenubarContent>
-          </MenubarMenu>
-        </Menubar>
-      </div>
+    <div className="space-y-8">
+      <PageHeader title="Volunteers" text="Give each volunteer a login that opens only the pages they need.">
+        <button type="button" onClick={handleRefreshRoster} className={btn.quiet}>
+          Refresh list
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            resetForm();
+            setIsFormOpen(true);
+          }}
+          className={btn.primary}
+        >
+          Add volunteer
+        </button>
+      </PageHeader>
 
       {feedback && (
         <div
@@ -379,46 +341,47 @@ export const VolunteersManager: React.FC = () => {
       {isFormOpen && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-3xl border border-blue-100 bg-white/95 p-5 sm:p-7 space-y-5 shadow-sm"
+          className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 space-y-5 "
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">
-                {editingVolunteerId ? "Edit Volunteer Permissions" : "Create Volunteer Account"}
+              <h3 className="font-semibold tracking-tight text-lg sm:text-xl text-slate-900">
+                {editingVolunteerId ? "Edit volunteer" : "Add a volunteer"}
               </h3>
-              <p className="text-xs text-slate-500">
-                Volunteers sign in on the main Login page with this email and password and only see tools checked below.
+              <p className="text-sm text-slate-600">
+                They sign in on the home page with this email and password.
               </p>
             </div>
-            {editingVolunteerId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Cancel Edit
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setIsFormOpen(false);
+              }}
+              className={btn.quiet}
+            >
+              Cancel
+            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Volunteer Name
+                Name
               </label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Volunteer 1 (Gate Desk)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                placeholder="Priya Nair"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                Volunteer Email
+                Email
               </label>
               <input
                 type="email"
@@ -427,19 +390,19 @@ export const VolunteersManager: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="volunteer1@college.edu"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none disabled:opacity-60"
               />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block font-semibold text-slate-700">
-                  {editingVolunteerId ? "Reset Password (optional)" : "Login Password"}
+                  {editingVolunteerId ? "New password (optional)" : "Password"}
                 </label>
                 <button
                   type="button"
                   onClick={() => setPassword(generateRandomPassword())}
-                  className="text-xs font-bold text-blue-600 hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-blue-600 hover:underline inline-flex items-center gap-1"
                 >
                   <KeyRound className="h-3 w-3" />
                   Generate
@@ -453,9 +416,9 @@ export const VolunteersManager: React.FC = () => {
                 placeholder={
                   editingVolunteerId
                     ? "Leave blank to keep existing password"
-                    : "Min 8 chars, letter + number"
+                    : "At least 8 characters, with a number"
                 }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -463,7 +426,7 @@ export const VolunteersManager: React.FC = () => {
           {/* Role Preset Cards */}
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-slate-700">
-              1. Choose Volunteer Role Preset
+              Role
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {ROLE_ORDER.map((roleId) => {
@@ -481,14 +444,14 @@ export const VolunteersManager: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-sm font-semibold text-slate-900">
                         {preset.label}
                       </span>
                       {isSelected && (
-                        <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-slate-500 shrink-0" />
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-1 leading-snug">
+                    <p className="text-sm text-slate-600 mt-1 leading-snug">
                       {preset.description}
                     </p>
                   </button>
@@ -497,47 +460,29 @@ export const VolunteersManager: React.FC = () => {
             </div>
           </div>
 
-          {/* Granular Permission Checkboxes */}
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700">
-              2. Exact Accessible Tools ({permissions.length} selected)
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {ALL_VOLUNTEER_PERMISSIONS.map((perm) => {
-                const checked = permissions.includes(perm.id);
-                return (
-                  <label
-                    key={perm.id}
-                    className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 cursor-pointer transition text-xs ${
-                      checked
-                        ? "border-emerald-300 bg-emerald-50/50 text-slate-900"
-                        : "border-slate-200 bg-slate-50/40 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => handleTogglePermission(perm.id)}
-                      className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <div className="min-w-0">
-                      <div className="font-semibold text-slate-900">{perm.label}</div>
-                      <div className="text-xs text-slate-500 leading-tight mt-0.5">
-                        {perm.description}
-                      </div>
-                    </div>
-                  </label>
-                );
-              })}
+          <fieldset>
+            <legend className="text-sm font-semibold text-slate-700">Pages they can open</legend>
+            <div className="mt-2 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+              {ALL_VOLUNTEER_PERMISSIONS.map((perm) => (
+                <label key={perm.id} className="flex cursor-pointer items-start gap-3 py-2 text-sm" title={perm.description}>
+                  <input
+                    type="checkbox"
+                    checked={permissions.includes(perm.id)}
+                    onChange={() => handleTogglePermission(perm.id)}
+                    className="mt-0.5 h-4 w-4 accent-blue-600"
+                  />
+                  <span className="text-slate-900">{perm.label}</span>
+                </label>
+              ))}
             </div>
-          </div>
+          </fieldset>
 
           {/* Optional Event Scoping */}
           {ownerEvents.length > 0 && (
             <div className="space-y-2 border-t border-slate-100 pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-slate-700">
-                  3. Event Scope
+                  Events
                 </label>
                 <div className="flex items-center gap-2 text-xs">
                   <button
@@ -545,22 +490,22 @@ export const VolunteersManager: React.FC = () => {
                     onClick={() => setScopeAllEvents(true)}
                     className={`rounded-lg px-3 py-1 font-semibold transition ${
                       scopeAllEvents
-                        ? "bg-blue-600 text-white"
+                        ? "bg-slate-900 text-white"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    All My Events
+                    All events
                   </button>
                   <button
                     type="button"
                     onClick={() => setScopeAllEvents(false)}
                     className={`rounded-lg px-3 py-1 font-semibold transition ${
                       !scopeAllEvents
-                        ? "bg-blue-600 text-white"
+                        ? "bg-slate-900 text-white"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    Specific Events Only
+                    Only some events
                   </button>
                 </div>
               </div>
@@ -594,170 +539,84 @@ export const VolunteersManager: React.FC = () => {
           )}
 
           <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm disabled:opacity-60"
+            <button type="submit" disabled={isSubmitting} className={btn.primary}
             >
-              <UserCheck className="h-4 w-4" />
-              <span>
+                            <span>
                 {isSubmitting
-                  ? "Saving..."
+                  ? "Saving"
                   : editingVolunteerId
-                  ? "Save Volunteer Permissions"
-                  : "Create Volunteer Account"}
+                  ? "Save changes"
+                  : "Add volunteer"}
               </span>
             </button>
           </div>
         </form>
       )}
 
-      {/* Active Volunteers List */}
-      <div className="space-y-3">
-        <h3 className="text-xs font-bold text-slate-500">
-          <span>Assigned Volunteers ({volunteers.length})</span>
-        </h3>
-
-        {volunteers.length === 0 ? (
-          <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center space-y-2 text-xs text-slate-500">
-            <Users className="h-8 w-8 text-slate-300 mx-auto" />
-            <p className="font-semibold text-slate-700">No volunteer accounts created yet.</p>
-            <p>
-              Create an account above (for example, <strong>Volunteer 1 — Registration Desk</strong>) so they can log in and only access the tools you assign.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {volunteers.map((vol) => {
-              const isActive = vol.active !== false;
-              const roleLabel = getRoleDisplayLabel(vol);
-              const volPerms = vol.assignedPermissions || [];
-
-              return (
-                <div
-                  key={vol.id}
-                  className={`rounded-2xl border bg-white p-5 shadow-sm flex flex-col justify-between gap-4 transition ${
-                    isActive ? "border-slate-200" : "border-amber-200 bg-amber-50/20 opacity-85"
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950 truncate">
-                            {vol.name}
-                          </h4>
-                          <span className="rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700">
-                            {roleLabel}
-                          </span>
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-xs font-bold  ${
-                              isActive
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                : "bg-amber-100 text-amber-800 border border-amber-300"
-                            }`}
-                          >
-                            {isActive ? "Active" : "Paused"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
-                          <Mail className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{vol.email}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(vol.email).catch(() => {});
-                              setCopiedId(vol.id);
-                              setTimeout(() => setCopiedId(null), 1500);
-                            }}
-                            className="text-slate-500 hover:text-blue-600 p-0.5"
-                            title="Copy volunteer email"
-                          >
-                            <Copy className="h-3 w-3" />
-                          </button>
-                          {copiedId === vol.id && (
-                            <span className="text-xs font-bold text-emerald-600">
-                              Copied!
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {volPerms.map((pId) => {
-                        const meta = ALL_VOLUNTEER_PERMISSIONS.find((m) => m.id === pId);
-                        return (
-                          <span
-                            key={pId}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700"
-                          >
-                            {meta?.label || pId}
-                          </span>
-                        );
-                      })}
-                    </div>
-
-                    <div className="text-xs text-slate-500">
-                      <span className="font-semibold text-slate-700">Scope: </span>
-                      {vol.assignedEventIds && vol.assignedEventIds.length > 0
-                        ? vol.assignedEventIds
-                            .map(
-                              (id) =>
-                                ownerEvents.find((ev) => ev.id === id)?.title || id
-                            )
-                            .join(", ")
-                        : "All Organizer Events"}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100 text-xs">
+      {volunteers.length === 0 ? (
+        !isFormOpen && (
+          <Empty title="No volunteers yet" text="Add one login for each desk, such as the gate or the lunch counter." />
+        )
+      ) : (
+        <ul className="divide-y divide-slate-200 border-y border-slate-200">
+          {volunteers.map((vol) => {
+            const isActive = vol.active !== false;
+            const pages = (vol.assignedPermissions || []).map(
+              (id) => ALL_VOLUNTEER_PERMISSIONS.find((m) => m.id === id)?.label || id
+            );
+            const eventNames = (vol.assignedEventIds || []).map(
+              (id) => ownerEvents.find((ev) => ev.id === id)?.title || id
+            );
+            return (
+              <li key={vol.id} className="flex flex-col gap-3 py-5 md:flex-row md:items-center md:justify-between md:gap-8">
+                <div className="min-w-0 text-sm">
+                  <h2 className="text-lg font-semibold leading-snug">
+                    {vol.name}
+                    <span className="ml-2 text-sm font-normal text-slate-600">
+                      {getRoleDisplayLabel(vol)}
+                      {!isActive && ", paused"}
+                    </span>
+                  </h2>
+                  <p className="truncate text-slate-600">
+                    {vol.email}
                     <button
                       type="button"
-                      onClick={() => handleStartEdit(vol)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-1.5 font-bold text-blue-700 hover:bg-blue-100 transition"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(vol.email).catch(() => {});
+                        setCopiedId(vol.id);
+                        setTimeout(() => setCopiedId(null), 1500);
+                      }}
+                      aria-label={`Copy the email of ${vol.name}`}
+                      className="ml-2 text-blue-600 underline-offset-4 hover:underline"
                     >
-                      <Pencil className="h-3 w-3" />
-                      <span>Edit Role</span>
+                      {copiedId === vol.id ? "Copied" : "Copy"}
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(vol)}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 font-bold transition ${
-                        isActive
-                          ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                      }`}
-                    >
-                      {isActive ? (
-                        <>
-                          <PauseCircle className="h-3.5 w-3.5" />
-                          <span>Pause</span>
-                        </>
-                      ) : (
-                        <>
-                          <PlayCircle className="h-3.5 w-3.5" />
-                          <span>Activate</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(vol)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-100 transition"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Remove</span>
-                    </button>
-                  </div>
+                  </p>
+                  <p className="mt-1 text-slate-600">
+                    Opens {pages.join(", ") || "no pages"} for{" "}
+                    {eventNames.length > 0 ? eventNames.join(", ") : "all events"}.
+                  </p>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                <div className="flex shrink-0 gap-1">
+                  <button type="button" onClick={() => handleStartEdit(vol)} className={btn.quiet}>
+                    Edit
+                  </button>
+                  <button type="button" onClick={() => handleToggleActive(vol)} className={btn.quiet}>
+                    {isActive ? "Pause" : "Turn on"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(vol)}
+                    className={`${btn.quiet} hover:bg-rose-50 hover:text-rose-700`}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 };

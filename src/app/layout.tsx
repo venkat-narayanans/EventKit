@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "@fontsource-variable/geist/wght.css";
+import "@fontsource-variable/anek-latin/wdth.css";
 import "./globals.css";
 import {
   SITE_URL,
@@ -47,8 +48,7 @@ export const metadata: Metadata = {
     "campus event management",
     "college hackathon platform",
     "hackathon judging software",
-    "Z-score normalization",
-    "NAAC criteria 3.3.2 dossier",
+    "NAAC criteria 3.3.2 report",
     "digital admit ticket QR pass",
     "college tech fest certificates",
   ],

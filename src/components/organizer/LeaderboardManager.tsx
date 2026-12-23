@@ -1,37 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
+import { btn, Empty, field, PageHeader } from "./ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
 import { buildEventStandings } from "@/lib/standings";
 import {
-  Trophy,
-  Sparkles,
-  ArrowRight,
-  Lock,
-  Unlock,
-  Award,
-  CheckCircle2,
-  Users,
-  SlidersHorizontal,
-  Maximize2,
   Minimize2,
   ChevronRight,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { Count } from "@/kit";
-import {
-  Menubar,
-  MenubarContent,
-  MenubarItem,
-  MenubarMenu,
-  MenubarRadioGroup,
-  MenubarRadioItem,
-  MenubarSeparator,
-  MenubarTrigger,
-} from "@/components/ui/menubar";
 
 export const LeaderboardManager: React.FC = () => {
   const {
@@ -63,8 +43,8 @@ export const LeaderboardManager: React.FC = () => {
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
-        title="No Active Event Selected"
-        description="Create an event, enroll teams, and record judge scores to view live balanced leaderboard standings."
+        title="No event yet"
+        description="Results appear once judges have scored a squad."
       />
     );
   }
@@ -111,417 +91,113 @@ export const LeaderboardManager: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 py-4 sm:py-5">
-      {/* Page Header & Clean Menubar Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
-        <div className="space-y-1">
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
-            <span>Leaderboard &amp; Final Standings</span>
-          </h2>
-          <p className="text-xs text-slate-500">
-            Live balanced rankings, judge evaluation tallies, and one-click winner certificate dispatch.
-          </p>
-        </div>
-
-        <Menubar className="self-start sm:self-auto shrink-0">
-          <MenubarMenu>
-            <MenubarTrigger className="whitespace-nowrap gap-1.5">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-blue-700 shrink-0" />
-              <span>{showNormalized ? "Balanced View" : "Raw Average"}</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarRadioGroup
-                value={showNormalized ? "normalized" : "raw"}
-                onValueChange={(val) => setShowNormalized(val === "normalized")}
-              >
-                <MenubarRadioItem value="normalized">Balanced Panel Score</MenubarRadioItem>
-                <MenubarRadioItem value="raw">Raw Judge Average</MenubarRadioItem>
-              </MenubarRadioGroup>
-            </MenubarContent>
-          </MenubarMenu>
-
-          <MenubarMenu>
-            <MenubarTrigger className="whitespace-nowrap gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-blue-700 shrink-0" />
-              <span>Actions</span>
-            </MenubarTrigger>
-            <MenubarContent align="end">
-              <MenubarItem
-                onSelect={() => {
-                  setRevealedCount(Math.min(1, standings.length));
-                  setIsRevealMode(true);
-                }}
-                disabled={standings.length === 0}
-              >
-                <Maximize2 className="h-4 w-4 text-blue-700" />
-                <span>Live Presentation Reveal</span>
-              </MenubarItem>
-              <MenubarItem onSelect={handleConfetti}>
-                <Sparkles className="h-4 w-4 text-blue-700" />
-                <span>Celebrate Standings</span>
-              </MenubarItem>
-              {canFinalizeLeaderboard && (
-                <>
-                  <MenubarSeparator />
-                  <MenubarItem onSelect={handleFinalize}>
-                    <Lock className="h-4 w-4 text-slate-800" />
-                    <span>{isFinalized ? "Standings Locked" : "Finalize Top 3 Winners"}</span>
-                  </MenubarItem>
-                </>
-              )}
-              {canIssueCerts && (
-                <>
-                  <MenubarItem onSelect={handleGenerateWinnerCerts}>
-                    <Award className="h-4 w-4 text-emerald-600" />
-                    <span>Generate Winner Certificates</span>
-                  </MenubarItem>
-                  <MenubarSeparator />
-                  <MenubarItem onSelect={() => setActiveSection("certificates")}>
-                    <ArrowRight className="h-4 w-4 text-slate-500" />
-                    <span>Open Cert Studio</span>
-                  </MenubarItem>
-                </>
-              )}
-            </MenubarContent>
-          </MenubarMenu>
-        </Menubar>
-      </div>
-
-      {/* Telemetry Summary Strip */}
-      {standings.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
-            <div className="text-xs font-medium text-slate-500">
-              Evaluated squads
-            </div>
-            <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-              {standings.length}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
-            <div className="text-xs font-medium text-slate-500">
-              Reviews logged
-            </div>
-            <div className="text-2xl font-extrabold text-blue-700 tabular-nums mt-0.5">
-              {judgeScores.filter((s) => s.eventId === eventId).length}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
-            <div className="text-xs font-medium text-slate-500">
-              Leading score
-            </div>
-            <div className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-0.5">
-              {showNormalized ? topScore : topScore.toFixed(1)}
-              <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
-            <div className="text-xs font-medium text-slate-500">
-              Standings state
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 text-sm font-bold">
-              {isFinalized ? (
-                <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  Finalized &amp; Locked
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-blue-700">
-                  <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-                  Live Evaluation
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Finalize & Winner Certificate Bar */}
-      {standings.length > 0 && (
-        <div
-          className={`rounded-xl border p-4 sm:p-5 shadow-xs transition ${
-            isFinalized
-              ? "border-slate-800 bg-slate-900 text-white"
-              : "border-slate-200 bg-white text-slate-900"
-          }`}
+    <div className="space-y-8">
+      <PageHeader
+        title="Results"
+        text={
+          isFinalized
+            ? "These results are final."
+            : showNormalized
+            ? "Balanced, so a strict judge and a lenient judge count the same."
+            : "The plain average of every judge's marks."
+        }
+      >
+        <select
+          aria-label="How scores are combined"
+          value={showNormalized ? "normalized" : "raw"}
+          onChange={(e) => setShowNormalized(e.target.value === "normalized")}
+          className={`${field} w-auto`}
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                {isFinalized ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Results locked &amp; audited
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
-                    <Lock className="h-3 w-3" />
-                    Ready for lock
-                  </span>
-                )}
-              </div>
-
-              <h3
-                className={`text-base sm:text-lg font-extrabold tracking-tight ${
-                  isFinalized ? "text-white" : "text-slate-900"
-                }`}
-              >
-                {isFinalized
-                  ? "Top 3 Winners Locked — Winner Certificates Ready"
-                  : "Finalize Standings to Issue Winner Certificates"}
-              </h3>
-              <p className={`text-xs max-w-2xl ${isFinalized ? "text-slate-300" : "text-slate-500"}`}>
-                {isFinalized
-                  ? `Automatically maps Team Name, Project Title, Rank (#1, #2, #3), and emails for all ${top3MembersTotal} winning squad members.`
-                  : "Lock the Top 3 rankings once all jury panels finish scoring so certificates populate automatically."}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {!isFinalized ? (
-                canFinalizeLeaderboard && (
-                  <button
-                    type="button"
-                    onClick={handleFinalize}
-                    className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
-                  >
-                    <Lock className="h-4 w-4" />
-                    <span>Finalize Leaderboard</span>
-                  </button>
-                )
-              ) : (
-                <>
-                  {canFinalizeLeaderboard && (
-                    <button
-                      type="button"
-                      onClick={() => toggleFinalizeLeaderboard(eventId, false)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/80 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors"
-                    >
-                      <Unlock className="h-3.5 w-3.5" />
-                      <span>Unlock</span>
-                    </button>
-                  )}
-                  {canIssueCerts && (
-                    <button
-                      type="button"
-                      onClick={handleGenerateWinnerCerts}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-500 transition-colors shadow-xs"
-                    >
-                      <Award className="h-4 w-4" />
-                      <span>Generate Winner Certificates ({top3MembersTotal})</span>
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          <option value="normalized">Balanced scores</option>
+          <option value="raw">Plain average</option>
+        </select>
+        <button
+          type="button"
+          onClick={() => {
+            setRevealedCount(Math.min(1, standings.length));
+            setIsRevealMode(true);
+          }}
+          disabled={standings.length === 0}
+          className={btn.secondary}
+        >
+          Reveal on stage
+        </button>
+      </PageHeader>
 
       {standings.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center space-y-3 shadow-xs">
-          <div className="mx-auto h-11 w-11 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
-            <Trophy className="h-5 w-5" />
-          </div>
-          <div className="space-y-1">
-            <h3 className="text-sm font-bold text-slate-900">No Evaluated Squads Yet</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Score participating teams in Rubrics &amp; Judging to populate live rankings for {currentEvent.title}.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveSection("judging")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
-          >
-            <span>Open Judging Studio</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+        <Empty title="No scores yet" text={`Score a squad to start the ranking for ${currentEvent.title}.`}>
+          <button type="button" onClick={() => setActiveSection("judging")} className={btn.primary}>
+            Open judging
           </button>
-        </div>
+        </Empty>
       ) : (
-        <div className="space-y-6">
-          {/* Top 3 Editorial Podium Cards */}
-          <div className="grid gap-4 grid-cols-1 lg:grid-cols-3">
-            {standings.slice(0, 3).map((item, idx) => {
-              const topStripe = [
-                "border-t-[4px] border-t-blue-700",
-                "border-t-[4px] border-t-slate-900",
-                "border-t-[4px] border-t-emerald-600",
-              ][idx];
-
-              const badgeStyle = [
-                "bg-blue-50 text-blue-700 border border-blue-200",
-                "bg-slate-100 text-slate-800 border border-slate-300",
-                "bg-emerald-50 text-emerald-700 border border-emerald-200",
-              ][idx];
-
-              const placeTitle = ["1st Place", "2nd Place", "3rd Place"][idx];
-              const scoreValue = showNormalized ? item.normalized : item.avgRaw;
-              const barColor = ["bg-blue-700", "bg-slate-900", "bg-emerald-600"][idx];
-
-              return (
-                <div
-                  key={item.teamId}
-                  className={`rounded-xl border border-slate-200 ${topStripe} bg-white p-5 flex flex-col justify-between gap-4 shadow-xs`}
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-md whitespace-nowrap ${badgeStyle}`}
-                      >
-                        #{item.rank} &middot; {placeTitle}
-                      </span>
-                      <span className="text-xs font-medium text-slate-500 tabular-nums whitespace-nowrap">
-                        {item.judgeCount} {item.judgeCount === 1 ? "review" : "reviews"}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-extrabold tracking-tight text-slate-900 truncate">
-                        {item.teamName}
-                      </h3>
-                      <p className="text-xs text-slate-500 line-clamp-2 min-h-[2rem] mt-0.5">
-                        {item.projectTitle}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
-                        {showNormalized ? "Balanced Score" : "Raw Average"}
-                      </span>
-                      <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums whitespace-nowrap shrink-0">
-                        {showNormalized ? Math.round(scoreValue) : scoreValue.toFixed(1)}
-                        <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
-                      </div>
-                    </div>
-
-                    <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${barColor} transition-colors duration-500`}
-                        style={{ width: `${Math.max(4, Math.min(100, scoreValue))}%` }}
-                      />
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 gap-2">
-                      <span className="inline-flex items-center gap-1 shrink-0 font-medium">
-                        <Users className="h-3 w-3 text-slate-500" />
-                        {item.memberCount} {item.memberCount === 1 ? "member" : "members"}
-                      </span>
-                      <span className="truncate font-medium text-slate-600">
-                        {item.collegeName}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Complete Rankings Table */}
-          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-200 bg-slate-50/60">
-              <div>
-                <h3 className="text-sm font-extrabold tracking-tight text-slate-900">
-                  All Evaluated Squads ({standings.length})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Ranked by {showNormalized ? "balanced panel score" : "raw judge average"}
-                </p>
-              </div>
-              {canIssueCerts && (
-                <button
-                  type="button"
-                  onClick={() => setActiveSection("certificates")}
-                  className="text-xs font-bold text-blue-700 hover:text-blue-800 inline-flex items-center gap-1"
-                >
-                  <span>Open Cert Studio</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+        <>
+          <section className="flex flex-col gap-4 rounded-2xl bg-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-semibold">{isFinalized ? "Results are final" : "Finished judging?"}</h2>
+              <p className="text-sm text-slate-600">
+                {isFinalized
+                  ? `You can now make certificates for all ${top3MembersTotal} winners.`
+                  : "Make the results final, then create the winners' certificates."}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {!isFinalized && canFinalizeLeaderboard && (
+                <button type="button" onClick={handleFinalize} className={btn.primary}>
+                  Make results final
+                </button>
+              )}
+              {isFinalized && canFinalizeLeaderboard && (
+                <button type="button" onClick={() => toggleFinalizeLeaderboard(eventId, false)} className={btn.quiet}>
+                  Reopen judging
+                </button>
+              )}
+              {isFinalized && canIssueCerts && (
+                <button type="button" onClick={handleGenerateWinnerCerts} className={btn.primary}>
+                  Make winner certificates
                 </button>
               )}
             </div>
+          </section>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs min-w-[680px] border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-white text-xs font-semibold text-slate-500">
-                    <th className="py-3 pl-5 pr-3 w-16">Rank</th>
-                    <th className="py-3 px-3">Squad &amp; Institution</th>
-                    <th className="py-3 px-3">Project Title</th>
-                    <th className="py-3 px-3">Judge Feedback</th>
-                    <th className="py-3 px-3 text-right">Reviews</th>
-                    <th className="py-3 pl-3 pr-5 text-right w-36">
-                      {showNormalized ? "Balanced Score" : "Raw Average"}
-                    </th>
+          <table className="w-full text-left text-sm">
+            <thead className="text-slate-600">
+              <tr className="border-b border-slate-200">
+                <th scope="col" className="w-10 py-2.5 pr-2 font-normal">
+                  <span className="sr-only">Place</span>
+                </th>
+                <th scope="col" className="py-2.5 pr-4 font-normal">Squad</th>
+                <th scope="col" className="hidden px-4 py-2.5 font-normal md:table-cell">Project</th>
+                <th scope="col" className="hidden px-4 py-2.5 font-normal xl:table-cell">Judge&rsquo;s note</th>
+                <th scope="col" className="hidden px-4 py-2.5 text-right font-normal sm:table-cell">Judges</th>
+                <th scope="col" className="py-2.5 pl-4 text-right font-normal">Score out of 100</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {standings.map((st) => {
+                const score = showNormalized ? st.normalized : st.avgRaw;
+                const top = st.rank <= 3;
+                return (
+                  <tr key={st.teamId}>
+                    <td className={`pr-2 align-baseline tabular-nums ${top ? "py-5 text-2xl font-semibold tracking-[-0.03em]" : "py-3.5 text-slate-600"}`}>
+                      {st.rank}
+                    </td>
+                    <td className={`pr-4 align-baseline ${top ? "py-5" : "py-3.5"}`}>
+                      <div className={`font-semibold text-slate-900 ${top ? "text-lg leading-snug" : ""}`}>{st.teamName}</div>
+                      <div className="text-slate-600">{st.collegeName}</div>
+                    </td>
+                    <td className="hidden max-w-[16rem] px-4 align-baseline text-slate-700 md:table-cell">{st.projectTitle}</td>
+                    <td className="hidden max-w-[14rem] px-4 align-baseline text-slate-600 xl:table-cell">{st.feedback}</td>
+                    <td className="hidden px-4 text-right align-baseline tabular-nums text-slate-600 sm:table-cell">{st.judgeCount}</td>
+                    <td className={`pl-4 text-right align-baseline font-semibold tabular-nums ${top ? "text-2xl tracking-[-0.03em]" : ""}`}>
+                      {showNormalized ? Math.round(score) : score.toFixed(1)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {standings.map((st) => {
-                    const displayScore = showNormalized ? st.normalized : st.avgRaw;
-                    const rankPillClass =
-                      st.rank === 1
-                        ? "bg-blue-700 text-white"
-                        : st.rank === 2
-                        ? "bg-slate-900 text-white"
-                        : st.rank === 3
-                        ? "bg-emerald-600 text-white"
-                        : "bg-slate-100 text-slate-700";
-                    return (
-                      <tr key={st.teamId} className="hover:bg-slate-50/90 transition-colors">
-                        <td className="py-3.5 pl-5 pr-3">
-                          <span
-                            className={`inline-flex h-6 min-w-[28px] items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums ${rankPillClass}`}
-                          >
-                            #{st.rank}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-3">
-                          <div className="text-sm font-bold text-slate-900">{st.teamName}</div>
-                          <div className="text-xs text-slate-500">{st.collegeName}</div>
-                        </td>
-                        <td className="py-3.5 px-3 text-slate-700 font-medium max-w-[220px] truncate">
-                          {st.projectTitle}
-                        </td>
-                        <td className="py-3.5 px-3 text-slate-500 max-w-[220px] truncate">
-                          {st.feedback || "—"}
-                        </td>
-                        <td className="py-3.5 px-3 text-right text-xs font-medium text-slate-600 tabular-nums">
-                          {st.judgeCount}
-                        </td>
-                        <td className="py-3.5 pl-3 pr-5 text-right">
-                          <div className="inline-flex flex-col items-end gap-1">
-                            <span className="font-extrabold text-sm text-slate-900 tabular-nums">
-                              <Count
-                                value={displayScore}
-                                format={(n) =>
-                                  showNormalized ? Math.round(n).toString() : n.toFixed(1)
-                                }
-                                duration={450}
-                              />
-                              <span className="text-xs font-medium text-slate-500 ml-0.5">
-                                / 100
-                              </span>
-                            </span>
-                            <div className="h-1 w-20 rounded-full bg-slate-100 overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-blue-700"
-                                style={{ width: `${Math.max(4, Math.min(100, displayScore))}%` }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
       )}
 
       {/* LIVE FULL-SCREEN CEREMONY REVEAL MODE */}
@@ -529,11 +205,11 @@ export const LeaderboardManager: React.FC = () => {
         <div className="fixed inset-0 !mt-0 z-[100] bg-slate-900 text-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
-              <div className="text-xs font-semibold text-blue-400">
-                Live Ceremony Reveal &middot; {currentEvent.title}
+              <div className="text-sm text-slate-300">
+                 {currentEvent.title}
               </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Official Standings Podium
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+                Results
               </h2>
             </div>
 
@@ -545,19 +221,18 @@ export const LeaderboardManager: React.FC = () => {
                     setRevealedCount((c) => Math.min(standings.length, c + 1));
                     handleConfetti();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-500 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-amber-300 transition"
                 >
-                  <span>Reveal Next Winner</span>
+                  <span>Reveal next</span>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleConfetti}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-500 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-emerald-500 transition"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  <span>Celebrate Winners</span>
+                                    <span>Confetti</span>
                 </button>
               )}
               <button
@@ -566,7 +241,7 @@ export const LeaderboardManager: React.FC = () => {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition"
               >
                 <Minimize2 className="h-4 w-4" />
-                <span>Exit Reveal</span>
+                <span>Close</span>
               </button>
             </div>
           </div>
@@ -576,10 +251,10 @@ export const LeaderboardManager: React.FC = () => {
               const isVisible = idx < revealedCount;
               const accentClass =
                 idx === 0
-                  ? "border-blue-500 bg-blue-950/50"
+                  ? "border-amber-400 bg-slate-800"
                   : idx === 1
-                  ? "border-slate-500 bg-slate-900/90"
-                  : "border-emerald-500 bg-emerald-950/40";
+                  ? "border-slate-600 bg-slate-800"
+                  : "border-slate-600 bg-slate-800";
               return (
                 <div
                   key={item.teamId}
@@ -588,26 +263,24 @@ export const LeaderboardManager: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="rounded-md bg-white/10 px-3 py-1 text-xs font-bold">
-                      #{item.rank} &middot; {["1st Place", "2nd Place", "3rd Place"][idx]}
-                    </span>
-                    <span className="text-xs text-slate-500 tabular-nums">
-                      {item.judgeCount} {item.judgeCount === 1 ? "review" : "reviews"}
+                    <span className="text-sm font-semibold text-slate-200">{["First", "Second", "Third"][idx]} place</span>
+                    <span className="text-sm text-slate-300 tabular-nums">
+                      {item.judgeCount} {item.judgeCount === 1 ? "judge" : "judges"}
                     </span>
                   </div>
                   <div>
-                    <h3 className="text-2xl font-extrabold text-white truncate">
-                      {isVisible ? item.teamName : "Hidden Contender"}
+                    <h3 className="text-2xl font-semibold text-white truncate">
+                      {isVisible ? item.teamName : "Not revealed"}
                     </h3>
                     <p className="text-xs text-slate-300 mt-1 truncate">
-                      {isVisible ? item.projectTitle : "Click Reveal Next Winner"}
+                      {isVisible ? item.projectTitle : ""}
                     </p>
                   </div>
                   <div className="pt-3 border-t border-white/10 flex items-baseline justify-between">
-                    <span className="text-xs text-slate-500">{item.collegeName}</span>
-                    <span className="text-3xl font-extrabold text-white tabular-nums">
-                      {isVisible ? (showNormalized ? item.normalized : item.avgRaw) : "--"}
-                      <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
+                    <span className="text-sm text-slate-300">{isVisible ? item.collegeName : ""}</span>
+                    <span className="text-3xl font-semibold text-white tabular-nums">
+                      {isVisible ? (showNormalized ? item.normalized : item.avgRaw) : ""}
+                      <span className="text-xs font-medium text-slate-300 ml-1">/ 100</span>
                     </span>
                   </div>
                 </div>
@@ -615,8 +288,8 @@ export const LeaderboardManager: React.FC = () => {
             })}
           </div>
 
-          <div className="text-center text-xs text-slate-500">
-            {isFinalized ? "Standings Locked & Audited by Organizer" : "Live Jury Preview Mode"}
+          <div className="text-center text-sm text-slate-300">
+            {isFinalized ? "Final results" : "Results are not final yet"}
           </div>
         </div>
       )}
