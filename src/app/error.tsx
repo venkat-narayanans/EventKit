@@ -57,6 +57,8 @@ export default function AppErrorBoundary({
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reload Page</span>
           </button>
+          {/* A full page load on purpose: it drops the outdated or broken version. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
