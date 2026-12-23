@@ -25,13 +25,14 @@ export const PassDemo: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[26rem] lg:mx-0 lg:justify-self-end">
-      <div className="drop-shadow-[0_18px_24px_rgb(87_52_11/0.28)]">
+    <div className="rounded-3xl bg-amber-400 p-4 sm:p-10">
+      <div className="mx-auto w-full max-w-[26rem]">
+      <div className="drop-shadow-[0_8px_16px_rgb(87_52_11/0.16)]">
         <div className="overflow-hidden rounded-2xl bg-white">
           <div className="flex items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
             <div>
               <p className="text-sm text-slate-600">Sample pass</p>
-              <p className="mt-1 text-2xl font-bold leading-tight [font-stretch:115%]">Team Kaveri</p>
+              <p className="mt-1 text-2xl font-bold leading-tight">Team Kaveri</p>
               <p className="mt-1 text-base text-slate-700">Hack the Monsoon</p>
             </div>
             <QrMatrix value="FESTRA sample pass" size={104} fgColor="#132126" ariaLabel="Sample QR code" />
@@ -86,6 +87,7 @@ export const PassDemo: React.FC = () => {
       <p role="status" className={`mt-3 text-base ${refused ? "font-semibold" : ""}`}>
         {message}
       </p>
+      </div>
     </div>
   );
 };

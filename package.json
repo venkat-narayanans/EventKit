@@ -29,7 +29,7 @@
     "@capacitor/share": "^9.0.2",
     "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
-    "@fontsource-variable/anek-latin": "^5.3.1",
+    "@fontsource-variable/geist": "^5.3.1",
     "@gsap/react": "^2.1.2",
     "@radix-ui/react-menubar": "^1.2.4",
     "@supabase/ssr": "^0.5.1",

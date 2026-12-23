@@ -1,4 +1,4 @@
-const SHELL_CACHE = "festra-shell-v2";
+const SHELL_CACHE = "festra-shell-v3";
 const PRECACHE_URLS = [
   "/",
   "/scanner",

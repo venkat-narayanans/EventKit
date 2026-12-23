@@ -446,7 +446,7 @@ export const StudentPortal: React.FC = () => {
       <div className="space-y-4">
         <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-900">
           <div className="flex items-center justify-between gap-3 bg-amber-400 px-5 py-3.5">
-            <span className="text-base font-bold [font-stretch:115%]">Festra admit pass</span>
+            <span className="text-base font-bold">Festra admit pass</span>
             <span
               className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
                 isPaymentPending || !isVerified ? "bg-white text-slate-900" : "bg-emerald-600 text-white"
@@ -457,7 +457,7 @@ export const StudentPortal: React.FC = () => {
           </div>
           <div className="space-y-4 px-6 py-5">
             <div>
-              <div className="text-2xl font-bold leading-tight [font-stretch:112%] [overflow-wrap:anywhere]">{passTeamName}</div>
+              <div className="text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{passTeamName}</div>
               <div className="mt-1 text-base text-slate-700">{passEvent?.title}</div>
             </div>
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">

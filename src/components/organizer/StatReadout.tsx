@@ -12,7 +12,7 @@ interface StatReadoutProps {
 export const StatReadout: React.FC<StatReadoutProps> = ({ label, value, subtitle, progress }) => (
   <div className="stat-readout min-w-0">
     <div className="text-sm text-slate-600">{label}</div>
-    <div className="stat-value mt-1 text-2xl sm:text-3xl font-bold leading-none tabular-nums text-slate-900 [font-stretch:110%] [overflow-wrap:anywhere]">
+    <div className="stat-value mt-1 text-2xl sm:text-3xl font-bold leading-none tabular-nums text-slate-900 [overflow-wrap:anywhere]">
       {value}
     </div>
     {typeof progress === "number" && (

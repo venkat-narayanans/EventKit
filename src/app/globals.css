@@ -33,7 +33,7 @@ html {
 body {
   color: var(--foreground);
   background-color: var(--background);
-  font-family: "Anek Latin Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -58,18 +58,16 @@ body {
   display: none;
 }
 
-/* Anek Latin has a width axis. Headings run a little wide, display type runs fully wide. */
 h1,
 h2,
 h3 {
-  font-stretch: 110%;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .type-display {
-  font-stretch: 125%;
-  font-weight: 750;
-  letter-spacing: -0.025em;
-  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
 }
 
 :focus-visible {

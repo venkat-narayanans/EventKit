@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import {
   SITE_URL,

@@ -39,7 +39,7 @@ const config: Config = {
         rose: brick,
       },
       fontFamily: {
-        sans: ['"Anek Latin Variable"', "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ['"Geist Variable"', "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       fontSize: {
@@ -47,7 +47,7 @@ const config: Config = {
         sm: ["0.9375rem", { lineHeight: "1.5" }],
         base: ["1.0625rem", { lineHeight: "1.55" }],
       },
-      fontWeight: { semibold: "600", bold: "650", extrabold: "700" },
+      fontWeight: { semibold: "550", bold: "600", extrabold: "600" },
       borderRadius: { md: "4px", lg: "5px", xl: "6px", "2xl": "8px", "3xl": "10px" },
       boxShadow: {
         xs: "none",

@@ -331,7 +331,7 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-white font-sans text-slate-900">
-      <div className="bg-amber-400">
+      <div>
         <header className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
           <button
             type="button"
@@ -341,16 +341,16 @@ export const LandingPage: React.FC = () => {
             <FestraWordmark />
           </button>
           <nav aria-label="Main" className="flex items-center gap-1 text-base sm:gap-2">
-            <a href="#fest-day" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
+            <a href="#fest-day" className="hidden rounded-md px-3 py-2 hover:bg-slate-100 lg:block">
               The fest day
             </a>
-            <a href="#roles" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
+            <a href="#roles" className="hidden rounded-md px-3 py-2 hover:bg-slate-100 lg:block">
               Volunteer desks
             </a>
-            <a href="#faq" className="hidden rounded-md px-3 py-2 hover:bg-amber-300 lg:block">
+            <a href="#faq" className="hidden rounded-md px-3 py-2 hover:bg-slate-100 lg:block">
               Questions
             </a>
-            <button type="button" onClick={openPortal} className="hidden rounded-md px-3 py-2 hover:bg-amber-300 sm:block">
+            <button type="button" onClick={openPortal} className="hidden rounded-md px-3 py-2 hover:bg-slate-100 sm:block">
               Student portal
             </button>
             <button
@@ -363,12 +363,12 @@ export const LandingPage: React.FC = () => {
           </nav>
         </header>
 
-        <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-16 lg:pb-24 lg:pt-12">
+        <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:pb-24 lg:pt-12">
           <div>
-            <h1 className="type-display text-[clamp(2.75rem,7.2vw,6.25rem)]">
+            <h1 className="type-display text-[clamp(2.75rem,6.2vw,5.25rem)]">
               One pass runs the whole fest
             </h1>
-            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed sm:text-xl">
+            <p className="mt-6 max-w-[34rem] text-lg leading-relaxed text-slate-700 sm:text-xl">
               Festra gives every squad a QR pass. Scan it at the gate, at lunch and at the swag desk.
               The same record carries on into judging, certificates and your NAAC report.
             </p>
@@ -386,7 +386,7 @@ export const LandingPage: React.FC = () => {
                   placeholder="coordinator@college.edu"
                   value={heroQuickEmail}
                   onChange={(e) => setHeroQuickEmail(e.target.value)}
-                  className="h-12 min-w-0 rounded-md border border-slate-900 sm:flex-1 bg-white px-4 text-base placeholder:text-slate-500"
+                  className="h-12 min-w-0 rounded-md border border-slate-400 sm:flex-1 bg-white px-4 text-base placeholder:text-slate-500"
                 />
                 <button
                   type="submit"

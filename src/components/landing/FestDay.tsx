@@ -28,7 +28,7 @@ const MARKS = [
 
 export const FestDay: React.FC = () => (
   <section id="fest-day" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-16 sm:px-8 sm:py-28">
-    <h2 className="type-display max-w-4xl text-4xl sm:text-6xl">Follow the pass through the day</h2>
+    <h2 className="type-display max-w-4xl text-4xl sm:text-5xl">Follow the pass through the day</h2>
     <p className="mt-5 max-w-[56ch] text-lg text-slate-700">
       Nobody types the same name twice. The names and marks below are made up to show how it works.
     </p>

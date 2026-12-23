@@ -14,6 +14,6 @@ export const FestraMark: React.FC<{ className?: string }> = ({ className = "h-8 
 export const FestraWordmark: React.FC<{ className?: string }> = ({ className = "" }) => (
   <span className={`inline-flex items-center gap-2 ${className}`}>
     <FestraMark className="h-8 w-8 shrink-0" />
-    <span className="text-[1.375rem] font-bold leading-none tracking-tight [font-stretch:120%]">Festra</span>
+    <span className="text-[1.375rem] font-semibold leading-none tracking-tight">Festra</span>
   </span>
 );
