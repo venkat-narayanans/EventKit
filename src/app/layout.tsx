@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import "@fontsource-variable/manrope";
+import "@fontsource-variable/anek-latin/wdth.css";
 import "./globals.css";
 import {
   SITE_URL,
@@ -18,7 +18,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#2563eb",
+  themeColor: "#ffb81f",
 };
 
 export const metadata: Metadata = {

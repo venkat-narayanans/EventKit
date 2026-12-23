@@ -1,3 +1,4 @@
+import { FestraWordmark } from "@/components/FestraMark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -12,18 +13,13 @@ export const metadata: Metadata = {
 export default function NotFoundPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur-xl">
+      <header className="border-b border-slate-200 bg-white/80">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-extrabold tracking-tight text-lg shadow-sm">
-              F
-            </div>
-            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900 uppercase">
-              FESTRA<span className="text-blue-600">.</span>
-            </span>
+            <FestraWordmark />
           </Link>
           <div className="flex items-center gap-3 text-xs font-semibold">
-            <Link href="/#features" className="text-slate-600 hover:text-blue-600 transition">
+            <Link href="/#fest-day" className="text-slate-600 hover:text-blue-600 transition">
               Features
             </Link>
             <Link href="/contact" className="text-slate-600 hover:text-blue-600 transition">
@@ -45,10 +41,7 @@ export default function NotFoundPage() {
           <div className="mx-auto h-14 w-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
             <ShieldQuestion className="h-7 w-7" />
           </div>
-          <div className="text-xs font-bold uppercase tracking-widest text-blue-600">
-            Error 404
-          </div>
-          <h1 className="font-extrabold tracking-tight text-3xl sm:text-5xl text-blue-950 uppercase tracking-wide">
+          <h1 className="font-extrabold tracking-tight text-3xl sm:text-5xl text-blue-950">
             Page Not Found
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">

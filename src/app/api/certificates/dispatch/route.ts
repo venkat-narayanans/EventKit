@@ -52,9 +52,9 @@ function teamLeadEmail(
         <tr>
           <td style="${cell};font-weight:700;color:#0f172a">${escapeHtml(m.recipientName)}</td>
           <td style="${cell};color:#475569">${escapeHtml(m.leaderboardPlace || m.awardRole)}</td>
-          <td style="${cell};font-family:monospace;color:#2563eb">${escapeHtml(m.certificateCode)}</td>
+          <td style="${cell};font-family:monospace;color:#0b6070">${escapeHtml(m.certificateCode)}</td>
           <td style="${cell};text-align:right">
-            <a href="${href}" style="display:inline-block;padding:6px 12px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:12px">Download</a>
+            <a href="${href}" style="display:inline-block;padding:6px 12px;background:#0b6070;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;font-size:12px">Download</a>
           </td>
         </tr>`;
     })
@@ -69,7 +69,7 @@ function teamLeadEmail(
     ),
     html: `
       <div style="font-family:Inter,Arial,sans-serif;max-width:640px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
-        <div style="font-size:12px;font-weight:700;color:#2563eb;letter-spacing:0.08em;text-transform:uppercase">FESTRA SQUAD CREDENTIALS</div>
+        <div style="font-size:12px;font-weight:700;color:#0b6070;letter-spacing:0.08em;text-transform:uppercase">FESTRA SQUAD CREDENTIALS</div>
         <h2 style="margin:8px 0 10px;color:#0f172a">${title} for ${escapeHtml(first.teamName)}</h2>
         <p style="color:#475569;font-size:14px;line-height:1.6">
           Dear <strong>${escapeHtml(batch.leaderName || "Team Lead")}</strong>, here are all <strong>${certs.length}</strong> official certificates for your squad members from <strong>${escapeHtml(first.eventTitle)}</strong>. Share each download link below with your teammates.
@@ -111,7 +111,7 @@ function studentEmail(
     ),
     html: `
       <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
-        <div style="font-size:12px;font-weight:700;color:#2563eb;letter-spacing:0.08em;text-transform:uppercase">FESTRA VERIFIED CREDENTIAL</div>
+        <div style="font-size:12px;font-weight:700;color:#0b6070;letter-spacing:0.08em;text-transform:uppercase">FESTRA VERIFIED CREDENTIAL</div>
         <h2 style="margin:8px 0 12px;color:#0f172a">${
           isWinner ? `Congratulations, ${name}!` : `Thank you for participating, ${name}!`
         }</h2>
@@ -119,7 +119,7 @@ function studentEmail(
           Your official <strong>${escapeHtml(role)}</strong> certificate for <strong>${escapeHtml(cert.eventTitle)}</strong> is ready.
           ${cert.projectTitle ? `<br/>Project: <strong>${escapeHtml(cert.projectTitle)}</strong>` : ""}
         </p>
-        <a href="${href}" style="display:inline-block;margin-top:16px;padding:12px 20px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:14px">
+        <a href="${href}" style="display:inline-block;margin-top:16px;padding:12px 20px;background:#0b6070;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:14px">
           View &amp; Download Certificate
         </a>
         <p style="margin-top:16px;font-size:11px;color:#94a3b8;font-family:monospace">

@@ -14,12 +14,8 @@ import {
   CheckCircle2,
   Clock,
   Layers,
-  Terminal,
-  ShieldCheck,
-  Check,
   ListChecks,
 } from "lucide-react";
-import { Window, Code, Badge } from "@/kit";
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -126,7 +122,7 @@ export const SubmissionsManager: React.FC = () => {
       githubRepoUrl: githubRepoUrl.trim(),
       liveDemoUrl: liveDemoUrl.trim() || undefined,
       presentationDeckUrl: deckUrl.trim() || undefined,
-      commitsCount: Math.floor(15 + Math.random() * 45),
+      commitsCount: 0,
     });
 
     setIsFormOpen(false);
@@ -141,12 +137,11 @@ export const SubmissionsManager: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-blue-100 pb-4">
         <div>
-          <h2 className="font-extrabold tracking-tight text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
-            <GitBranch className="h-5 w-5 text-blue-600" />
-            Phase Submissions & Code Verifier
+          <h2 className="font-extrabold tracking-tight text-2xl text-blue-950">
+            Submissions
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Create event phases, define required tasks, and inspect participant link submissions for {currentEvent?.title}.
+            Project links from squads in {currentEvent?.title}.
           </p>
         </div>
 
@@ -193,8 +188,8 @@ export const SubmissionsManager: React.FC = () => {
           className="rounded-2xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-xs shadow-sm"
         >
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 className="font-extrabold tracking-tight text-lg tracking-wide text-blue-950 uppercase">Record Milestone Submission</h3>
-            <span className="text-[11px] text-slate-500">
+            <h3 className="font-extrabold tracking-tight text-lg text-blue-950">Record Milestone Submission</h3>
+            <span className="text-xs text-slate-500">
               {eventPhases.length > 0 ? `${eventPhases.length} Configured Phases` : "General Deliverable"}
             </span>
           </div>
@@ -249,7 +244,7 @@ export const SubmissionsManager: React.FC = () => {
               placeholder="e.g. Sub-second decentralized credit scoring via Rust & WASM"
               value={problemStatement}
               onChange={(e) => setProblemStatement(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
             />
           </div>
 
@@ -261,7 +256,7 @@ export const SubmissionsManager: React.FC = () => {
                 placeholder="https://github.com/org/repo"
                 value={githubRepoUrl}
                 onChange={(e) => setGithubRepoUrl(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
               />
             </div>
             <div>
@@ -271,7 +266,7 @@ export const SubmissionsManager: React.FC = () => {
                 placeholder="https://demo.vercel.app"
                 value={liveDemoUrl}
                 onChange={(e) => setLiveDemoUrl(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
               />
             </div>
             <div>
@@ -281,7 +276,7 @@ export const SubmissionsManager: React.FC = () => {
                 placeholder="https://cdn.example.com/deck.pdf"
                 value={deckUrl}
                 onChange={(e) => setDeckUrl(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
               />
             </div>
           </div>
@@ -292,7 +287,7 @@ export const SubmissionsManager: React.FC = () => {
               type="text"
               value={techStack}
               onChange={(e) => setTechStack(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
             />
           </div>
 
@@ -314,116 +309,70 @@ export const SubmissionsManager: React.FC = () => {
         </form>
       )}
 
-      {/* STAGESHOW MACOS TERMINAL INSPECTOR */}
+      {/* Repository check for the selected submission. Shows only what GitHub returned. */}
       {activeInspectionSub && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500 px-1">
-            <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-              <Terminal className="h-3.5 w-3.5 text-blue-600" />
-              Automated Git Audit Terminal:{" "}
-              <span className="text-xs font-bold text-blue-900">{activeInspectionSub.teamName}</span>
-            </span>
-            <div className="flex items-center gap-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-lg font-bold text-slate-900">
+                {activeInspectionSub.teamName}: repository check
+              </h3>
+              {activeInspectionSub.githubRepoUrl ? (
+                <a
+                  href={activeInspectionSub.githubRepoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-blue-600 underline-offset-2 hover:underline [overflow-wrap:anywhere]"
+                >
+                  {activeInspectionSub.githubRepoUrl}
+                </a>
+              ) : (
+                <p className="text-sm text-slate-600">This squad has not shared a GitHub link.</p>
+              )}
+            </div>
+            {activeInspectionSub.githubRepoUrl && (
               <button
                 type="button"
                 onClick={() => handleVerifyLiveGitHub(activeInspectionSub.githubRepoUrl)}
                 disabled={isVerifyingGit}
-                className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full hover:bg-blue-100 transition disabled:opacity-60"
+                className="h-10 rounded-md bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
               >
-                {isVerifyingGit ? "Auditing GitHub..." : "Verify Live on GitHub"}
+                {isVerifyingGit ? "Checking GitHub" : "Check commits on GitHub"}
               </button>
-              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                Plagiarism Check Passed
-              </span>
-            </div>
+            )}
           </div>
 
-          <Window
-            chrome="terminal"
-            title={`festra-verify — git log -n 5 ${activeInspectionSub.githubRepoUrl.replace("https://github.com/", "")}`}
-            lights="color"
-            className="w-full text-xs shadow-lg rounded-2xl overflow-hidden border border-slate-800"
-          >
-            <div className="p-4 space-y-3 font-mono text-[11px] bg-slate-950 text-slate-200 leading-relaxed">
-              <div className="text-slate-400">
-                # Inspecting live repository: {activeInspectionSub.githubRepoUrl}
-              </div>
-
-              <Code
-                lines={
-                  liveGitResult && liveGitResult.repoUrl === activeInspectionSub.githubRepoUrl
-                    ? liveGitResult.ok && liveGitResult.commits?.length
-                      ? [
-                          { text: `[LIVE GITHUB API] Audited ${liveGitResult.commits.length} recent commits on ${activeInspectionSub.githubRepoUrl}`, kind: "add" },
-                          ...liveGitResult.commits.slice(0, 6).map((c) => ({
-                            text: `${c.sha}  ${c.author}  ${c.date.slice(0, 10)}  ${c.message}`,
-                            kind: "add" as const,
-                          })),
-                        ]
-                      : [
-                          { text: `[LIVE GITHUB API] ${liveGitResult.error || "No commits returned."}`, kind: "del" },
-                          { text: `[FALLBACK AUDIT] Declared Total Commits: ${activeInspectionSub.commitsCount}`, kind: undefined },
-                        ]
-                    : [
-                        { text: `commit 8f4c20e (HEAD -> main, tag: v1.0-freeze) for [${activeInspectionSub.teamName}]`, kind: undefined },
-                        { text: `Author: Lead Developer <squad@inst.edu>`, kind: undefined },
-                        { text: `Date:   Sat Nov 14 02:45:12 2026 +0530`, kind: undefined },
-                        { text: `    feat: add decentralized scoring engine & smart contracts`, kind: "add" },
-                        { text: `    18 files changed, 942 insertions(+), 24 deletions(-)`, kind: "add" },
-                        { text: `commit 3d1a09f chore: remove mock telemetry endpoints`, kind: "del" },
-                        { text: `[AUDIT] Total Commits: ${activeInspectionSub.commitsCount} (Spread over 24h sprint window)`, kind: "add" },
-                        { text: `[AUDIT] Plagiarism & Commit Velocity Check: 100% Legit (No bulk zip dump)`, kind: "add" },
-                      ]
-                }
-                numbers={true}
-                highlight={true}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800 text-[11px]">
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-400">Declared Stack:</span>
-                  <div className="flex gap-1">
-                    {activeInspectionSub.techStack.map((tech, idx) => (
-                      <span key={idx} className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-slate-300">
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <a
-                    href={activeInspectionSub.githubRepoUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-400 hover:underline flex items-center gap-1 font-sans font-semibold"
-                  >
-                    <span>View GitHub</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  {activeInspectionSub.liveDemoUrl && (
-                    <a
-                      href={activeInspectionSub.liveDemoUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-emerald-400 hover:underline flex items-center gap-1 font-sans font-semibold"
-                    >
-                      <span>Live Demo</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              </div>
+          {activeInspectionSub.githubRepoUrl && (
+            <div className="mt-4 border-t border-slate-200 pt-4" aria-live="polite">
+              {!liveGitResult || liveGitResult.repoUrl !== activeInspectionSub.githubRepoUrl ? (
+                <p className="text-sm text-slate-600">
+                  Not checked yet. The check lists the latest commits with author and date, so you can
+                  see whether the work was done during the event.
+                </p>
+              ) : liveGitResult.ok && liveGitResult.commits?.length ? (
+                <ol className="divide-y divide-slate-200">
+                  {liveGitResult.commits.slice(0, 6).map((c) => (
+                    <li key={c.sha} className="grid gap-x-4 py-2 text-sm sm:grid-cols-[6rem_9rem_1fr]">
+                      <span className="tabular-nums text-slate-600">{c.date.slice(0, 10)}</span>
+                      <span className="truncate text-slate-600">{c.author}</span>
+                      <span className="text-slate-900 [overflow-wrap:anywhere]">{c.message}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-sm text-rose-700">
+                  {liveGitResult.error || "GitHub returned no commits for this repository."}
+                </p>
+              )}
             </div>
-          </Window>
-        </div>
+          )}
+        </section>
       )}
 
       {/* Submissions Cards Grid */}
       {filteredSubmissions.length === 0 ? (
         <div className="rounded-2xl border border-blue-100 bg-white p-12 text-center text-xs text-slate-500 space-y-2 shadow-sm">
-          <GitBranch className="h-8 w-8 text-slate-400 mx-auto" />
+          <GitBranch className="h-8 w-8 text-slate-500 mx-auto" />
           <p>No project submissions recorded for {currentEvent?.title} yet.</p>
           <button
             onClick={() => setIsFormOpen(true)}
@@ -454,34 +403,21 @@ export const SubmissionsManager: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-700 uppercase">
+                        <span className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-xs font-bold text-blue-700">
                           {sub.phaseTitle
                             ? `Phase ${sub.phase}: ${sub.phaseTitle}`
                             : `Phase ${sub.phase}`}
                         </span>
-                        {isSelected && (
-                          <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5">
-                            <Check className="h-3 w-3" />
-                            Audited
-                          </span>
-                        )}
                       </div>
-                      <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">{sub.teamName}</h3>
+                      <h3 className="font-extrabold tracking-tight text-xl text-blue-950">{sub.teamName}</h3>
                       <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                         {sub.problemStatement}
                       </p>
                       {sub.submissionNotes && (
-                        <p className="text-[11px] text-slate-500 line-clamp-2">
+                        <p className="text-xs text-slate-500 line-clamp-2">
                           Notes: {sub.submissionNotes}
                         </p>
                       )}
-                    </div>
-
-                    <div className="text-right flex-shrink-0">
-                      <div className="text-base font-extrabold text-blue-600">
-                        {sub.commitsCount} Commits
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-medium">Cadence Ok</div>
                     </div>
                   </div>
 
@@ -490,7 +426,7 @@ export const SubmissionsManager: React.FC = () => {
                     {sub.techStack.map((tech, i) => (
                       <span
                         key={i}
-                        className="rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                        className="rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700"
                       >
                         {tech}
                       </span>
@@ -508,7 +444,7 @@ export const SubmissionsManager: React.FC = () => {
                     >
                       <Github className="h-3.5 w-3.5" />
                       <span>GitHub</span>
-                      <ExternalLink className="h-2.5 w-2.5 text-slate-400" />
+                      <ExternalLink className="h-2.5 w-2.5 text-slate-500" />
                     </a>
 
                     {sub.liveDemoUrl && (

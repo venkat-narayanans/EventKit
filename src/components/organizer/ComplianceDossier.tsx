@@ -212,8 +212,7 @@ export const ComplianceDossier: React.FC = () => {
       {/* Screen Toolbar — Hidden cleanly during Print / PDF Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4 print:hidden">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950 flex items-center gap-2">
-            <GraduationCap className="h-5 w-5 text-blue-700 shrink-0" />
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-950">
             <span>Institutional NAAC &amp; IQAC Compliance Dossier</span>
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -282,7 +281,7 @@ export const ComplianceDossier: React.FC = () => {
       {/* Screen-Only Report Customizer & Narrative Panel */}
       {showCustomizeDrawer && (
         <div className="rounded-xl border border-blue-200 bg-white p-4 sm:p-5 space-y-4 shadow-xs text-xs print:hidden">
-          <div className="font-bold text-[#0B1120]">
+          <div className="font-bold text-slate-900">
             Toggle Accreditation Sections &amp; Optional Narrative Fields
           </div>
           <div className="flex flex-wrap gap-2">
@@ -400,7 +399,7 @@ export const ComplianceDossier: React.FC = () => {
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
             1. Event Governance &amp; Schedule Specification
           </h3>
-          <table className="w-full border-collapse border border-slate-300 text-[11px]">
+          <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px]">
             <tbody>
               <tr className="border-b border-slate-300">
                 <th className="w-[18%] bg-slate-50 px-3 py-1.5 text-left font-semibold text-slate-600 border-r border-slate-300">
@@ -461,7 +460,7 @@ export const ComplianceDossier: React.FC = () => {
                 </td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
         </section>
 
         {/* 3. NAAC / IQAC Parameter Alignment */}
@@ -617,7 +616,7 @@ export const ComplianceDossier: React.FC = () => {
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-1">
             4. Institution-Wise Participation &amp; Gate Attendance Summary
           </h3>
-          <table className="w-full border-collapse border border-slate-300 text-[11px] tabular-nums">
+          <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px] tabular-nums">
             <thead>
               <tr className="bg-slate-100 border-b border-slate-300 text-slate-700">
                 <th className="w-10 px-2.5 py-1.5 text-center font-bold border-r border-slate-300">#</th>
@@ -695,7 +694,7 @@ export const ComplianceDossier: React.FC = () => {
                 </tr>
               </tfoot>
             )}
-          </table>
+          </table></div>
         </section>
         )}
 
@@ -706,7 +705,7 @@ export const ComplianceDossier: React.FC = () => {
               5. Program Structure, Milestones &amp; Compliance Guidelines
             </h3>
             {phases.length > 0 ? (
-              <table className="w-full border-collapse border border-slate-300 text-[11px]">
+              <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px]">
                 <thead>
                   <tr className="bg-slate-100 border-b border-slate-300 text-slate-700">
                     <th className="w-16 px-2.5 py-1.5 text-left font-bold border-r border-slate-300">
@@ -749,7 +748,7 @@ export const ComplianceDossier: React.FC = () => {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             ) : (
               <ol className="list-decimal list-inside border border-slate-300 bg-slate-50/50 px-4 py-2.5 space-y-1 text-[11px] text-slate-700">
                 {currentEvent.rules.map((rule, idx) => (
@@ -781,7 +780,7 @@ export const ComplianceDossier: React.FC = () => {
             )}
 
             {meritRankings.length > 0 && (
-              <table className="w-full border-collapse border border-slate-300 text-[11px] tabular-nums">
+              <div className="overflow-x-auto print:overflow-visible"><table className="w-full border-collapse border border-slate-300 text-[11px] tabular-nums">
                 <thead>
                   <tr className="bg-slate-100 border-b border-slate-300 text-slate-700">
                     <th className="w-14 px-2.5 py-1.5 text-center font-bold border-r border-slate-300">Rank</th>
@@ -822,7 +821,7 @@ export const ComplianceDossier: React.FC = () => {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </section>
         )}

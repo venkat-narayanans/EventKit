@@ -276,7 +276,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
       {/* GUIDED INSTALL MODAL WHEN BROWSER REQUIRES MANUAL SHARE/MENU TAP */}
       {isInstallModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
           onClick={() => setIsInstallModalOpen(false)}
         >
           <div
@@ -289,7 +289,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   <Smartphone className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#0B1120]">
+                  <h3 className="text-base font-extrabold text-slate-900">
                     {env.isIos ? "Install on iPhone / iPad" : "Install FESTRA App"}
                   </h3>
                   <p className="text-xs text-slate-500">
@@ -301,7 +301,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                 type="button"
                 onClick={() => setIsInstallModalOpen(false)}
                 aria-label="Close install instructions"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -329,7 +329,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
             {env.isIos ? (
               <ol className="space-y-2.5 text-xs text-slate-700">
                 <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                     1
                   </span>
                   <span>
@@ -341,7 +341,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                     2
                   </span>
                   <span>
@@ -349,7 +349,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="h-5 w-5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                     3
                   </span>
                   <span>
@@ -360,7 +360,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
             ) : (
               <ol className="space-y-2.5 text-xs text-slate-700">
                 <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-blue-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                     1
                   </span>
                   <span>
@@ -372,7 +372,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5 rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <span className="h-5 w-5 rounded-full bg-emerald-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="h-5 w-5 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
                     2
                   </span>
                   <span>
@@ -386,7 +386,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsInstallModalOpen(false)}
-                className="rounded-xl bg-[#0B1120] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
               >
                 Done
               </button>
@@ -399,14 +399,14 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
       {liveToastAlert && (
         <div
           role="status"
-          className="rounded-2xl border border-blue-600 bg-[#0B1120] text-white px-4 py-3 shadow-lg flex items-start justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300"
+          className="rounded-2xl border border-blue-600 bg-slate-900 text-white px-4 py-3 shadow-lg flex items-start justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300"
         >
           <div className="flex items-start gap-3 min-w-0">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
               <BellRing className="h-4 w-4" />
             </span>
             <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-blue-300">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-300">
                 <span>Live Event Alert</span>
                 <span>&middot;</span>
                 <span>{CATEGORY_LABELS[liveToastAlert.category]}</span>
@@ -428,7 +428,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
 
       {/* MOBILE APP INSTALL & NOTIFICATION SETUP CARD */}
       {showInstallStrip && (
-        <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/90 via-white to-emerald-50/60 px-4 py-3.5 shadow-xs space-y-3">
+        <div className="rounded-2xl border border-blue-200 bg-white px-4 py-3.5 shadow-xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-700 text-white shadow-sm">
@@ -436,10 +436,10 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
               </div>
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-extrabold text-[#0B1120]">
+                  <span className="text-sm font-extrabold text-slate-900">
                     Get the FESTRA Mobile App (iOS &amp; Android)
                   </span>
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                     Instant Alerts + Offline QR Pass
                   </span>
                 </div>
@@ -504,7 +504,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                 type="button"
                 onClick={() => setInstallDismissed(true)}
                 aria-label="Hide mobile install banner"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -551,15 +551,15 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                 <Megaphone className="h-4 w-4" />
               </span>
               <div>
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0B1120]">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-900">
                   <span>Event Notifications &amp; Floor Updates</span>
                   {unreadAlerts.length > 0 && (
-                    <span className="rounded-full bg-blue-700 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                    <span className="rounded-md bg-blue-700 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
                       {unreadAlerts.length} New
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-xs text-slate-500">
                   Live organizer announcements for meals, phase deadlines &amp; judging rooms
                 </div>
               </div>
@@ -620,21 +620,21 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                        className={`rounded-md border px-2 py-0.5 text-xs font-bold ${
                           CATEGORY_BADGE_CLASSES[alert.category] ||
                           CATEGORY_BADGE_CLASSES.general
                         }`}
                       >
                         {CATEGORY_LABELS[alert.category] || "Event Notice"}
                       </span>
-                      <span className="text-[11px] text-slate-500 tabular-nums">
+                      <span className="text-xs text-slate-500 tabular-nums">
                         {new Date(alert.createdAt).toLocaleTimeString([], {
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
                       </span>
                     </div>
-                    <div className="font-bold text-[#0B1120] flex items-center gap-1.5">
+                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
                       {isUnread && (
                         <span className="h-2 w-2 rounded-full bg-blue-700 shrink-0" />
                       )}
@@ -642,7 +642,7 @@ export const PortalAppAndAlertsBar: React.FC<PortalAppAndAlertsBarProps> = ({
                     </div>
                     <p className="text-slate-600 leading-relaxed">{alert.message}</p>
                     {ev && !activeEventId && (
-                      <div className="text-[11px] font-semibold text-blue-700 pt-0.5">
+                      <div className="text-xs font-semibold text-blue-700 pt-0.5">
                         {ev.title}
                       </div>
                     )}

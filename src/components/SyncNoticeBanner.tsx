@@ -45,7 +45,7 @@ export const SyncNoticeBanner: React.FC = () => {
             dismissSyncNotice();
             void syncOfflineWorkspaceOps();
           }}
-          className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 transition"
+          className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-300 transition"
         >
           Try now
         </button>
@@ -54,7 +54,7 @@ export const SyncNoticeBanner: React.FC = () => {
         <button
           type="button"
           onClick={signInAgain}
-          className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 transition"
+          className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-amber-300 transition"
         >
           Sign in again
         </button>

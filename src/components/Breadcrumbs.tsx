@@ -28,7 +28,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
           const isLast = idx === items.length - 1;
           return (
             <React.Fragment key={item.href}>
-              {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-400" />}
+              {idx > 0 && <ChevronRight className="h-3.5 w-3.5 text-slate-500" />}
               {isLast ? (
                 <span className="font-semibold text-slate-800" aria-current="page">
                   {item.label}

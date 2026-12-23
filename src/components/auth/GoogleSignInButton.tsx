@@ -19,7 +19,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition disabled:opacity-60"
+      className="w-full inline-flex items-center justify-center gap-2.5 h-12 rounded-md border border-slate-400 bg-white px-4 text-base font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
     >
       {disabled ? (
         <Loader2 className="h-4 w-4 animate-spin text-slate-500" />

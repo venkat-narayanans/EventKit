@@ -3,18 +3,25 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lilita One (SIL Open Font License) is the display face for certificates.
+   Certificates saved before the font change still name "FortniteFont", so that name
+   points at the same free file. */
+@font-face {
+  font-family: 'Festra Certificate';
+  src: url('/fonts/lilita-one.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
 @font-face {
   font-family: 'FortniteFont';
-  src: url('/fonts/fortnite.otf') format('opentype'),
-       url('/fonts/Burbank Big Condensed Black.otf') format('opentype');
-  font-weight: 900;
-  font-style: normal;
+  src: url('/fonts/lilita-one.woff2') format('woff2');
+  font-weight: 400 900;
   font-display: swap;
 }
 
 :root {
   --background: #ffffff;
-  --foreground: #0f172a;
+  --foreground: #132126;
 }
 
 html {
@@ -26,7 +33,7 @@ html {
 body {
   color: var(--foreground);
   background-color: var(--background);
-  font-family: "Manrope Variable", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Anek Latin Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
@@ -51,75 +58,22 @@ body {
   display: none;
 }
 
-/* Unified modern editorial Manrope display heading styling (matching sidebar typography) */
-.font-fortnite {
-  font-family: "Manrope Variable", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+/* Anek Latin has a width axis. Headings run a little wide, display type runs fully wide. */
+h1,
+h2,
+h3 {
+  font-stretch: 110%;
+  text-wrap: balance;
 }
-
-/* Clean Blue & White Grid Pattern */
-.bg-blue-grid {
-  background-color: #ffffff;
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.08) 0%, transparent 60%),
-    radial-gradient(circle at 100% 100%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
-    radial-gradient(circle, rgba(37, 99, 235, 0.06) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 32px 32px;
-}
-
-/* =========================================================================
-   AUTHENTIC APPLE GLASSMORPHISM & TRANSLUCENT LIQUID MATERIALS
-   ========================================================================= */
-.apple-glass {
-  background: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(20px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(190%) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.07) !important;
-  box-shadow: 
-    0 1px 2px 0 rgba(0, 0, 0, 0.02),
-    0 8px 32px -4px rgba(15, 23, 42, 0.04),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
-}
-
-.apple-glass-card {
-  background: rgba(255, 255, 255, 0.65) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.8) !important;
-  box-shadow: 
-    0 4px 20px -2px rgba(15, 23, 42, 0.05),
-    inset 0 1px 1px 0 rgba(255, 255, 255, 0.95);
-}
-
-.apple-glass-pill {
-  background: rgba(255, 255, 255, 0.6) !important;
-  backdrop-filter: blur(12px) saturate(160%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
-  border: 1px solid rgba(0, 0, 0, 0.07) !important;
-  box-shadow: 
-    0 1px 2px 0 rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
-}
-
-.liquid-orb {
-  background: radial-gradient(
-    130% 130% at 30% 22%,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(255, 255, 255, 0.56) 52%,
-    rgba(241, 245, 249, 0.42) 100%
-  );
-  backdrop-filter: blur(22px) saturate(185%);
-  -webkit-backdrop-filter: blur(22px) saturate(185%);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  box-shadow:
-    0 12px 28px -10px rgba(15, 23, 42, 0.12),
-    inset 0 2px 6px rgba(255, 255, 255, 0.98),
-    inset 0 -8px 18px rgba(148, 163, 184, 0.16);
+.type-display {
+  font-stretch: 125%;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1;
 }
 
 :focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #0b6070;
   outline-offset: 2px;
 }
 
@@ -152,176 +106,17 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* =========================================================================
-   HARDWARE-ACCELERATED SVG ANIMATIONS FOR FESTRA THEME (60 FPS, MOBILE-OPTIMIZED)
-   ========================================================================= */
-@keyframes festra-float-slow {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(1.5deg);
-  }
+@keyframes festra-stamp {
+  from { opacity: 0; transform: rotate(-9deg) scale(1.5); }
+  to { opacity: 1; transform: rotate(-9deg) scale(1); }
 }
-
-@keyframes festra-float-reverse {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(8px) rotate(-1.5deg);
-  }
-}
-
-@keyframes festra-pulse-glow {
-  0%, 100% {
-    opacity: 0.35;
-    transform: scale(0.98);
-  }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.03);
-  }
-}
-
-@keyframes festra-radar-rotate {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes festra-dash-flow {
-  to {
-    stroke-dashoffset: -32;
-  }
-}
-
-@keyframes festra-scanline {
-  0% {
-    transform: translateY(-15px);
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.9;
-  }
-  80% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translateY(55px);
-    opacity: 0;
-  }
-}
-
-@keyframes festra-sparkle {
-  0%, 100% {
-    opacity: 0.3;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.25);
-  }
-}
-
-@keyframes festra-beam-travel {
-  0% {
-    stroke-dashoffset: 200;
-  }
-  100% {
-    stroke-dashoffset: 0;
-  }
-}
-
-.animate-festra-float {
-  animation: festra-float-slow 5s ease-in-out infinite;
-}
-
-.animate-festra-float-reverse {
-  animation: festra-float-reverse 6s ease-in-out infinite;
-}
-
-.animate-festra-pulse {
-  animation: festra-pulse-glow 3s ease-in-out infinite;
-}
-
-.animate-festra-radar {
-  transform-origin: 320px 180px;
-  animation: festra-radar-rotate 10s linear infinite;
-}
-
-.animate-festra-dash {
-  stroke-dasharray: 6 6;
-  animation: festra-dash-flow 1.5s linear infinite;
-}
-
-.animate-festra-scanline {
-  animation: festra-scanline 2.4s ease-in-out infinite;
-}
-
-.animate-festra-sparkle {
-  animation: festra-sparkle 2s ease-in-out infinite;
-}
-
-@keyframes festra-marquee-y {
-  0% {
-    transform: translateY(0);
-  }
-  100% {
-    transform: translateY(-50%);
-  }
-}
-
-.animate-festra-marquee-y {
-  animation: festra-marquee-y 26s linear infinite;
-}
-
-.animate-festra-marquee-y:hover {
-  animation-play-state: paused;
-}
-
-@keyframes festra-border-spin {
-  0% {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
-.animate-festra-border-spin {
-  animation: festra-border-spin var(--festra-beam-duration, 14s) linear infinite;
-}
-
-@keyframes festra-shiny-text {
-  0%, 90%, 100% {
-    background-position: calc(-100% - var(--festra-shiny-width, 110px)) 0;
-  }
-  30%, 60% {
-    background-position: calc(100% + var(--festra-shiny-width, 110px)) 0;
-  }
-}
-
-.animate-festra-shiny-text {
-  animation: festra-shiny-text 6s infinite;
+.festra-stamp {
+  transform: rotate(-9deg);
+  animation: festra-stamp 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-festra-float,
-  .animate-festra-float-reverse,
-  .animate-festra-pulse,
-  .animate-festra-radar,
-  .animate-festra-dash,
-  .animate-festra-scanline,
-  .animate-festra-sparkle,
-  .animate-festra-marquee-y,
-  .animate-festra-border-spin,
-  .animate-festra-shiny-text {
-    animation: none !important;
-  }
+  .festra-stamp { animation: none; }
   *,
   *::before,
   *::after {

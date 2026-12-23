@@ -22,7 +22,7 @@ export const EmptyWorkspaceState: React.FC<EmptyWorkspaceStateProps> = ({
       <div className="mx-auto h-12 w-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
         <Layers className="h-6 w-6" />
       </div>
-      <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+      <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
         {title}
       </h3>
       <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">

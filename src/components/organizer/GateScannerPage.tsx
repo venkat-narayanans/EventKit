@@ -6,7 +6,7 @@ import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { LiquidStatOrb } from "./LiquidStatOrb";
+import { StatReadout } from "./StatReadout";
 import {
   decodeQrFromImageDataUrl,
   decodeQrFromImageFile,
@@ -446,12 +446,12 @@ export const GateScannerPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-700">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-700">
                 <ScanLine className="h-3.5 w-3.5" />
                 Mobile Gate Check-In
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold border ${
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-bold border ${
                   isOnline
                     ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                     : "bg-amber-50 text-amber-700 border-amber-200"
@@ -472,23 +472,23 @@ export const GateScannerPage: React.FC = () => {
                     );
                     setTimeout(() => setSyncMessage(null), 4000);
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 transition"
+                  className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1 text-xs font-bold text-white hover:bg-blue-700 transition"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>Sync {offlineScanQueue.length} Queued</span>
                 </button>
               )}
               {!isOnline && offlineScanQueue.length > 0 && (
-                <span className="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                  Saved in IndexedDB
+                <span className="rounded-md bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                  Saved on this device
                 </span>
               )}
             </div>
-            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              Multi-Checkpoint QR Scanner
+            <h1 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
+              Gate scanner
             </h1>
             <p className="text-xs sm:text-sm text-slate-600">
-              Select a checkpoint below (Entry, Meals, Swag) and scan squad QR passes—works cleanly offline with idempotent auto-sync.
+              Pick a checkpoint, then scan a squad&apos;s pass. Scans made without a connection are saved and sent later.
             </p>
             {syncMessage && (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
@@ -561,7 +561,7 @@ export const GateScannerPage: React.FC = () => {
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
                 <Layers className="h-3.5 w-3.5 text-blue-600" />
-                Active Scan Checkpoint
+                Checkpoint
               </span>
               {currentCheckpoint && (
                 <span className="text-slate-500 font-medium tabular-nums">
@@ -584,13 +584,13 @@ export const GateScannerPage: React.FC = () => {
                     }}
                     className={`rounded-xl px-3.5 py-2 text-xs font-bold transition flex items-center gap-2 border ${
                       active
-                        ? "bg-[#0B1120] text-white border-[#0B1120] shadow-xs"
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-200"
                     }`}
                   >
                     <span>{cp.name}</span>
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                      className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                         active ? "bg-blue-600 text-white" : "bg-white text-slate-600"
                       }`}
                     >
@@ -603,10 +603,9 @@ export const GateScannerPage: React.FC = () => {
           </div>
         )}
 
-        {/* Live Attendance Liquid Orbs */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-100 place-items-center">
-          <LiquidStatOrb
-            size="sm"
+        {/* Live attendance */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 pt-5 border-t border-slate-200">
+          <StatReadout
             label="Squads Checked In"
             value={`${checkedInTeamsCount} / ${scopedTeams.length}`}
             progress={
@@ -614,11 +613,9 @@ export const GateScannerPage: React.FC = () => {
                 ? Math.round((checkedInTeamsCount / scopedTeams.length) * 100)
                 : 0
             }
-            tone="blue"
           />
 
-          <LiquidStatOrb
-            size="sm"
+          <StatReadout
             label="Members Present"
             value={`${presentMembersCount} / ${totalMembersCount}`}
             progress={
@@ -626,12 +623,10 @@ export const GateScannerPage: React.FC = () => {
                 ? Math.round((presentMembersCount / totalMembersCount) * 100)
                 : 0
             }
-            tone="emerald"
           />
 
           <div className="col-span-2 sm:col-span-1">
-            <LiquidStatOrb
-              size="sm"
+            <StatReadout
               label="Awaiting Gate"
               value={Math.max(0, totalMembersCount - presentMembersCount)}
               progress={
@@ -643,7 +638,6 @@ export const GateScannerPage: React.FC = () => {
                     )
                   : 0
               }
-              tone="sky"
             />
           </div>
         </div>
@@ -655,11 +649,11 @@ export const GateScannerPage: React.FC = () => {
         <div className="lg:col-span-6 space-y-5">
           <div className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
-                Scan Student Pass QR
+              <h2 className="font-extrabold tracking-tight text-xl text-blue-950">
+                Scan a pass
               </h2>
               {cameraActive && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                   Camera On
                 </span>
               )}
@@ -698,10 +692,10 @@ export const GateScannerPage: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     <div className="text-sm font-bold text-white">
-                      Point Mobile Camera at Admit Pass QR
+                      Point the camera at the QR code
                     </div>
                     <p className="text-xs text-slate-300">
-                      Automatically detects signed QR passes and checks in all squad members.
+                      The whole squad is checked in with one scan.
                     </p>
                   </div>
 
@@ -751,7 +745,7 @@ export const GateScannerPage: React.FC = () => {
             {/* Manual Admit Token Input */}
             <form onSubmit={handleManualSubmit} className="space-y-2 pt-2 border-t border-slate-100">
               <label className="text-xs sm:text-sm font-bold text-slate-700 block">
-                Or Enter Admit Token / Paste QR Payload
+                Or type the pass number
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -759,7 +753,7 @@ export const GateScannerPage: React.FC = () => {
                   value={scanInput}
                   onChange={(e) => setScanInput(e.target.value)}
                   placeholder="e.g. CF-TKT-6751 or FESTRA|TKT|..."
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -811,7 +805,7 @@ export const GateScannerPage: React.FC = () => {
                     onClick={handleStartCamera}
                     className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition"
                   >
-                    Scan Next Pass →
+                    Scan Next Pass
                   </button>
                 )}
               </div>
@@ -824,10 +818,10 @@ export const GateScannerPage: React.FC = () => {
             <div className="rounded-3xl border border-blue-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                  <div className="text-xs font-bold text-blue-600">
                     {inspectedEvent?.title || "Registered Event"}
                   </div>
-                  <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide">
+                  <h3 className="font-extrabold tracking-tight text-2xl text-blue-950">
                     {inspectedTeam.teamName}
                   </h3>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 mt-1">
@@ -836,20 +830,20 @@ export const GateScannerPage: React.FC = () => {
                       {inspectedTeam.ticketId}
                     </span>
                     <span className="inline-flex items-center gap-1">
-                      <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                      <Building2 className="h-3.5 w-3.5 text-slate-500" />
                       {inspectedTeam.collegeName}
                     </span>
                   </div>
                 </div>
 
-                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
+                <span className="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700">
                   {inspectedMembers.filter((m) => m.present).length} / {inspectedMembers.length} Present
                 </span>
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Team Members Updated in Name List (Tap to adjust individual attendance)
+                <div className="text-xs font-bold text-slate-500">
+                  Tap a member to change their attendance
                 </div>
 
                 <div className="space-y-2.5">
@@ -880,7 +874,7 @@ export const GateScannerPage: React.FC = () => {
                               {member.name}
                             </div>
                             <div className="text-xs text-slate-500 truncate">
-                              {isLead ? "Team Lead" : "Member"} • {member.email}
+                              {isLead ? "Team lead" : "Member"}, {member.email}
                             </div>
                           </div>
                         </div>
@@ -908,7 +902,7 @@ export const GateScannerPage: React.FC = () => {
               <div className="mx-auto h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
                 <UserCheck className="h-6 w-6" />
               </div>
-              <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
                 Ready for First Gate Scan
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
@@ -921,7 +915,7 @@ export const GateScannerPage: React.FC = () => {
           {recentCheckedTeams.length > 0 && (
             <div className="rounded-3xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
-                <h4 className="font-extrabold tracking-tight text-base text-blue-950 uppercase tracking-wide">
+                <h4 className="font-extrabold tracking-tight text-base text-blue-950">
                   Recently Checked-In Squads
                 </h4>
                 <button
@@ -938,7 +932,7 @@ export const GateScannerPage: React.FC = () => {
                   }}
                   className="text-xs font-bold text-blue-600 hover:underline"
                 >
-                  Full Name List →
+                  Full Name List
                 </button>
               </div>
               <div className="divide-y divide-slate-100">
@@ -958,7 +952,7 @@ export const GateScannerPage: React.FC = () => {
                         </div>
                         <div className="text-xs text-slate-500 tabular-nums">{tm.ticketId}</div>
                       </div>
-                      <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                      <span className="shrink-0 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                         {presentCount}/{members.length} Present
                       </span>
                     </button>

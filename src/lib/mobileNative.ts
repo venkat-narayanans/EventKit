@@ -77,7 +77,7 @@ export async function openExternalUrlNatively(url: string): Promise<void> {
     await Browser.open({
       url,
       presentationStyle: "popover",
-      toolbarColor: "#2563eb",
+      toolbarColor: "#0b6070",
     });
     return;
   }

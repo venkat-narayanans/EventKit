@@ -152,8 +152,8 @@ export async function POST(request: Request) {
 
         const html = `
           <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
-            <p style="font-size:12px;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin:0 0 8px">${safeEventTitle} &middot; Live Alert</p>
-            <h2 style="margin:0 0 12px;color:#0b1120;font-size:20px">${safeTitle}</h2>
+            <p style="font-size:12px;font-weight:700;color:#084e5c;text-transform:uppercase;margin:0 0 8px">${safeEventTitle} &middot; Live Alert</p>
+            <h2 style="margin:0 0 12px;color:#132126;font-size:20px">${safeTitle}</h2>
             <p style="color:#334155;font-size:14px;line-height:1.6">${safeMessage}</p>
             <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0"/>
             <p style="font-size:12px;color:#64748b">Open your FESTRA Student Portal or Mobile App to track schedules, passes, and submissions.</p>

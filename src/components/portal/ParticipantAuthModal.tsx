@@ -99,7 +99,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
       onClick={onClose}
     >
       <div
@@ -108,17 +108,17 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
       >
         <div className="flex items-start justify-between border-b border-slate-100 pb-3">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+            <div className="text-xs font-bold text-blue-600">
               Free Participant Account
             </div>
-            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide mt-0.5">
+            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 mt-0.5">
               {tab === "signup" ? "Create Participant Account" : "Participant Log In"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -165,7 +165,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
           />
           <div className="relative flex items-center">
             <div className="flex-grow border-t border-slate-200" />
-            <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="mx-3 shrink-0 text-xs font-semibold text-slate-500">
               or with email
             </span>
             <div className="flex-grow border-t border-slate-200" />
@@ -255,7 +255,7 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
             </span>
           </button>
 
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 pt-1">
+          <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 pt-1">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
             <span>Submit deliverables &amp; links across every event phase.</span>
           </div>

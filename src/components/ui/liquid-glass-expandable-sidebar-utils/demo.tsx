@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ArrowUpRight, CalendarDays, CircleHelp, Folder, House, Inbox, LayoutTemplate, Plus, Settings2, UserRound } from "lucide-react";
-import "@fontsource-variable/manrope";
 import LiquidGlassExpandableSidebar, { type GlassNavItem, type GlassNavGroup } from "@/components/ui/liquid-glass-expandable-sidebar";
 
 const settings = {
@@ -31,7 +30,7 @@ const workspaceStyles = `
   padding: 52px clamp(16px, 4vw, 56px);
   color: var(--gn-demo-ink);
   background: var(--gn-demo-bg);
-  font-family: "Manrope Variable", Manrope, system-ui, sans-serif;
+  font-family: system-ui, sans-serif;
 }
 .gn-workspace[data-scene="sidebar"] {
   --gn-sidebar-inset: 56px;

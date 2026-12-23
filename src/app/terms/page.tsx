@@ -1,3 +1,4 @@
+import { FestraWordmark } from "@/components/FestraMark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -14,15 +15,10 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-30">
+      <header className="border-b border-slate-200 bg-white/80 sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-[10px] bg-gradient-to-b from-blue-500 to-blue-600 flex items-center justify-center text-white font-extrabold tracking-tight text-lg shadow-sm">
-              F
-            </div>
-            <span className="font-extrabold tracking-tight text-2xl tracking-wide text-slate-900 uppercase">
-              FESTRA<span className="text-blue-600">.</span>
-            </span>
+            <FestraWordmark />
           </Link>
           <div className="flex items-center gap-4 text-xs font-semibold text-slate-600">
             <Link href="/privacy" className="hover:text-blue-600 transition">
@@ -45,7 +41,7 @@ export default function TermsPage() {
 
         <article className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-sm space-y-6 text-sm text-slate-700 leading-relaxed">
           <div className="border-b border-slate-100 pb-5 space-y-2">
-            <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl text-blue-950 uppercase tracking-wide">
+            <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl text-blue-950">
               Terms of Service
             </h1>
             <p className="text-xs text-slate-500">Last updated: November 30, 2026</p>

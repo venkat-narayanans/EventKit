@@ -14,7 +14,7 @@ import MenubarDemo from "@/components/ui/menubar-utils/demo";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { VolunteersManager } from "@/components/organizer/VolunteersManager";
 import { CertificateDesigner } from "@/components/organizer/CertificateDesigner";
-import { LiquidStatOrb } from "@/components/organizer/LiquidStatOrb";
+import { StatReadout } from "@/components/organizer/StatReadout";
 import { ComplianceDossier } from "@/components/organizer/ComplianceDossier";
 import { LeaderboardManager } from "@/components/organizer/LeaderboardManager";
 import { MentorQueueManager } from "@/components/organizer/MentorQueueManager";
@@ -134,7 +134,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.click(standeeBtn);
 
     expect(
-      await screen.findByText(/A4 NOTICE BOARD POSTER & DESK STANDEE/i)
+      await screen.findByText(/A4 poster and desk standee/i)
     ).toBeTruthy();
   });
 
@@ -146,28 +146,25 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     // Visiting bare / resets viewMode back to landing cleanly
     await waitFor(() => {
-      expect(screen.getByText(/Run every campus hackathon/i)).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 1, name: /One pass runs the whole fest/i })).toBeTruthy();
     });
-    expect(screen.getByText(/from QR gate check-ins\./i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /01 • QR & Gate Check-In/i })).toBeNull();
     expect(container.textContent).not.toMatch(/z-score/i);
 
-    // Interactive sandbox switches to plain-English Fair Panel Judging cleanly
-    fireEvent.click(screen.getByRole("button", { name: /3\. Fair Panel Judging/i }));
-    expect(screen.getByText(/Fair Panel Score Balancing/i)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /5\. NAAC IQAC Dossier/i }));
-    expect(screen.getByText(/1-Click NAAC IQAC 3\.3\.2 & 5\.3\.3 Reports/i)).toBeTruthy();
+    // The sample pass accepts a desk once and refuses the second scan, like the product
+    fireEvent.click(screen.getByRole("button", { name: "Lunch" }));
+    expect(screen.getByText(/Lunch recorded for the squad/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lunch" }));
+    expect(screen.getByText(/Already used at lunch/i)).toBeTruthy();
 
-    // Hero quick coordinator email pre-fills the Organizer Create Account form cleanly
-    const heroEmail = screen.getByLabelText(/Coordinator or Institutional Email/i);
+    // The hero email fills in the organizer sign-up form
+    const heroEmail = screen.getByLabelText(/Coordinator or institutional email/i);
     fireEvent.change(heroEmail, { target: { value: "dean@nit.edu" } });
-    fireEvent.click(screen.getByRole("button", { name: /Start Organizer Setup/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Set up an event/i }));
     const authEmailInput = document.getElementById("signup-email") as HTMLInputElement | null;
     expect(authEmailInput?.value).toBe("dean@nit.edu");
 
-    // Role-Scoped Floor Accounts selector toggles active desk permissions cleanly
-    fireEvent.click(screen.getByRole("button", { name: /Judging Panel/i }));
-    expect(screen.getByText(/Assigned Rubric Evaluation \+ Balanced Standings/i)).toBeTruthy();
+    // The volunteer table is built from the real role presets
+    expect(screen.getAllByText("Judge / Jury Panel").length).toBeGreaterThan(0);
   });
 
   it("GateScannerPage scans a squad QR payload and automatically marks every member Present", () => {
@@ -227,17 +224,17 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     // College input does not have placeholder; select required text inputs reliably
     const form = screen.getByRole("button", {
-      name: /CONFIRM REGISTRATION & ISSUE PASS/i,
+      name: /Register and get pass/i,
     }).closest("form")!;
     const requiredInputs = form.querySelectorAll("input[required]");
     fireEvent.change(requiredInputs[3], { target: { value: "NIT Trichy" } });
 
     fireEvent.click(
-      screen.getByRole("button", { name: /CONFIRM REGISTRATION & ISSUE PASS/i })
+      screen.getByRole("button", { name: /Register and get pass/i })
     );
 
-    expect(await screen.findByText(/Squad Confirmed!/i)).toBeTruthy();
-    expect(screen.getAllByText(/FESTRA WALLET PASS/i).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/Your squad is registered/i)).toBeTruthy();
+    expect(screen.getAllByText(/Festra admit pass/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Print \/ Save Pass/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Fullscreen Pass/i })).toBeTruthy();
   });
@@ -286,7 +283,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("link", { name: "Inbox, 2 unread messages" })).toBeTruthy();
   });
 
-  it("renders LiquidGlass OrganizerSideNav, filters links, toggles collapse, and switches active section", () => {
+  it("renders OrganizerSideNav, filters links, toggles collapse, and switches active section", () => {
     useStore.setState({ activeSection: "events" });
     render(<OrganizerSideNav />);
 
@@ -313,7 +310,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.click(toggleBtn);
     expect(screen.getByRole("button", { name: "Expand navigation" })).toBeTruthy();
 
-    // Hovering a collapsed icon link must show its floating Liquid Glass word tooltip
+    // Hovering a collapsed icon link must show its name as a tooltip
     const collapsedCertLink = screen.getByRole("link", { name: "Cert Studio" });
     fireEvent.mouseEnter(collapsedCertLink);
     const tooltip = screen.getByRole("tooltip");
@@ -328,7 +325,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<HomeClient />);
 
-    expect(await screen.findByText(/YOUR CREATED EVENTS \(1\)/i)).toBeTruthy();
+    expect(await screen.findByText(/Your events \(1\)/i)).toBeTruthy();
 
     // Navigate away to Gate Scanner via sidebar
     fireEvent.click(screen.getByRole("link", { name: "Gate Scanner" }));
@@ -339,7 +336,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.click(screen.getByRole("link", { name: "Events & Roster" }));
     expect(useStore.getState().activeSection).toBe("events");
     expect(window.location.search).toBe("?view=dashboard&section=events");
-    expect(await screen.findByText(/YOUR CREATED EVENTS \(1\)/i)).toBeTruthy();
+    expect(await screen.findByText(/Your events \(1\)/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Back to Events/i })).toBeNull();
   });
 
@@ -407,7 +404,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     fireEvent.click(screen.getByRole("link", { name: "Events & Roster" }));
     fireEvent.click(await screen.findByRole("heading", { name: "HackCampus AI Sprint" }));
 
-    expect(await screen.findByText(/PARTICIPANT ROSTER & NAME LIST/i)).toBeTruthy();
+    expect(await screen.findByText("Name list")).toBeTruthy();
     expect(screen.queryByText(/ORGANIZER-MANAGED EVENT SUBMISSION PHASES/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit Event/i })).toBeNull();
   });
@@ -423,7 +420,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     render(<CertificateDesigner />);
 
-    expect(screen.getByText(/CERTIFICATE STUDIO & CREDENTIAL ENGINE/i)).toBeTruthy();
+    expect(screen.getByText(/Certificate studio/i)).toBeTruthy();
     expect(screen.queryByText(/CANVA-STYLE CERTIFICATE STUDIO/i)).toBeNull();
 
     expect(screen.getByRole("menubar")).toBeTruthy();
@@ -438,18 +435,17 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByRole("button", { name: /Layers/i })).toBeTruthy();
   });
 
-  it("renders LiquidStatOrb with only the numeric value inside the circle and full label/subtitle outside", () => {
+  it("renders StatReadout with the value, label and subtitle as separate text", () => {
     const { container } = render(
-      <LiquidStatOrb
+      <StatReadout
         label="Teams Registered"
         value={3}
         subtitle="of 40 max capacity"
         progress={8}
-        tone="blue"
       />
     );
 
-    const orb = container.querySelector(".liquid-orb");
+    const orb = container.querySelector(".stat-value");
     expect(orb).toBeTruthy();
     expect(orb?.textContent?.trim()).toBe("3");
 

@@ -23,7 +23,7 @@ const Menubar = React.forwardRef<
   <MenubarPrimitive.Root
     ref={ref}
     className={cn(
-      "inline-flex h-10 items-center space-x-1 rounded-xl border border-slate-200/80 bg-background/90 p-1 backdrop-blur-md shadow-sm",
+      "inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1 rounded-xl border border-slate-300 bg-white p-1",
       className,
     )}
     {...props}

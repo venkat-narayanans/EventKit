@@ -232,7 +232,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 overflow-y-auto">
       {/* Click outside backdrop */}
       <div className="fixed inset-0" onClick={onClose} />
 
@@ -242,15 +242,15 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
         <div className="flex items-start justify-between border-b border-blue-100 pb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shadow-blue-500/20">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
                 <QrCode className="h-4 w-4" />
               </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
+              <span className="text-xs font-bold text-blue-600">
                 Campus Registration QR Engine
               </span>
             </div>
-            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              GENERATE REGISTRATION QR
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
+              Registration QR code
             </h2>
             <p className="text-xs text-slate-500">
               Students scan this QR code with any mobile camera to explore all available events, inspect guidelines & schedule, and register.
@@ -259,7 +259,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
           <button
             onClick={onClose}
-            className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition"
+            className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-50 transition"
           >
             <X className="h-4 w-4" />
           </button>
@@ -268,7 +268,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
         {/* Target Scope Selection & Tab Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
           <div className="flex-1 space-y-1">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+            <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
               <span>QR Destination:</span>
             </label>
             <select
@@ -341,7 +341,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
             <div className="md:col-span-5 flex flex-col items-center justify-center space-y-3 p-5 rounded-2xl border border-blue-100 bg-blue-50/40 text-center">
               <div className="relative rounded-2xl bg-white p-3.5 shadow-md border border-slate-200/80 group">
                 {isGenerating ? (
-                  <div className="h-52 w-52 sm:h-56 sm:w-56 flex items-center justify-center text-xs text-slate-400">
+                  <div className="h-52 w-52 sm:h-56 sm:w-56 flex items-center justify-center text-xs text-slate-500">
                     Generating high-res QR...
                   </div>
                 ) : qrDataUrl ? (
@@ -364,11 +364,11 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               </div>
 
               <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-full border border-blue-200">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-md border border-blue-200">
                   <Smartphone className="h-3 w-3" />
                   <span>Scan to Register &amp; Install App</span>
                 </span>
-                <p className="text-[11px] text-slate-500 pt-1">
+                <p className="text-xs text-slate-500 pt-1">
                   Students scan on iOS or Android to register, install the FESTRA mobile app, and receive live notifications.
                 </p>
               </div>
@@ -379,15 +379,15 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               {/* Destination Card Summary */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-bold text-slate-500">
                     Target Destination
                   </span>
-                  <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="rounded-md px-2 py-0.5 text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Open
                   </span>
                 </div>
 
-                <div className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase leading-snug">
+                <div className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 leading-snug">
                   {selectedTarget === "all"
                     ? "Fest Portal: All Available Events & Tracks"
                     : selectedEvent?.title}
@@ -423,7 +423,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
               {/* URL Display with 1-Click Copy */}
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <label className="text-xs font-bold text-slate-600">
                   Registration URL Link
                 </label>
                 <div className="flex items-center gap-2">
@@ -492,8 +492,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide">
-                  A4 NOTICE BOARD POSTER & DESK STANDEE
+                <h3 className="font-extrabold tracking-tight text-lg text-blue-950">
+                  A4 poster and desk standee
                 </h3>
                 <p className="text-xs text-slate-500">
                   Ready to print or save as PDF. Pin on college notice boards, WhatsApp class groups, or reception desks.
@@ -503,7 +503,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               <div className="flex items-center gap-2">
                 <button
                   onClick={handlePrintPoster}
-                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm shadow-blue-500/20 min-h-[36px]"
+                  className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[36px]"
                 >
                   <Printer className="h-4 w-4" />
                   <span>Print / Save PDF</span>
@@ -525,7 +525,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 className="w-full max-w-lg bg-white rounded-3xl border-2 border-blue-600 p-6 sm:p-8 space-y-6 shadow-xl relative overflow-hidden text-center"
               >
                 {/* Decorative Top Bar */}
-                <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-600" />
+                <div className="absolute top-0 left-0 right-0 h-2 bg-amber-400" />
 
                 {/* Fest Brand Header */}
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -534,26 +534,26 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                       F
                     </div>
                     <div className="text-left">
-                      <div className="font-extrabold tracking-tight text-xl text-blue-950 uppercase leading-none">
+                      <div className="font-extrabold tracking-tight text-xl text-blue-950 leading-none">
                         FESTRA 2026
                       </div>
-                      <div className="text-[10px] uppercase font-bold tracking-wider text-blue-600">
+                      <div className="text-xs font-bold text-blue-600">
                         CAMPUS EVENT SYSTEM
                       </div>
                     </div>
                   </div>
 
-                  <span className="rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                  <span className="rounded-md px-3 py-1 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                     Official Pass
                   </span>
                 </div>
 
                 {/* Event Title Banner */}
                 <div className="space-y-1.5 pt-1">
-                  <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700">
+                  <span className="inline-block rounded-md px-2.5 py-0.5 text-xs font-bold bg-slate-100 text-slate-700">
                     {selectedEvent ? (selectedEvent.category || "event").replace("_", " ") : "COLLEGE FEST TRACKS"}
                   </span>
-                  <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide leading-tight">
+                  <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 leading-tight">
                     {selectedEvent ? selectedEvent.title : "CAMPUS EVENTS & REGISTRATION"}
                   </h2>
                   <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
@@ -576,10 +576,10 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                       />
                     )}
                   </div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                  <div className="text-xs font-bold text-blue-600">
                     Scan with iOS or Android camera to register, install app &amp; get alerts
                   </div>
-                  <div className="text-[11px] text-slate-400 break-all max-w-sm">
+                  <div className="text-xs text-slate-500 break-all max-w-sm">
                     {targetUrl}
                   </div>
                 </div>
@@ -588,19 +588,19 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 {selectedEvent ? (
                   <div className="grid grid-cols-2 gap-3 text-left border-t border-b border-slate-100 py-4 text-xs">
                     <div className="space-y-0.5">
-                      <div className="text-[9px] uppercase font-bold text-slate-400">Venue</div>
+                      <div className="text-xs font-bold text-slate-500">Venue</div>
                       <div className="font-semibold text-slate-800 truncate">{selectedEvent.venue || "Main Campus"}</div>
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-[9px] uppercase font-bold text-slate-400">Date</div>
+                      <div className="text-xs font-bold text-slate-500">Date</div>
                       <div className="font-semibold text-slate-800 truncate">{formatDate(selectedEvent.startDate)}</div>
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-[9px] uppercase font-bold text-slate-400">Prizes</div>
+                      <div className="text-xs font-bold text-slate-500">Prizes</div>
                       <div className="font-bold text-blue-600 text-sm">{selectedEvent.prizes?.pool || "Awards & Certs"}</div>
                     </div>
                     <div className="space-y-0.5">
-                      <div className="text-[10px] font-semibold text-slate-400">Registration Fee</div>
+                      <div className="text-xs font-semibold text-slate-500">Registration Fee</div>
                       <div className="font-bold text-emerald-600 tabular-nums">
                         {selectedEvent.isPaid ? `₹${selectedEvent.ticketPrice} / Squad` : "Free Entry"}
                       </div>
@@ -615,7 +615,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 )}
 
                 {/* Poster Footer */}
-                <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400">
+                <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
                   <span>FESTRA Campus Events</span>
                   <span>Verified Pass</span>
                 </div>

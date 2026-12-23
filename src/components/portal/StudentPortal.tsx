@@ -50,7 +50,7 @@ import {
   ExternalLink,
   Clock as ClockIcon,
 } from "lucide-react";
-import { Phone, Notification, Badge } from "@/kit";
+import { PassTear } from "@/components/PassTear";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
 import { hasPassed } from "@/lib/eventTime";
@@ -109,9 +109,6 @@ export const StudentPortal: React.FC = () => {
     event?: Event;
   } | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const [phoneWidth, setPhoneWidth] = useState<number>(340);
-  const [livePhoneClock, setLivePhoneClock] = useState<string>("10:00");
-  const [showMobileDeviceMockup, setShowMobileDeviceMockup] = useState(false);
   const [isSyncingEvents, setIsSyncingEvents] = useState(false);
 
   const handleRefreshEvents = useCallback(async (silent = false) => {
@@ -150,29 +147,6 @@ export const StudentPortal: React.FC = () => {
     };
   }, [handleRefreshEvents]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const updateWidth = () => {
-      setPhoneWidth(window.innerWidth < 400 ? 290 : 340);
-    };
-    const updateClock = () => {
-      setLivePhoneClock(
-        new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: false,
-        })
-      );
-    };
-    updateWidth();
-    updateClock();
-    const clockTimer = window.setInterval(updateClock, 30_000);
-    window.addEventListener("resize", updateWidth);
-    return () => {
-      window.clearInterval(clockTimer);
-      window.removeEventListener("resize", updateWidth);
-    };
-  }, []);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
   // Participant Auth & Dynamic Phase Submission State
@@ -439,7 +413,7 @@ export const StudentPortal: React.FC = () => {
 
   /* Apple Wallet Pass Content */
   const renderWalletPassContent = (
-    isMockupInside: boolean,
+    isPreview: boolean,
     overrideData?: {
       event?: Event;
       id: string;
@@ -466,141 +440,62 @@ export const StudentPortal: React.FC = () => {
     const isPaymentPending =
       (overrideData || issuedTicket)?.paymentStatus === "pending";
 
+    const statusText = isPaymentPending ? "Payment pending" : isVerified ? "Ready to scan" : "Preview";
+
     return (
-      <div
-        className={`space-y-4 ${
-          isMockupInside
-            ? "p-4 text-white"
-            : "p-6 sm:p-7 rounded-3xl border border-blue-200 bg-white text-slate-900 shadow-md"
-        }`}
-      >
-        <div
-          className={`flex items-center justify-between border-b pb-3 ${
-            isMockupInside ? "border-white/[0.08]" : "border-slate-100"
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <div className="h-7 w-7 rounded-lg bg-blue-600 flex items-center justify-center font-extrabold tracking-tight text-base text-white">
-              F
-            </div>
+      <div className="space-y-4">
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white text-slate-900">
+          <div className="flex items-center justify-between gap-3 bg-amber-400 px-5 py-3.5">
+            <span className="text-base font-bold [font-stretch:115%]">Festra admit pass</span>
             <span
-              className={`text-sm font-extrabold tracking-tight uppercase ${
-                isMockupInside ? "text-zinc-200" : "text-blue-950"
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                isPaymentPending || !isVerified ? "bg-white text-slate-900" : "bg-emerald-600 text-white"
               }`}
             >
-              FESTRA WALLET PASS
+              {statusText}
             </span>
           </div>
-          <span
-            className={`rounded-full border px-3 py-1 text-xs font-semibold tracking-normal ${
-              isPaymentPending
-                ? "bg-amber-50 border-amber-200 text-amber-800"
-                : "bg-emerald-50 border-emerald-200 text-emerald-700"
-            }`}
-          >
-            {isPaymentPending ? "Payment Pending" : isVerified ? "Verified Admit" : "Preview"}
-          </span>
-        </div>
-
-        <div
-          className={`rounded-2xl border p-5 sm:p-6 space-y-4 shadow-md relative overflow-hidden ${
-            isMockupInside
-              ? "border-white/[0.1] bg-slate-900"
-              : "border-slate-200 bg-slate-50"
-          }`}
-        >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-600" />
-
-          <div className="space-y-1.5 pt-1">
-            <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-              {passEvent?.category.replace("_", " ")}
-            </div>
-            <div
-              className={`text-lg sm:text-xl font-extrabold tracking-tight uppercase tracking-wide leading-tight ${
-                isMockupInside ? "text-white" : "text-blue-950"
-              }`}
-            >
-              {passEvent?.title}
-            </div>
-            <div
-              className={`text-xs sm:text-sm font-medium ${
-                isMockupInside ? "text-zinc-300" : "text-slate-600"
-              }`}
-            >
-              {passEvent?.venue}
-            </div>
-          </div>
-
-          <div
-            className={`border-t border-dashed pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm ${
-              isMockupInside ? "border-white/[0.12]" : "border-slate-200"
-            }`}
-          >
+          <div className="space-y-4 px-6 py-5">
             <div>
-              <div className="text-xs uppercase font-bold text-slate-400">Squad Name</div>
-              <div
-                className={`font-bold truncate text-sm sm:text-base ${
-                  isMockupInside ? "text-white" : "text-blue-950"
-                }`}
-              >
-                {passTeamName}
-              </div>
+              <div className="text-2xl font-bold leading-tight [font-stretch:112%] [overflow-wrap:anywhere]">{passTeamName}</div>
+              <div className="mt-1 text-base text-slate-700">{passEvent?.title}</div>
             </div>
-            <div>
-              <div className="text-xs uppercase font-bold text-slate-400">Lead Participant</div>
-              <div
-                className={`font-semibold truncate text-sm ${
-                  isMockupInside ? "text-zinc-100" : "text-slate-800"
-                }`}
-              >
-                {passLeaderName}
+            <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="text-slate-600">Team lead</dt>
+                <dd className="font-semibold [overflow-wrap:anywhere]">{passLeaderName}</dd>
               </div>
-            </div>
-            <div className="sm:col-span-2 pt-0.5">
-              <div className="text-xs uppercase font-bold text-slate-400">Institution</div>
-              <div
-                className={`text-xs sm:text-sm font-medium truncate ${
-                  isMockupInside ? "text-zinc-200" : "text-slate-700"
-                }`}
-              >
-                {passCollegeName}
+              <div className="min-w-0">
+                <dt className="text-slate-600">College</dt>
+                <dd className="font-semibold [overflow-wrap:anywhere]">{passCollegeName}</dd>
               </div>
-            </div>
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-slate-600">Venue</dt>
+                <dd className="font-semibold [overflow-wrap:anywhere]">{passEvent?.venue}</dd>
+              </div>
+            </dl>
           </div>
-
-          <div
-            className={`border-t pt-4 flex items-center justify-between gap-4 ${
-              isMockupInside ? "border-white/[0.08]" : "border-slate-200"
-            }`}
-          >
-            <div className="rounded-xl bg-white p-2 shadow-sm flex-shrink-0 border border-slate-200">
-                <QrMatrix
-                value={buildTicketQrPayload(
-                  passEvent?.id || "default-event",
-                  passTeamId,
-                  passTicketId
-                )}
-                size={isMockupInside ? 68 : 88}
-                ariaLabel="Student Admit Pass QR Code"
-              />
+          <PassTear page="border border-slate-300 bg-slate-50" />
+          <div className="flex flex-col items-center gap-3 px-6 py-6 text-center">
+            <QrMatrix
+              value={buildTicketQrPayload(passEvent?.id || "default-event", passTeamId, passTicketId)}
+              size={isPreview ? 132 : 200}
+              fgColor="#132126"
+              ariaLabel="Student Admit Pass QR Code"
+              className={isPreview ? "opacity-25" : ""}
+            />
+            <div className="text-lg font-bold tabular-nums break-all">
+              {isVerified ? passTicketId : "Your pass number appears here"}
             </div>
-            <div className="flex-1 space-y-1 min-w-0">
-              <div className="text-xs font-semibold text-slate-400">Admit Token</div>
-              <div className="font-bold text-base sm:text-lg text-blue-600 tabular-nums break-all">
-                {passTicketId}
-              </div>
-              <div
-                className={`text-xs leading-snug ${
-                  isMockupInside ? "text-zinc-300" : "text-slate-600"
-                }`}
-              >
-                Present this QR at the entry kiosk for badge print &amp; booth check-in.
-              </div>
-            </div>
+            <p className="text-sm text-slate-600">
+              {isVerified
+                ? "Show this at the gate. One scan checks in the whole squad."
+                : "The pass can be scanned once you register."}
+            </p>
           </div>
         </div>
 
-        {!isMockupInside && isVerified && (
+        {!isPreview && isVerified && (
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <button
               type="button"
@@ -660,11 +555,6 @@ export const StudentPortal: React.FC = () => {
             </div>
           </div>
         )}
-
-        <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500 pt-1">
-          <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Official FESTRA Event Pass</span>
-        </div>
       </div>
     );
   };
@@ -676,7 +566,7 @@ export const StudentPortal: React.FC = () => {
 
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
         onClick={() => setPassModalData(null)}
       >
         <div
@@ -705,64 +595,35 @@ export const StudentPortal: React.FC = () => {
     );
   };
 
-  const renderMilestonePhoneContent = () => (
-    <div className="p-4 space-y-4 text-white">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-xs text-white">
-            <GitBranch className="h-3.5 w-3.5" />
-          </div>
-          <span className="text-xs font-bold tracking-wide uppercase text-zinc-200 truncate max-w-[130px]">
-            {selectedPhaseObj ? `Phase ${selectedPhaseObj.order}` : "Phase Portal"}
-          </span>
+  const renderSubmissionSummary = () => (
+    <div className="rounded-2xl border border-slate-300 bg-white p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-lg font-bold">{selectedPhaseObj?.title || "Your submission"}</h3>
+          <p className="text-sm text-slate-600">{submitTeam?.teamName || teamName.trim() || "Choose a squad"}</p>
         </div>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-            isSubSubmitted
-              ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-              : "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+          className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold ${
+            isSubSubmitted ? "bg-emerald-600 text-white" : "bg-amber-200 text-slate-900"
           }`}
         >
-          {isSubSubmitted ? "Submitted" : "In Progress"}
+          {isSubSubmitted ? "Submitted" : "Not sent yet"}
         </span>
       </div>
-
-      <div className="rounded-2xl border border-white/[0.1] bg-slate-900 p-5 space-y-4 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500" />
-
-        <div className="space-y-1 pt-1">
-          <div className="text-xs font-bold uppercase tracking-wider text-blue-400">
-            {selectedPhaseObj?.title || "Submission Deliverable"}
+      <dl className="mt-4 divide-y divide-slate-200 border-t border-slate-200 text-sm">
+        {(
+          [
+            ["Repository", subGithub],
+            ["Live demo", subDemo],
+            ["Slides or document", subDeck],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="py-3">
+            <dt className="text-slate-600">{label}</dt>
+            <dd className="font-semibold [overflow-wrap:anywhere]">{value.trim() || "Not added"}</dd>
           </div>
-          <div className="text-lg font-extrabold tracking-tight uppercase tracking-wide text-white leading-tight">
-            {submitTeam?.teamName || teamName.trim() || "Your Squad Name"}
-          </div>
-          <div className="text-xs text-zinc-300">
-            {subProblem.trim() || "Project Deliverable Summary"}
-          </div>
-        </div>
-
-        <div className="border-t border-white/[0.08] pt-3 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Repository:</span>
-            <span className="text-blue-400 truncate max-w-[170px]">
-              {subGithub.trim() || "Not added yet"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Live Demo:</span>
-            <span className="text-emerald-400 truncate max-w-[170px]">
-              {subDemo.trim() || "Optional / Pending"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-zinc-400">Deck / Docs:</span>
-            <span className="text-amber-300 truncate max-w-[170px]">
-              {subDeck.trim() || "Optional / Pending"}
-            </span>
-          </div>
-        </div>
-      </div>
+        ))}
+      </dl>
     </div>
   );
 
@@ -800,7 +661,7 @@ export const StudentPortal: React.FC = () => {
                 </span>
               </div>
               <div className="text-xs text-slate-500 truncate">
-                {currentParticipant.college} • Participant Account Active
+                {currentParticipant.college}
               </div>
             </div>
           </div>
@@ -859,55 +720,32 @@ export const StudentPortal: React.FC = () => {
           defaultTab={authModalTab}
         />
         {renderParticipantAccountBar()}
-        <PortalAppAndAlertsBar
-          alerts={eventAlerts}
-          events={events}
-          enrolledEventIds={teams.map((t) => t.eventId)}
-          activeEventId={null}
-        />
 
         {/* Selection Hero Banner */}
         <div className="rounded-3xl border border-blue-100 bg-white p-6 sm:p-10 space-y-4 shadow-sm relative overflow-hidden">
-          <div className="absolute top-0 right-0 h-56 w-56 bg-blue-500/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-600" />
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
-                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                <span>FESTRA 2026 • Official Campus Festival</span>
-              </div>
-              <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl lg:text-5xl text-blue-950 uppercase tracking-wide leading-tight">
-                CHOOSE AN EVENT TO PARTICIPATE
-              </h1>
-              <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-                Select any active event track below to review guidelines, schedule, venue, and prize pool, then register your squad.
-              </p>
-            </div>
-
-            {/* Fest Quick Stats Card */}
-            <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-center sm:min-w-[200px] flex-shrink-0">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Available Events</div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">
-                {isSyncingEvents && events.length === 0 ? "Loading..." : `${events.length} Open`}
-              </div>
-              <div className="text-xs font-semibold text-emerald-700 mt-1">
-                Instant QR Admit Cards
-              </div>
-            </div>
+          <div>
+            <h1 className="type-display text-4xl sm:text-5xl">Choose your event</h1>
+            <p className="mt-3 max-w-[56ch] text-base text-slate-700">
+              Read the rules, schedule and prizes, then register your squad. You get a QR pass straight away.
+            </p>
+            <p className="mt-2 text-base font-semibold" role="status">
+              {isSyncingEvents && events.length === 0
+                ? "Loading events"
+                : `${events.length} ${events.length === 1 ? "event" : "events"} listed`}
+            </p>
           </div>
 
           {/* Quick Search & Category Filters */}
           <div className="border-t border-slate-100 pt-5 space-y-3">
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                 <input
                   type="text"
                   placeholder="Search events by title, keyword, or venue..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none transition shadow-sm"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none transition shadow-sm"
                 />
               </div>
 
@@ -917,19 +755,26 @@ export const StudentPortal: React.FC = () => {
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold uppercase tracking-wide whitespace-nowrap transition min-h-[40px] ${
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold capitalize whitespace-nowrap transition min-h-[40px] ${
                       selectedCategory === cat
                         ? "bg-blue-600 text-white shadow-sm"
                         : "border border-slate-200 bg-white text-slate-600 hover:text-blue-900 hover:bg-blue-50"
                     }`}
                   >
-                    {cat.replace("_", " ")}
+                    {cat === "all" ? "All" : cat.replace("_", " ")}
                   </button>
                 ))}
               </div>
             </div>
           </div>
         </div>
+
+        <PortalAppAndAlertsBar
+          alerts={eventAlerts}
+          events={events}
+          enrolledEventIds={teams.map((t) => t.eventId)}
+          activeEventId={null}
+        />
 
         {/* MY REGISTERED ADMIT PASSES (QUICK ACCESS) */}
         {teams.length > 0 && (
@@ -940,7 +785,7 @@ export const StudentPortal: React.FC = () => {
                   <Ticket className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-extrabold tracking-tight text-xl sm:text-2xl text-emerald-950 uppercase tracking-wide">
+                  <h2 className="font-extrabold tracking-tight text-xl sm:text-2xl text-emerald-950">
                     My Registered Admit Passes ({teams.length})
                   </h2>
                   <p className="text-xs sm:text-sm text-emerald-800">
@@ -959,7 +804,7 @@ export const StudentPortal: React.FC = () => {
                     className="rounded-2xl border border-emerald-200 bg-white p-4 flex items-center justify-between gap-3 shadow-xs"
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <div className="text-xs font-bold uppercase tracking-wider text-blue-600 truncate">
+                      <div className="text-xs font-bold text-blue-600 truncate">
                         {ev?.title || "Campus Event"}
                       </div>
                       <div className="text-sm font-bold text-slate-950 truncate">
@@ -993,15 +838,12 @@ export const StudentPortal: React.FC = () => {
               <div
                 key={ev.id}
                 onClick={() => handleSelectEvent(ev.id)}
-                className="group relative overflow-hidden rounded-3xl border border-blue-100 bg-white p-6 transition cursor-pointer flex flex-col justify-between hover:border-blue-500 hover:shadow-xl hover:shadow-blue-500/10"
+                className="group relative overflow-hidden rounded-3xl border border-blue-100 bg-white p-6 transition cursor-pointer flex flex-col justify-between hover:border-blue-500 hover:shadow-xl hover:"
               >
-                {/* Top Accent Ribbon */}
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-blue-600/70 group-hover:bg-blue-600 transition" />
-
-                <div className="space-y-4 pt-1">
+<div className="space-y-4 pt-1">
                   {/* Badges: Category & Ticket Price */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="rounded-md px-3 py-1 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 capitalize">
                       {ev.category.replace("_", " ")}
                     </span>
                     <div className="flex items-center gap-2">
@@ -1012,13 +854,13 @@ export const StudentPortal: React.FC = () => {
                             e.stopPropagation();
                             setPassModalData({ team: latestPass, event: ev });
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs"
+                          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-xs"
                         >
                           <QrCode className="h-3.5 w-3.5" />
                           <span>Pass: {latestPass.ticketId}</span>
                         </button>
                       )}
-                      <span className="rounded-full px-3 py-1 text-xs font-semibold tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="rounded-md px-3 py-1 text-xs font-semibold tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {ev.isPaid ? `₹${ev.ticketPrice} / Squad` : "Free Entry"}
                       </span>
                     </div>
@@ -1026,7 +868,7 @@ export const StudentPortal: React.FC = () => {
 
                   {/* Title & Tagline */}
                   <div>
-                    <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide group-hover:text-blue-600 transition leading-snug">
+                    <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 group-hover:text-blue-600 transition leading-snug">
                       {ev.title}
                     </h3>
                     <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 leading-relaxed">
@@ -1061,9 +903,9 @@ export const StudentPortal: React.FC = () => {
                     {ev.maxTeams - ev.currentTeamsCount} slots open
                   </span>
 
-                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white group-hover:bg-blue-700 transition shadow-sm shadow-blue-500/20">
-                    <span>View Details &amp; Register</span>
-                    <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition" />
+                  <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white group-hover:bg-blue-700 transition shadow-sm">
+                    <span>View and register</span>
+                    <ChevronRight className="h-4 w-4 transition" />
                   </div>
                 </div>
               </div>
@@ -1073,8 +915,8 @@ export const StudentPortal: React.FC = () => {
 
         {filteredEvents.length === 0 && (
           <div className="rounded-3xl border border-blue-100 bg-white p-12 text-center space-y-3">
-            <AlertCircle className="h-8 w-8 text-slate-400 mx-auto" />
-            <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase">
+            <AlertCircle className="h-8 w-8 text-slate-500 mx-auto" />
+            <h3 className="font-extrabold tracking-tight text-2xl text-blue-950">
               {events.length === 0
                 ? isSyncingEvents
                   ? "Loading Published Events..."
@@ -1145,8 +987,8 @@ export const StudentPortal: React.FC = () => {
             <ArrowLeft className="h-4 w-4" />
             <span>Browse Events</span>
           </button>
-          <span className="text-sm text-slate-400">/</span>
-          <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-sm text-slate-500">/</span>
+          <span className="text-xs sm:text-sm font-bold text-slate-500 capitalize">
             {currentEvent.category.replace("_", " ")}
           </span>
         </div>
@@ -1167,7 +1009,7 @@ export const StudentPortal: React.FC = () => {
             onClick={() => setActiveTab("register")}
             className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700 transition shadow-sm"
           >
-            <span>Register Squad ↓</span>
+            <span>Register squad</span>
           </a>
         </div>
       </div>
@@ -1176,15 +1018,13 @@ export const StudentPortal: React.FC = () => {
       <div className="space-y-6">
         {/* Main Hero Header */}
         <div className="rounded-3xl border border-blue-100 bg-white p-6 sm:p-8 space-y-5 shadow-sm relative overflow-hidden">
-          <div className="absolute top-0 right-0 h-48 w-48 bg-blue-500/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-600" />
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10 pt-1">
             <div className="space-y-2">
-              <span className="inline-block rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="inline-block rounded-md px-3 py-1 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 capitalize">
                 {currentEvent.category.replace("_", " ")}
               </span>
-              <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl text-blue-950 uppercase tracking-wide">
+              <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl text-blue-950">
                 {currentEvent.title}
               </h1>
               <p className="text-sm text-slate-600 max-w-xl leading-relaxed">
@@ -1193,7 +1033,7 @@ export const StudentPortal: React.FC = () => {
             </div>
 
             <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-center sm:min-w-[200px] flex-shrink-0">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Prize Pool</div>
+              <div className="text-xs font-bold text-slate-500">Total Prize Pool</div>
               <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 mt-0.5">{currentEvent.prizes.pool}</div>
               <div className="text-xs sm:text-sm text-emerald-700 font-bold mt-1">
                 {currentEvent.isPaid ? `₹${currentEvent.ticketPrice} / Squad` : "Free Entry"}
@@ -1224,10 +1064,7 @@ export const StudentPortal: React.FC = () => {
           <div className="lg:col-span-7 space-y-6">
             {/* About / Description Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-3 shadow-sm">
-              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-                <FileText className="h-4 w-4 text-blue-600" />
-                <span>ABOUT THIS TRACK</span>
-              </h3>
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">About this event</h3>
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">
                 {currentEvent.description}
               </p>
@@ -1235,26 +1072,23 @@ export const StudentPortal: React.FC = () => {
 
             {/* Schedule & Timing Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-blue-600" />
-                <span>SCHEDULE &amp; TIMING</span>
-              </h3>
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">Schedule</h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs uppercase font-bold text-slate-500">Event Starts</div>
+                  <div className="text-xs font-bold text-slate-500">Event Starts</div>
                   <div className="font-bold text-slate-900">{formatDate(currentEvent.startDate)}</div>
                   <div className="text-xs text-slate-500">{formatTime(currentEvent.startDate)}</div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                  <div className="text-xs uppercase font-bold text-slate-500">Event Concludes</div>
+                  <div className="text-xs font-bold text-slate-500">Event Concludes</div>
                   <div className="font-bold text-slate-900">{formatDate(currentEvent.endDate)}</div>
                   <div className="text-xs text-slate-500">{formatTime(currentEvent.endDate)}</div>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
-                  <div className="text-xs uppercase font-bold text-rose-600">Registration Deadline</div>
+                  <div className="text-xs font-bold text-rose-600">Registration Deadline</div>
                   <div className="font-bold text-rose-950">{formatDate(currentEvent.registrationDeadline)}</div>
                   <div className="text-xs text-rose-700">{formatTime(currentEvent.registrationDeadline)}</div>
                 </div>
@@ -1263,10 +1097,7 @@ export const StudentPortal: React.FC = () => {
 
             {/* Participation Rules & Guidelines Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-blue-600" />
-                <span>OFFICIAL RULES &amp; GUIDELINES</span>
-              </h3>
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">Rules</h3>
 
               <div className="space-y-2.5">
                 {currentEvent.rules && currentEvent.rules.length > 0 ? (
@@ -1292,16 +1123,13 @@ export const StudentPortal: React.FC = () => {
           <div className="lg:col-span-5 space-y-6">
             {/* Prizes Breakdown Card */}
             <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-amber-500" />
-                <span>PRIZES &amp; RECOGNITION</span>
-              </h3>
+              <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">Prizes</h3>
 
               <div className="space-y-3 text-xs sm:text-sm">
                 {/* 1st Prize */}
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white font-bold text-sm shadow-sm">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-slate-900 font-bold text-sm shadow-sm">
                       1st
                     </div>
                     <div>
@@ -1365,10 +1193,7 @@ export const StudentPortal: React.FC = () => {
             {/* Payment & Fee Card (if Paid Event) */}
             {currentEvent.isPaid && (
               <div className="rounded-3xl border border-blue-100 bg-white p-6 space-y-4 shadow-sm">
-                <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-emerald-600" />
-                  <span>REGISTRATION FEE &amp; UPI PAYMENT</span>
-                </h3>
+                <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">Entry fee and UPI payment</h3>
 
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-xs sm:text-sm">
                   <div className="flex items-center justify-between">
@@ -1379,7 +1204,7 @@ export const StudentPortal: React.FC = () => {
                   </div>
 
                   <div className="border-t border-slate-200 pt-3 space-y-1">
-                    <div className="text-xs uppercase font-bold text-slate-500">Pay via Official UPI ID:</div>
+                    <div className="text-xs font-bold text-slate-500">Pay via Official UPI ID:</div>
                     <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm tabular-nums">
                       <span className="text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
                       <button
@@ -1416,8 +1241,8 @@ export const StudentPortal: React.FC = () => {
       <div id="registration-section" className="space-y-4 pt-4 border-t border-blue-100">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              SQUAD REGISTRATION FORM
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
+              Register your squad
             </h2>
             <p className="text-sm text-slate-600">
               Registering for <strong className="text-blue-900">{currentEvent.title}</strong>. Fill in details to receive your digital admit ticket.
@@ -1450,7 +1275,7 @@ export const StudentPortal: React.FC = () => {
               onClick={() => setActiveTab("community")}
               className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-lg transition ${
                 activeTab === "community"
-                  ? "bg-[#0B1120] text-white shadow-sm"
+                  ? "bg-slate-900 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -1459,10 +1284,10 @@ export const StudentPortal: React.FC = () => {
           </div>
         </div>
 
-        {/* Form and Stageshow iPhone Preview */}
+        {/* Form and preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Interactive Form */}
-          <div className={`space-y-6 ${showMobileDeviceMockup ? "hidden lg:block lg:col-span-7" : "lg:col-span-7"}`}>
+          <div className="space-y-6 lg:col-span-7">
             {activeTab === "register" && (
               <>
                 {issuedTicket ? (
@@ -1471,8 +1296,8 @@ export const StudentPortal: React.FC = () => {
                     <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 sm:p-7 text-center space-y-3 shadow-xs">
                       <CheckCircle2 className="h-9 w-9 text-emerald-600 mx-auto" />
                       <div>
-                        <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-emerald-950 uppercase tracking-wide">
-                          Squad Confirmed!
+                        <h3 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-emerald-950">
+                          Your squad is registered
                         </h3>
                         <p className="text-sm text-slate-700 mt-1">
                           Team <span className="font-bold text-slate-900">{issuedTicket.teamName}</span> is registered for {currentEvent.title}. Your Admit Pass is ready below.
@@ -1517,10 +1342,10 @@ export const StudentPortal: React.FC = () => {
                     className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-sm shadow-sm"
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                      <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
+                      <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">
                         Squad Information
                       </h3>
-                      <span className="text-xs font-medium text-slate-500">Live pass preview on right</span>
+                      
                     </div>
 
                     <div>
@@ -1531,7 +1356,7 @@ export const StudentPortal: React.FC = () => {
                         placeholder="e.g. Alpha Squad"
                         value={teamName}
                         onChange={(e) => setTeamName(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                       />
                     </div>
 
@@ -1544,7 +1369,7 @@ export const StudentPortal: React.FC = () => {
                           placeholder="Full Name"
                           value={leaderName}
                           onChange={(e) => setLeaderName(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                         />
                       </div>
                       <div>
@@ -1555,7 +1380,7 @@ export const StudentPortal: React.FC = () => {
                           placeholder="lead@college.edu"
                           value={leaderEmail}
                           onChange={(e) => setLeaderEmail(e.target.value)}
-                          className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                          className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                         />
                       </div>
                     </div>
@@ -1597,20 +1422,20 @@ export const StudentPortal: React.FC = () => {
                               placeholder={`Teammate ${idx + 2} Name`}
                               value={tm.name}
                               onChange={(e) => handleUpdateTeammate(idx, "name", e.target.value)}
-                              className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                              className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                             />
                             <input
                               type="email"
                               placeholder={`Teammate ${idx + 2} Email`}
                               value={tm.email}
                               onChange={(e) => handleUpdateTeammate(idx, "email", e.target.value)}
-                              className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                              className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                             />
                             {teammates.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveTeammate(idx)}
-                                className="p-2 text-slate-400 hover:text-rose-600"
+                                className="p-2 text-slate-500 hover:text-rose-600"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1660,7 +1485,7 @@ export const StudentPortal: React.FC = () => {
                         ? "Registration Is Closed"
                         : isRegistering
                         ? "Registering..."
-                        : "Confirm Registration & Issue Pass"}
+                        : "Register and get pass"}
                     </button>
                   </form>
                 )}
@@ -1683,7 +1508,7 @@ export const StudentPortal: React.FC = () => {
                         setAuthModalTab("signup");
                         setIsAuthModalOpen(true);
                       }}
-                      className="rounded-xl bg-amber-600 px-3.5 py-2 font-bold text-white hover:bg-amber-700 transition shrink-0"
+                      className="rounded-xl bg-amber-400 px-3.5 py-2 font-bold text-slate-900 hover:bg-amber-300 transition shrink-0"
                     >
                       Sign Up / Log In
                     </button>
@@ -1703,7 +1528,7 @@ export const StudentPortal: React.FC = () => {
                 {eventPhases.length === 0 ? (
                   <div className="rounded-3xl border border-blue-100 bg-white p-8 text-center space-y-2 shadow-sm">
                     <ListChecks className="h-8 w-8 text-blue-500 mx-auto" />
-                    <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
+                    <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
                       No Submission Phases Published Yet
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
@@ -1737,10 +1562,10 @@ export const StudentPortal: React.FC = () => {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full bg-blue-600 text-white px-2.5 py-0.5 text-[11px] font-bold">
+                                <span className="rounded-md bg-blue-600 text-white px-2.5 py-0.5 text-xs font-bold">
                                   Phase {idx + 1}
                                 </span>
-                                <h4 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide">
+                                <h4 className="font-extrabold tracking-tight text-lg text-blue-950">
                                   {phase.title}
                                 </h4>
                               </div>
@@ -1750,7 +1575,7 @@ export const StudentPortal: React.FC = () => {
                                   const countdown = formatPhaseDeadlineCountdown(phase.deadline);
                                   return (
                                     <span
-                                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold ${
                                         countdown?.isExpired
                                           ? "bg-rose-50 text-rose-700 border border-rose-200"
                                           : countdown?.isUrgent
@@ -1767,12 +1592,12 @@ export const StudentPortal: React.FC = () => {
                                   );
                                 })()}
                                 {existingForPhase ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                                     <CheckCircle2 className="h-3 w-3" />
                                     Submitted
                                   </span>
                                 ) : (
-                                  <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                                  <span className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                                     Open
                                   </span>
                                 )}
@@ -1841,7 +1666,7 @@ export const StudentPortal: React.FC = () => {
                         className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-7 space-y-4 text-sm shadow-sm"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                          <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950 uppercase tracking-wide">
+                          <h3 className="font-extrabold tracking-tight text-lg sm:text-xl text-blue-950">
                             Submit Links: {selectedPhaseObj.title}
                           </h3>
                           <span className="text-xs font-semibold text-blue-600">
@@ -1998,34 +1823,15 @@ export const StudentPortal: React.FC = () => {
             )}
           </div>
 
-          {/* Right Column: Stageshow Authentic iPhone 18 Pro Preview */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center max-w-full overflow-hidden">
-            <div className="text-center mb-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                {activeTab === "register" ? "Apple Wallet Live Pass Preview" : "Phase Submission Preview"}
-              </span>
-            </div>
-
-            <Phone
-              width={phoneWidth}
-              frame="pro"
-              dark
-              time={livePhoneClock}
-              className="shadow-xl transition duration-300 hover:scale-[1.01] max-w-full"
-            >
-              {issuedTicket && activeTab === "register" && (
-                <Notification
-                  banner
-                  icon={<CheckCircle2 className="h-5 w-5 text-white" />}
-                  title="Festra Wallet"
-                  body={`Admit Pass issued for ${issuedTicket.teamName}`}
-                  time="now"
-                />
-              )}
-
-              {activeTab === "register" ? renderWalletPassContent(true) : renderMilestonePhoneContent()}
-            </Phone>
-          </div>
+          {/* What the student is about to get. Hidden once the real pass is on screen. */}
+          {activeTab !== "community" && !(activeTab === "register" && issuedTicket) && (
+            <aside className="mx-auto w-full max-w-sm lg:sticky lg:top-20 lg:col-span-5">
+              <h3 className="mb-3 text-base font-semibold">
+                {activeTab === "register" ? "Your pass will look like this" : "What you are sending"}
+              </h3>
+              {activeTab === "register" ? renderWalletPassContent(true) : renderSubmissionSummary()}
+            </aside>
+          )}
         </div>
       </div>
     </div>

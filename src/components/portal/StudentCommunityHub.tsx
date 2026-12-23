@@ -186,7 +186,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       {/* SPONSOR BOUNTIES */}
       {eventBounties.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-xs">
-          <div className="text-sm font-bold text-[#0B1120] flex items-center gap-2">
+          <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Building2 className="h-4 w-4 text-blue-700" />
             <span>Sponsor Bounties &amp; Special Prizes ({eventBounties.length})</span>
           </div>
@@ -195,7 +195,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               <div key={b.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-blue-700">{b.sponsorName}</span>
-                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                     {b.prizeAmount}
                   </span>
                 </div>
@@ -293,7 +293,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                   <div className="text-slate-600 truncate">{t.description}</div>
                 </div>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${
                     t.status === "RESOLVED"
                       ? "bg-emerald-100 text-emerald-700"
                       : t.status === "CLAIMED"
@@ -421,7 +421,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                   key={skill}
                   type="button"
                   onClick={() => toggleSkill(skill)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold border transition ${
                     picked
                       ? "bg-blue-600 text-white border-blue-600"
                       : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
@@ -442,7 +442,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
             />
             <button
               type="submit"
-              className="rounded-xl bg-[#0B1120] px-4 py-2 font-bold text-white hover:bg-blue-700 transition shrink-0"
+              className="rounded-xl bg-slate-900 px-4 py-2 font-bold text-white hover:bg-blue-700 transition shrink-0"
             >
               {isSignedIn ? "Publish Card" : "Sign In to Publish"}
             </button>
@@ -456,7 +456,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               Squads With Open Slots ({teamsWithOpenSlots.length})
             </div>
             {teamsWithOpenSlots.length === 0 ? (
-              <p className="text-slate-400 italic">
+              <p className="text-slate-500 italic">
                 {isSignedIn ? "No open squads yet." : "Sign in to see squads with free places."}
               </p>
             ) : (
@@ -488,18 +488,18 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               Builders Looking for a Team ({eventProfiles.length})
             </div>
             {eventProfiles.length === 0 ? (
-              <p className="text-slate-400 italic">No solo builders listed yet.</p>
+              <p className="text-slate-500 italic">No solo builders listed yet.</p>
             ) : (
               eventProfiles.map((p) => (
                 <div key={p.id} className="rounded-xl border border-slate-200 p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-slate-900">{p.name}</span>
-                    <span className="text-[11px] text-slate-500">{p.college}</span>
+                    <span className="text-xs text-slate-500">{p.college}</span>
                   </div>
                   <p className="text-slate-600">{p.bio}</p>
                   <div className="flex flex-wrap gap-1 pt-0.5">
                     {p.skills.map((s) => (
-                      <span key={s} className="rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                      <span key={s} className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
                         {s}
                       </span>
                     ))}

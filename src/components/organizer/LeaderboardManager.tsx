@@ -115,13 +115,7 @@ export const LeaderboardManager: React.FC = () => {
       {/* Page Header & Clean Menubar Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
         <div className="space-y-1">
-          <div className="text-xs font-semibold text-blue-700">
-            Judging Outcomes &middot; {currentEvent.title}
-          </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1120] flex items-center gap-2.5">
-            <span className="h-8 w-8 rounded-lg bg-[#0B1120] text-white inline-flex items-center justify-center shrink-0">
-              <Trophy className="h-4 w-4" />
-            </span>
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
             <span>Leaderboard &amp; Final Standings</span>
           </h2>
           <p className="text-xs text-slate-500">
@@ -200,7 +194,7 @@ export const LeaderboardManager: React.FC = () => {
             <div className="text-xs font-medium text-slate-500">
               Evaluated squads
             </div>
-            <div className="text-2xl font-extrabold text-[#0B1120] tabular-nums mt-0.5">
+            <div className="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
               {standings.length}
             </div>
           </div>
@@ -220,7 +214,7 @@ export const LeaderboardManager: React.FC = () => {
             </div>
             <div className="text-2xl font-extrabold text-emerald-700 tabular-nums mt-0.5">
               {showNormalized ? topScore : topScore.toFixed(1)}
-              <span className="text-xs font-medium text-slate-400 ml-1">/ 100</span>
+              <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
             </div>
           </div>
 
@@ -250,7 +244,7 @@ export const LeaderboardManager: React.FC = () => {
         <div
           className={`rounded-xl border p-4 sm:p-5 shadow-xs transition ${
             isFinalized
-              ? "border-slate-800 bg-[#0B1120] text-white"
+              ? "border-slate-800 bg-slate-900 text-white"
               : "border-slate-200 bg-white text-slate-900"
           }`}
         >
@@ -258,12 +252,12 @@ export const LeaderboardManager: React.FC = () => {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 {isFinalized ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Results locked &amp; audited
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
                     <Lock className="h-3 w-3" />
                     Ready for lock
                   </span>
@@ -272,7 +266,7 @@ export const LeaderboardManager: React.FC = () => {
 
               <h3
                 className={`text-base sm:text-lg font-extrabold tracking-tight ${
-                  isFinalized ? "text-white" : "text-[#0B1120]"
+                  isFinalized ? "text-white" : "text-slate-900"
                 }`}
               >
                 {isFinalized
@@ -292,7 +286,7 @@ export const LeaderboardManager: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleFinalize}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#0B1120] px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
+                    className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-700 transition-colors shadow-xs"
                   >
                     <Lock className="h-4 w-4" />
                     <span>Finalize Leaderboard</span>
@@ -333,7 +327,7 @@ export const LeaderboardManager: React.FC = () => {
             <Trophy className="h-5 w-5" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-sm font-bold text-[#0B1120]">No Evaluated Squads Yet</h3>
+            <h3 className="text-sm font-bold text-slate-900">No Evaluated Squads Yet</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
               Score participating teams in Rubrics &amp; Judging to populate live rankings for {currentEvent.title}.
             </p>
@@ -341,7 +335,7 @@ export const LeaderboardManager: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveSection("judging")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1120] px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition-colors"
           >
             <span>Open Judging Studio</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -354,7 +348,7 @@ export const LeaderboardManager: React.FC = () => {
             {standings.slice(0, 3).map((item, idx) => {
               const topStripe = [
                 "border-t-[4px] border-t-blue-700",
-                "border-t-[4px] border-t-[#0B1120]",
+                "border-t-[4px] border-t-slate-900",
                 "border-t-[4px] border-t-emerald-600",
               ][idx];
 
@@ -366,7 +360,7 @@ export const LeaderboardManager: React.FC = () => {
 
               const placeTitle = ["1st Place", "2nd Place", "3rd Place"][idx];
               const scoreValue = showNormalized ? item.normalized : item.avgRaw;
-              const barColor = ["bg-blue-700", "bg-[#0B1120]", "bg-emerald-600"][idx];
+              const barColor = ["bg-blue-700", "bg-slate-900", "bg-emerald-600"][idx];
 
               return (
                 <div
@@ -376,7 +370,7 @@ export const LeaderboardManager: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
-                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${badgeStyle}`}
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-md whitespace-nowrap ${badgeStyle}`}
                       >
                         #{item.rank} &middot; {placeTitle}
                       </span>
@@ -386,7 +380,7 @@ export const LeaderboardManager: React.FC = () => {
                     </div>
 
                     <div>
-                      <h3 className="text-lg font-extrabold tracking-tight text-[#0B1120] truncate">
+                      <h3 className="text-lg font-extrabold tracking-tight text-slate-900 truncate">
                         {item.teamName}
                       </h3>
                       <p className="text-xs text-slate-500 line-clamp-2 min-h-[2rem] mt-0.5">
@@ -397,29 +391,29 @@ export const LeaderboardManager: React.FC = () => {
 
                   <div className="space-y-2.5">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                      <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
                         {showNormalized ? "Balanced Score" : "Raw Average"}
                       </span>
-                      <div className="text-2xl sm:text-3xl font-extrabold text-[#0B1120] tabular-nums whitespace-nowrap shrink-0">
+                      <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums whitespace-nowrap shrink-0">
                         <Count
                           value={scoreValue}
                           format={(n) => (showNormalized ? Math.round(n).toString() : n.toFixed(1))}
                           duration={500}
                         />
-                        <span className="text-xs font-medium text-slate-400 ml-1">/ 100</span>
+                        <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
                       </div>
                     </div>
 
                     <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className={`h-full rounded-full ${barColor} transition-all duration-500`}
+                        className={`h-full rounded-full ${barColor} transition-colors duration-500`}
                         style={{ width: `${Math.max(4, Math.min(100, scoreValue))}%` }}
                       />
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-2">
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 gap-2">
                       <span className="inline-flex items-center gap-1 shrink-0 font-medium">
-                        <Users className="h-3 w-3 text-slate-400" />
+                        <Users className="h-3 w-3 text-slate-500" />
                         {item.memberCount} {item.memberCount === 1 ? "member" : "members"}
                       </span>
                       <span className="truncate font-medium text-slate-600">
@@ -436,10 +430,10 @@ export const LeaderboardManager: React.FC = () => {
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-200 bg-slate-50/60">
               <div>
-                <h3 className="text-sm font-extrabold tracking-tight text-[#0B1120]">
+                <h3 className="text-sm font-extrabold tracking-tight text-slate-900">
                   All Evaluated Squads ({standings.length})
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Ranked by {showNormalized ? "balanced panel score" : "raw judge average"}
                 </p>
               </div>
@@ -476,7 +470,7 @@ export const LeaderboardManager: React.FC = () => {
                       st.rank === 1
                         ? "bg-blue-700 text-white"
                         : st.rank === 2
-                        ? "bg-[#0B1120] text-white"
+                        ? "bg-slate-900 text-white"
                         : st.rank === 3
                         ? "bg-emerald-600 text-white"
                         : "bg-slate-100 text-slate-700";
@@ -490,8 +484,8 @@ export const LeaderboardManager: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3.5 px-3">
-                          <div className="text-sm font-bold text-[#0B1120]">{st.teamName}</div>
-                          <div className="text-[11px] text-slate-500">{st.collegeName}</div>
+                          <div className="text-sm font-bold text-slate-900">{st.teamName}</div>
+                          <div className="text-xs text-slate-500">{st.collegeName}</div>
                         </td>
                         <td className="py-3.5 px-3 text-slate-700 font-medium max-w-[220px] truncate">
                           {st.projectTitle}
@@ -504,7 +498,7 @@ export const LeaderboardManager: React.FC = () => {
                         </td>
                         <td className="py-3.5 pl-3 pr-5 text-right">
                           <div className="inline-flex flex-col items-end gap-1">
-                            <span className="font-extrabold text-sm text-[#0B1120] tabular-nums">
+                            <span className="font-extrabold text-sm text-slate-900 tabular-nums">
                               <Count
                                 value={displayScore}
                                 format={(n) =>
@@ -512,7 +506,7 @@ export const LeaderboardManager: React.FC = () => {
                                 }
                                 duration={450}
                               />
-                              <span className="text-[10px] font-medium text-slate-400 ml-0.5">
+                              <span className="text-xs font-medium text-slate-500 ml-0.5">
                                 / 100
                               </span>
                             </span>
@@ -536,7 +530,7 @@ export const LeaderboardManager: React.FC = () => {
 
       {/* LIVE FULL-SCREEN CEREMONY REVEAL MODE */}
       {isRevealMode && standings.length > 0 && (
-        <div className="fixed inset-0 !mt-0 z-[100] bg-[#0B1120] text-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
+        <div className="fixed inset-0 !mt-0 z-[100] bg-slate-900 text-white flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
               <div className="text-xs font-semibold text-blue-400">
@@ -593,15 +587,15 @@ export const LeaderboardManager: React.FC = () => {
               return (
                 <div
                   key={item.teamId}
-                  className={`rounded-2xl border p-6 space-y-4 transition-all duration-500 ${accentClass} ${
+                  className={`rounded-2xl border p-6 space-y-4 transition-colors duration-500 ${accentClass} ${
                     isVisible ? "opacity-100 translate-y-0" : "opacity-15 blur-sm translate-y-3"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">
+                    <span className="rounded-md bg-white/10 px-3 py-1 text-xs font-bold">
                       #{item.rank} &middot; {["1st Place", "2nd Place", "3rd Place"][idx]}
                     </span>
-                    <span className="text-xs text-slate-400 tabular-nums">
+                    <span className="text-xs text-slate-500 tabular-nums">
                       {item.judgeCount} {item.judgeCount === 1 ? "review" : "reviews"}
                     </span>
                   </div>
@@ -614,10 +608,10 @@ export const LeaderboardManager: React.FC = () => {
                     </p>
                   </div>
                   <div className="pt-3 border-t border-white/10 flex items-baseline justify-between">
-                    <span className="text-xs text-slate-400">{item.collegeName}</span>
+                    <span className="text-xs text-slate-500">{item.collegeName}</span>
                     <span className="text-3xl font-extrabold text-white tabular-nums">
                       {isVisible ? (showNormalized ? item.normalized : item.avgRaw) : "--"}
-                      <span className="text-xs font-medium text-slate-400 ml-1">/ 100</span>
+                      <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
                     </span>
                   </div>
                 </div>
@@ -625,7 +619,7 @@ export const LeaderboardManager: React.FC = () => {
             })}
           </div>
 
-          <div className="text-center text-xs text-slate-400">
+          <div className="text-center text-xs text-slate-500">
             {isFinalized ? "Standings Locked & Audited by Organizer" : "Live Jury Preview Mode"}
           </div>
         </div>

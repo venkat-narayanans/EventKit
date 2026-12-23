@@ -25,49 +25,55 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { CreateEventModal } from "@/components/organizer/CreateEventModal";
 import { EventRegistrationQrModal } from "@/components/organizer/EventRegistrationQrModal";
 
+const PageLoading = () => (
+  <p role="status" className="py-10 text-base text-slate-600">
+    Loading page
+  </p>
+);
+
 const EventsManager = dynamic(
   () => import("@/components/organizer/EventsManager").then((m) => m.EventsManager),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const GateScannerPage = dynamic(
   () => import("@/components/organizer/GateScannerPage").then((m) => m.GateScannerPage),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const SubmissionsManager = dynamic(
   () => import("@/components/organizer/SubmissionsManager").then((m) => m.SubmissionsManager),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const MentorQueueManager = dynamic(
   () => import("@/components/organizer/MentorQueueManager").then((m) => m.MentorQueueManager),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const SponsorAlertsManager = dynamic(
   () => import("@/components/organizer/SponsorAlertsManager").then((m) => m.SponsorAlertsManager),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const JudgingRubricsStudio = dynamic(
   () => import("@/components/organizer/JudgingRubricsStudio").then((m) => m.JudgingRubricsStudio),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const LeaderboardManager = dynamic(
   () => import("@/components/organizer/LeaderboardManager").then((m) => m.LeaderboardManager),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const CertificateDesigner = dynamic(
   () => import("@/components/organizer/CertificateDesigner").then((m) => m.CertificateDesigner),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const ComplianceDossier = dynamic(
   () => import("@/components/organizer/ComplianceDossier").then((m) => m.ComplianceDossier),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const VolunteersManager = dynamic(
   () => import("@/components/organizer/VolunteersManager").then((m) => m.VolunteersManager),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const StudentPortal = dynamic(
   () => import("@/components/portal/StudentPortal").then((m) => m.StudentPortal),
-  { ssr: false }
+  { ssr: false, loading: PageLoading }
 );
 const OrganizerAccountSetupScreen = dynamic(
   () =>
@@ -351,29 +357,25 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
   return (
     <div
-      className="min-h-screen bg-[#f4f7fb] text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white print:bg-none"
-      style={{
-        backgroundImage:
-          "radial-gradient(620px 420px at 6% 18%, rgba(37, 99, 235, 0.13), transparent 70%), radial-gradient(480px 380px at 12% 72%, rgba(99, 102, 241, 0.11), transparent 72%), radial-gradient(560px 400px at 90% 10%, rgba(14, 165, 233, 0.09), transparent 70%)",
-      }}>
+      className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans print:min-h-0 print:bg-white">
       <Header
         onOpenCreateEvent={openCreateEvent}
         onOpenQrModal={() => openQrModal()}
       />
 
       <main
-        className={`flex-1 w-full py-4 print:max-w-none print:p-0 print:m-0 ${
+        className={`flex-1 w-full print:max-w-none print:p-0 print:m-0 ${
           viewMode === "portal"
-            ? "max-w-7xl mx-auto px-4 sm:px-6"
-            : "px-3 sm:px-5"
+            ? "max-w-7xl mx-auto px-4 sm:px-6 py-4"
+            : ""
         }`}
       >
         {viewMode === "portal" ? (
           <StudentPortal />
         ) : (
-          <div className="flex flex-col md:flex-row md:items-start gap-5 print:block">
+          <div className="flex flex-col md:flex-row md:items-start print:block">
             <OrganizerSideNav />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 px-4 py-4 sm:px-6 print:p-0">
               {activeSection === "events" && (
                 <EventsManager
                   onOpenCreate={openCreateEvent}

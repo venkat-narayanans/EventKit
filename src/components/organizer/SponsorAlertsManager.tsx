@@ -182,13 +182,7 @@ export const SponsorAlertsManager: React.FC = () => {
   return (
     <div className="space-y-6 py-4 sm:py-5">
       <div className="border-b border-slate-200/80 pb-4 space-y-1">
-        <div className="text-xs font-semibold text-blue-700">
-          Partners &amp; Broadcasts &middot; {currentEvent.title}
-        </div>
-        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1120] flex items-center gap-2.5">
-          <span className="h-8 w-8 rounded-lg bg-[#0B1120] text-white inline-flex items-center justify-center shrink-0">
-            <Building2 className="h-4 w-4" />
-          </span>
+        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
           <span>Sponsor Bounties &amp; Automated Alerts</span>
         </h2>
         <p className="text-xs text-slate-500">
@@ -201,7 +195,7 @@ export const SponsorAlertsManager: React.FC = () => {
         <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-[#0B1120]">
+              <h3 className="text-sm font-bold text-slate-900">
                 Sponsor Bounties &amp; Partner Tracks ({eventBounties.length})
               </h3>
               <p className="text-xs text-slate-500">
@@ -246,7 +240,7 @@ export const SponsorAlertsManager: React.FC = () => {
             />
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B1120] px-4 py-2 font-bold text-white hover:bg-blue-700 transition"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 font-bold text-white hover:bg-blue-700 transition"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add Sponsor Track</span>
@@ -261,7 +255,7 @@ export const SponsorAlertsManager: React.FC = () => {
           </form>
 
           {eventBounties.length === 0 ? (
-            <p className="text-xs text-slate-400 italic py-2">
+            <p className="text-xs text-slate-500 italic py-2">
               No sponsor bounties published for this event yet.
             </p>
           ) : (
@@ -276,7 +270,7 @@ export const SponsorAlertsManager: React.FC = () => {
                       <span className="h-6 w-6 rounded-md bg-blue-700 text-white text-[10px] font-bold inline-flex items-center justify-center">
                         {b.logoText}
                       </span>
-                      <span className="text-xs font-bold text-[#0B1120]">{b.sponsorName}</span>
+                      <span className="text-xs font-bold text-slate-900">{b.sponsorName}</span>
                       <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                         {b.prizeAmount}
                       </span>
@@ -287,7 +281,7 @@ export const SponsorAlertsManager: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => deleteSponsorBounty(b.id)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 transition"
+                    className="p-1.5 text-slate-500 hover:text-rose-600 transition"
                     title="Delete bounty"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -301,8 +295,7 @@ export const SponsorAlertsManager: React.FC = () => {
         {/* AUTOMATED ALERTS BROADCASTER */}
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
           <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-bold text-[#0B1120] flex items-center gap-2">
-              <Megaphone className="h-4 w-4 text-blue-700" />
+            <h3 className="text-sm font-bold text-slate-900">
               <span>Dispatch Floor &amp; Deadline Alerts ({eventAlertList.length})</span>
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">

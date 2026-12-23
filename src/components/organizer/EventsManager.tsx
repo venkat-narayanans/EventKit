@@ -10,7 +10,7 @@ import { GateScannerModal } from "./GateScannerModal";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
 import { CheckpointManagerPanel } from "./CheckpointManagerPanel";
-import { LiquidStatOrb } from "./LiquidStatOrb";
+import { StatReadout } from "./StatReadout";
 import {
   Menubar,
   MenubarContent,
@@ -172,13 +172,13 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
           <div>
-            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
-              YOUR CREATED EVENTS ({myEvents.length})
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
+              Your events ({myEvents.length})
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {canManageEvents
-                ? "Click any event below to open its registration analytics, registered teams, and live attendance name list."
-                : "Click any assigned event below to open its participant name list and registration desk."}
+                ? "Open an event to see its squads, attendance and checkpoints."
+                : "Open an event to see its name list and registration desk."}
             </p>
           </div>
 
@@ -213,8 +213,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         {/* Empty State */}
         {myEvents.length === 0 ? (
           <div className="rounded-3xl border border-blue-100 bg-white p-12 text-center space-y-3 shadow-sm">
-            <h3 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase">
-              NO EVENTS CREATED YET
+            <h3 className="font-extrabold tracking-tight text-2xl text-blue-950">
+              No events yet
             </h3>
             <p className="text-xs text-slate-500">
               Create your first campus event to start accepting team registrations.
@@ -234,14 +234,12 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               <div
                 key={ev.id}
                 onClick={() => handleOpenEvent(ev.id)}
-                className="group relative overflow-hidden rounded-2xl border border-blue-100 bg-white p-5 transition cursor-pointer flex flex-col justify-between hover:border-blue-500 hover:shadow-md hover:shadow-blue-500/10"
+                className="group relative overflow-hidden rounded-2xl border border-blue-100 bg-white p-5 transition cursor-pointer flex flex-col justify-between hover:border-blue-500 hover:shadow-md hover:"
               >
-                {/* Top Accent Bar */}
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-blue-600/80 group-hover:bg-blue-600 transition" />
 
                 <div className="space-y-3 pt-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="rounded-md px-2.5 py-0.5 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 capitalize">
                       {ev.category.replace("_", " ")}
                     </span>
                     <span className="text-xs font-semibold text-emerald-600 tabular-nums">
@@ -250,7 +248,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   </div>
 
                   <div>
-                    <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide group-hover:text-blue-600 transition leading-snug">
+                    <h3 className="font-extrabold tracking-tight text-xl text-blue-950 group-hover:text-blue-600 transition leading-snug">
                       {ev.title}
                     </h3>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-600 leading-relaxed">
@@ -270,21 +268,20 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                     <div className="flex items-center gap-1.5">
                       <Trophy className="h-3.5 w-3.5 text-amber-500 flex-shrink-0" />
                       <span className="text-slate-700">
-                        Prize Pool: <strong className="text-blue-950">{ev.prizes.pool}</strong> •{" "}
-                        {ev.teamSizeMin}–{ev.teamSizeMax} / squad
+                        Prize Pool: <strong className="text-blue-950">{ev.prizes.pool}</strong>, {ev.teamSizeMin} to{" "}
+                        {ev.teamSizeMax} per squad
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 group-hover:translate-x-0.5 transition">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 transition">
                     <span>
                       {canManageEvents
-                        ? "View Analytics & Teams"
-                        : "Open Name List & Desk"}
+                        ? "Open event"
+                        : "Open name list"}
                     </span>
-                    <ArrowRight className="h-3.5 w-3.5" />
                   </span>
 
                   {canManageEvents && (
@@ -296,7 +293,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                             onOpenQrModal(ev.id);
                           }}
                           title="Generate Registration QR Code for this track"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition"
                         >
                           <QrCode className="h-3 w-3" />
                           <span>QR</span>
@@ -309,7 +306,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           onEditEvent(ev);
                         }}
                         title="Edit event track"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
                       >
                         <Pencil className="h-3 w-3" />
                         <span>Edit</span>
@@ -324,7 +321,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                             }
                           }}
                           title="Delete event"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -409,10 +406,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950 uppercase tracking-wide">
+            <h2 className="font-extrabold tracking-tight text-2xl sm:text-3xl text-blue-950">
               {openedEvent.title}
             </h2>
-            <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="rounded-md px-2.5 py-0.5 text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 capitalize">
               {openedEvent.category.replace("_", " ")}
             </span>
           </div>
@@ -481,13 +478,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         </Menubar>
       </div>
 
-      {/* EVENT-SPECIFIC ANALYTICS LIQUID ORBS */}
-      <div className="relative rounded-3xl border border-white/80 bg-gradient-to-br from-blue-50/60 via-white/70 to-sky-50/50 backdrop-blur-xl px-4 py-6 sm:px-6 sm:py-7 shadow-sm overflow-hidden">
-        <div className="pointer-events-none absolute -top-16 -left-16 h-48 w-48 rounded-full bg-blue-400/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-16 -right-16 h-48 w-48 rounded-full bg-emerald-400/10 blur-3xl" />
-
-        <div className="relative grid gap-6 grid-cols-2 lg:grid-cols-4 place-items-center">
-          <LiquidStatOrb
+      {/* Event figures */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-7 lg:grid-cols-4">
+          <StatReadout
             label="Teams Registered"
             value={eventTeams.length}
             subtitle={`of ${openedEvent.maxTeams} max capacity`}
@@ -496,18 +490,16 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 ? Math.min(100, Math.round((eventTeams.length / openedEvent.maxTeams) * 100))
                 : 0
             }
-            tone="blue"
           />
 
-          <LiquidStatOrb
+          <StatReadout
             label="Members Present"
             value={`${presentParticipantsCount} / ${totalParticipants}`}
             subtitle={`${turnoutPercent}% member attendance`}
             progress={turnoutPercent}
-            tone="sky"
           />
 
-          <LiquidStatOrb
+          <StatReadout
             label="Checked-In Teams"
             value={`${checkedInCount} / ${eventTeams.length}`}
             subtitle="Gate QR verified squads"
@@ -516,15 +508,12 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 ? Math.round((checkedInCount / eventTeams.length) * 100)
                 : 0
             }
-            tone="emerald"
           />
 
-          <LiquidStatOrb
+          <StatReadout
             label="Prize Pool"
             value={openedEvent.prizes.pool}
             subtitle={openedEvent.isPaid ? `₹${openedEvent.ticketPrice} / Squad` : "Free Entry"}
-            progress={100}
-            tone="amber"
           />
         </div>
       </div>
@@ -543,11 +532,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide flex items-center gap-2">
-                <Users className="h-4 w-4 text-blue-600" />
-                PARTICIPANT ROSTER &amp; NAME LIST
+              <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
+                Name list
               </h3>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+              <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
                 {presentParticipantsCount} / {totalParticipants} Present
               </span>
             </div>
@@ -584,13 +572,13 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             </div>
 
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
               <input
                 type="text"
                 placeholder="Search name, squad, or token..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
           </div>
@@ -634,7 +622,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline"
               >
                 <ScanLine className="h-3.5 w-3.5" />
-                <span>Open Mobile Gate Scanner →</span>
+                <span>Open Mobile Gate Scanner</span>
               </button>
             )}
           </div>
@@ -691,7 +679,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium text-slate-400 tabular-nums">#{index + 1}</span>
+                            <span className="text-xs font-medium text-slate-500 tabular-nums">#{index + 1}</span>
                             <span className="font-bold text-sm text-slate-900 truncate">
                               {member.name}
                             </span>
@@ -701,7 +689,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`shrink-0 rounded-md px-2.5 py-0.5 text-xs font-bold  ${
                             isLead
                               ? "bg-blue-50 text-blue-700 border border-blue-200"
                               : "bg-slate-100 text-slate-600"
@@ -737,7 +725,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               {/* Desktop Table View (>= 768px) */}
               <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-500">
                     <tr>
                       <th className="px-4 py-3">#</th>
                       <th className="px-4 py-3">Participant Name</th>
@@ -759,12 +747,12 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <td className="px-4 py-3 text-slate-500 tabular-nums">{index + 1}</td>
                           <td className="px-4 py-3">
                             <div className="font-bold text-slate-900 text-sm">{member.name}</div>
-                            <div className="text-[11px] text-slate-500">{member.email}</div>
+                            <div className="text-xs text-slate-500">{member.email}</div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-semibold text-blue-950">{team.teamName}</div>
                             <span
-                              className={`inline-block mt-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              className={`inline-block mt-0.5 rounded-md px-2 py-0.5 text-xs font-bold  ${
                                 isLead
                                   ? "bg-blue-50 text-blue-700 border border-blue-200"
                                   : "bg-slate-100 text-slate-600"
@@ -830,7 +818,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   key={team.id}
                   className={`rounded-2xl border transition overflow-hidden ${
                     isExpanded
-                      ? "border-blue-500 bg-blue-50/20 shadow-md shadow-blue-500/5"
+                      ? "border-blue-500 bg-blue-50/20 shadow-md "
                       : "border-slate-200 bg-white hover:border-blue-300"
                   }`}
                 >
@@ -854,14 +842,14 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950 uppercase tracking-wide truncate">
+                          <h4 className="font-extrabold tracking-tight text-lg text-blue-950 truncate">
                             {team.teamName}
                           </h4>
-                          <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700">
+                          <span className="rounded-md bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-xs font-bold text-blue-700">
                             {presentInSquad} / {members.length} Present
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            className={`rounded-md px-2 py-0.5 text-xs font-bold ${
                               team.paymentStatus === "verified"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : team.paymentStatus === "pending"
@@ -879,7 +867,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <span>•</span>
                           <span>{team.collegeName}</span>
                           <span>•</span>
-                          <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                          <span className="text-xs font-medium text-slate-500 tabular-nums">
                             {team.ticketId}
                           </span>
                           {team.utrNumber && (
@@ -937,7 +925,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                   {isExpanded && (
                     <div className="border-t border-blue-100 bg-slate-50/70 p-4 sm:p-5 space-y-4">
                       {/* Team Metadata Summary Strip */}
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-slate-600 bg-white rounded-xl border border-slate-200 px-3.5 py-2.5">
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600 bg-white rounded-xl border border-slate-200 px-3.5 py-2.5">
                         <span className="inline-flex items-center gap-1.5">
                           <Ticket className="h-3.5 w-3.5 text-blue-600" />
                           Ticket ID: <strong className="font-semibold text-slate-900 tabular-nums">{team.ticketId}</strong>
@@ -955,7 +943,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                         <span className="inline-flex items-center gap-1.5">
                           <CheckCircle2
                             className={`h-3.5 w-3.5 ${
-                              team.checkedIn ? "text-emerald-600" : "text-slate-400"
+                              team.checkedIn ? "text-emerald-600" : "text-slate-500"
                             }`}
                           />
                           Status:{" "}
@@ -967,7 +955,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
                       {/* Teammates Detail Cards */}
                       <div className="space-y-2">
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <div className="text-xs font-bold text-slate-500">
                           Teammates Roster ({members.length})
                         </div>
 
@@ -1006,7 +994,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                         {member.name}
                                       </div>
                                       <span
-                                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                        className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold   ${
                                           isLead
                                             ? "bg-blue-50 text-blue-700 border border-blue-200"
                                             : "bg-slate-100 text-slate-600"
@@ -1020,7 +1008,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => toggleMemberPresence(team.id, member.id)}
-                                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                                       isPresent
                                         ? "bg-emerald-600 text-white hover:bg-emerald-700"
                                         : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -1030,7 +1018,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                   </button>
                                 </div>
 
-                                <div className="space-y-1 pt-2 border-t border-slate-100 text-[11px]">
+                                <div className="space-y-1 pt-2 border-t border-slate-100 text-xs">
                                   <a
                                     href={`mailto:${member.email}`}
                                     className="flex items-center gap-1.5 text-blue-600 hover:underline truncate font-medium"
@@ -1039,7 +1027,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                     <span className="truncate">{member.email}</span>
                                   </a>
                                   <div className="flex items-center gap-1.5 text-slate-600 truncate">
-                                    <Building2 className="h-3 w-3 flex-shrink-0 text-slate-400" />
+                                    <Building2 className="h-3 w-3 flex-shrink-0 text-slate-500" />
                                     <span className="truncate">
                                       {member.college || team.collegeName}
                                     </span>
@@ -1062,7 +1050,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         <div className="rounded-2xl border border-blue-100 bg-white p-6 text-center space-y-3 shadow-sm">
           <UserPlus className="h-8 w-8 text-blue-600 mx-auto" />
           <div className="space-y-1">
-            <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
+            <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
               On-Spot Registration Desk
             </h3>
             <p className="text-xs text-slate-500">

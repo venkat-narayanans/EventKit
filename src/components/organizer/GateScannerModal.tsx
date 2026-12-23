@@ -182,7 +182,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
   const checkedInTotal = eventTeams.filter((t) => t.checkedIn).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
       <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/70">
           <div className="flex items-center gap-2.5">
@@ -190,10 +190,10 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
               <ScanLine className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-extrabold tracking-tight text-xl text-blue-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-xl text-blue-950">
                 Offline Gate QR Scanner
               </h3>
-              <p className="text-[11px] text-slate-500 truncate max-w-[260px]">
+              <p className="text-xs text-slate-500 truncate max-w-[260px]">
                 {activeEvent?.title || "All Tracks"} • {checkedInTotal}/{eventTeams.length} Checked In
               </p>
             </div>
@@ -201,7 +201,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
 
           <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-bold border ${
                 isOnline
                   ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                   : "bg-amber-50 text-amber-700 border-amber-200"
@@ -212,7 +212,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
             </span>
             <button
               onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+              className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-700"
               aria-label="Close Gate Scanner"
             >
               <X className="h-4 w-4" />
@@ -251,11 +251,11 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
                   <Camera className="h-4 w-4" />
                   <span>Activate Camera QR Scanner</span>
                 </button>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Verifies signed <code className="font-mono">FESTRA|TKT|...</code> QR tokens instantaneously without internet.
                 </p>
                 {cameraError && (
-                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5">
                     {cameraError}
                   </p>
                 )}
@@ -317,7 +317,7 @@ export const GateScannerModal: React.FC<GateScannerModalProps> = ({
               </div>
               <p className="text-xs opacity-90">{outcome.message}</p>
               {outcome.status === "success" && (
-                <div className="flex items-center gap-3 text-[11px] font-semibold pt-1">
+                <div className="flex items-center gap-3 text-xs font-semibold pt-1">
                   <span className="tabular-nums">{outcome.ticketId}</span>
                   <span>•</span>
                   <span className="inline-flex items-center gap-1">

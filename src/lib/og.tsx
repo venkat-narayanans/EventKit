@@ -10,9 +10,8 @@ export function renderFestraOgImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background:
-            "linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%)",
-          color: "#ffffff",
+          background: "#ffb81f",
+          color: "#132126",
           padding: "64px",
           fontFamily: "sans-serif",
         }}
@@ -23,9 +22,9 @@ export function renderFestraOgImage() {
               width: "64px",
               height: "64px",
               borderRadius: "16px",
-              background: "#2563eb",
-              border: "2px solid rgba(255,255,255,0.4)",
-              display: "flex",
+              background: "#132126",
+              color: "#ffb81f",
+                            display: "flex",
               alignItems: "center",
               justifyContent: "center",
               fontSize: "36px",
@@ -41,7 +40,7 @@ export function renderFestraOgImage() {
               letterSpacing: "0.04em",
             }}
           >
-            FESTRA.
+            Festra
           </div>
         </div>
 
@@ -53,38 +52,13 @@ export function renderFestraOgImage() {
             maxWidth: "960px",
           }}
         >
-          <div
-            style={{
-              fontSize: "20px",
-              fontWeight: 700,
-              color: "#93c5fd",
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
-            }}
-          >
-            Accredited Campus Event Operations &amp; Judging Platform
-          </div>
-          <div style={{ fontSize: "58px", fontWeight: 900, lineHeight: 1.08 }}>
-            The Operating System for College Hackathons &amp; Tech Fests.
+          <div style={{ fontSize: "104px", fontWeight: 900, lineHeight: 1.08 }}>
+            One pass runs the whole fest.
           </div>
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            gap: "28px",
-            fontSize: "20px",
-            color: "#cbd5e1",
-            fontWeight: 600,
-          }}
-        >
-          <span>QR Gate Passes</span>
-          <span>•</span>
-          <span>Git Commit Audits</span>
-          <span>•</span>
-          <span>Gaussian Z-Score Rubrics</span>
-          <span>•</span>
-          <span>NAAC IQAC Dossiers</span>
+        <div style={{ display: "flex", fontSize: "30px" }}>
+          QR passes, gate check-in, judging, certificates and NAAC reports
         </div>
       </div>
     ),

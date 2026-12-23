@@ -236,8 +236,7 @@ export const JudgingRubricsStudio: React.FC = () => {
     <div className="space-y-6 sm:space-y-8 py-4 sm:py-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-4">
         <div>
-          <h2 className="font-extrabold tracking-tight text-2xl tracking-wide text-blue-950 uppercase flex items-center gap-2">
-            <Sliders className="h-5 w-5 text-blue-600" />
+          <h2 className="font-extrabold tracking-tight text-2xl text-blue-950">
             Rubrics & Live Judging Studio
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -298,8 +297,7 @@ export const JudgingRubricsStudio: React.FC = () => {
         <div className="rounded-2xl border border-blue-200 bg-white p-5 space-y-4 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-[#0B1120] flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-blue-700" />
+              <h3 className="text-sm font-bold text-slate-900">
                 <span>Judge Assignments &amp; Conflict-of-Interest (COI) Filter</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -321,7 +319,7 @@ export const JudgingRubricsStudio: React.FC = () => {
               <button
                 type="button"
                 onClick={handleRoundRobinAssign}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1120] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition"
               >
                 <Shuffle className="h-3.5 w-3.5" />
                 <span>Auto Round-Robin Assign</span>
@@ -350,17 +348,17 @@ export const JudgingRubricsStudio: React.FC = () => {
                       <div className="font-bold text-slate-900 truncate">
                         {tm?.teamName || a.teamId}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-xs text-slate-500 truncate">
                         Judge: {a.judgeName}
                       </div>
                       {a.isConflictBlocked && (
-                        <div className="text-[10px] font-semibold text-rose-700">
+                        <div className="text-xs font-semibold text-rose-700">
                           COI Blocked: {a.conflictReason}
                         </div>
                       )}
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${
                         a.isConflictBlocked
                           ? "bg-rose-100 text-rose-700"
                           : "bg-emerald-100 text-emerald-700"
@@ -406,12 +404,12 @@ export const JudgingRubricsStudio: React.FC = () => {
           <div className="rounded-2xl border border-blue-100 bg-white p-5 space-y-4 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-lg tracking-wide text-blue-950 uppercase">Configured Dimensions</h3>
-                <p className="text-[11px] text-slate-500">Total weight must equal 100%</p>
+                <h3 className="font-extrabold tracking-tight text-lg text-blue-950">Configured Dimensions</h3>
+                <p className="text-xs text-slate-500">Total weight must equal 100%</p>
               </div>
 
               <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                className={`rounded-md px-2.5 py-0.5 text-xs font-bold ${
                   totalWeight === 100
                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                     : "bg-amber-50 text-amber-700 border border-amber-200"
@@ -432,14 +430,14 @@ export const JudgingRubricsStudio: React.FC = () => {
                       {eventRubrics.length > 1 && (
                         <button
                           onClick={() => deleteRubric(r.id)}
-                          className="text-slate-400 hover:text-rose-500 transition p-1"
+                          className="text-slate-500 hover:text-rose-500 transition p-1"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">{r.description}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{r.description}</p>
                   <div>
                     <input
                       type="range"
@@ -457,7 +455,7 @@ export const JudgingRubricsStudio: React.FC = () => {
 
             {/* Add New Criterion Form */}
             <form onSubmit={handleAddRubric} className="pt-3 border-t border-slate-100 space-y-3 text-xs">
-              <h4 className="font-extrabold tracking-tight text-sm text-blue-950 uppercase tracking-wide">Add Evaluation Dimension</h4>
+              <h4 className="font-extrabold tracking-tight text-sm text-blue-950">Add Evaluation Dimension</h4>
               <div>
                 <input
                   type="text"
@@ -465,7 +463,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                   placeholder="e.g. System Security, Feasibility, Novelty"
                   value={newRubricName}
                   onChange={(e) => setNewRubricName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
               </div>
               <div className="flex gap-2">
@@ -474,7 +472,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                   placeholder="Short descriptor for jury"
                   value={newRubricDesc}
                   onChange={(e) => setNewRubricDesc(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-500 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
                 <div className="flex items-center gap-1">
                     <input
@@ -508,17 +506,16 @@ export const JudgingRubricsStudio: React.FC = () => {
           <div className="rounded-2xl border border-blue-100 bg-white p-5 space-y-5 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="font-extrabold tracking-tight text-lg tracking-wide text-blue-950 uppercase flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-blue-600" />
+                <h3 className="font-extrabold tracking-tight text-lg text-blue-950">
                   Live Scoring Pad
                 </h3>
                 <p className="text-xs text-slate-500">Select squad and slide criteria scores</p>
               </div>
 
               <div className="text-right">
-                <div className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Calculated Score</div>
+                <div className="text-xs text-slate-500 font-bold">Calculated Score</div>
                 <div className="text-2xl sm:text-3xl font-extrabold text-blue-600 leading-none mt-1">
-                  {computedTotal.toFixed(1)} <span className="text-xs font-sans text-slate-400">/ 100</span>
+                  {computedTotal.toFixed(1)} <span className="text-xs font-sans text-slate-500">/ 100</span>
                 </div>
               </div>
             </div>
@@ -569,7 +566,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                     placeholder="e.g. Dr. K. Ramanathan"
                     value={judgeName}
                     onChange={(e) => setJudgeName(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
                   />
                 </div>
               </div>
@@ -579,10 +576,10 @@ export const JudgingRubricsStudio: React.FC = () => {
                 <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-blue-950">{selectedTeam.teamName}</span>
-                    <span className="text-slate-500 text-[11px]">{selectedTeam.collegeName}</span>
+                    <span className="text-slate-500 text-xs">{selectedTeam.collegeName}</span>
                   </div>
                   {teamSubmission ? (
-                    <div className="text-slate-600 text-[11px] space-y-1">
+                    <div className="text-slate-600 text-xs space-y-1">
                       <div>Problem: <span className="text-slate-900 font-medium">{teamSubmission.problemStatement}</span></div>
                       <div className="flex flex-wrap items-center gap-3 pt-1">
                         <a
@@ -608,7 +605,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="text-slate-400 text-[11px]">No formal project submission linked yet.</div>
+                    <div className="text-slate-500 text-xs">No formal project submission linked yet.</div>
                   )}
                 </div>
               )}
@@ -651,7 +648,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                       <div className="flex items-center justify-between">
                         <div>
                           <span className="text-sm font-bold text-blue-950">{r.name}</span>
-                          <span className="ml-2 text-slate-500 text-[11px]">({r.weightPercentage}%)</span>
+                          <span className="ml-2 text-slate-500 text-xs">({r.weightPercentage}%)</span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -663,7 +660,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                             <Minus className="h-3.5 w-3.5" />
                           </button>
                           <span className="min-w-[54px] text-center text-base font-extrabold text-blue-600 tabular-nums">
-                            {currentVal} <span className="text-xs font-sans text-slate-400">/ 10</span>
+                            {currentVal} <span className="text-xs font-sans text-slate-500">/ 10</span>
                           </span>
                           <button
                             type="button"
@@ -697,7 +694,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                   placeholder="e.g. Robust architecture, crisp technical defense on concurrency."
                   value={feedback}
                   onChange={(e) => setFeedback(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
 
@@ -714,7 +711,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                     type="button"
                     disabled={!selectedTeam}
                     onClick={() => saveEvaluationCore(true)}
-                    className="sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B1120] py-3.5 px-5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50 transition shadow-sm min-h-[44px]"
+                    className="sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-3.5 px-5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50 transition shadow-sm min-h-[44px]"
                   >
                     <span>Save &amp; Next Team</span>
                     <ArrowRight className="h-4 w-4" />

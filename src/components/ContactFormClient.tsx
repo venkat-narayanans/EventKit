@@ -47,13 +47,13 @@ export const ContactFormClient: React.FC = () => {
         <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
           <CheckCircle2 className="h-6 w-6" />
         </div>
-        <h2 className="font-extrabold tracking-tight text-2xl text-emerald-950 uppercase">
+        <h2 className="font-extrabold tracking-tight text-2xl text-emerald-950">
           Message Received
         </h2>
         <p className="text-xs sm:text-sm text-emerald-800 max-w-md mx-auto">
           {receipt.message}
         </p>
-        <div className="inline-block rounded-full bg-white border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700 tabular-nums">
+        <div className="inline-block rounded-md bg-white border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-700 tabular-nums">
           Reference: {receipt.ticketRef}
         </div>
         <div className="pt-2">
@@ -91,7 +91,7 @@ export const ContactFormClient: React.FC = () => {
             placeholder="e.g. Dr. Ramesh Iyer"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
           />
         </div>
 
@@ -107,7 +107,7 @@ export const ContactFormClient: React.FC = () => {
             placeholder="coordinator@college.edu"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
           />
         </div>
       </div>
@@ -124,7 +124,7 @@ export const ContactFormClient: React.FC = () => {
             placeholder="e.g. National Institute of Technology"
             value={institution}
             onChange={(e) => setInstitution(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
           />
         </div>
 
@@ -165,14 +165,14 @@ export const ContactFormClient: React.FC = () => {
           placeholder="Tell us about your upcoming hackathon or fest timeline, expected squad count, and any custom requirements..."
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none resize-none"
+          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none resize-none"
         />
       </div>
 
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 disabled:opacity-60"
+        className="w-full rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700 transition shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
       >
         <Send className="h-4 w-4" />
         <span>{isSubmitting ? "Sending..." : "Send Message"}</span>

@@ -123,7 +123,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -132,11 +132,10 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
       >
         <div className="flex items-start justify-between border-b border-slate-100 pb-3">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+            <div className="text-xs font-bold text-blue-600">
               {event.title}
             </div>
-            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 uppercase tracking-wide flex items-center gap-2 mt-0.5">
-              <UserPlus className="h-5 w-5 text-blue-600" />
+            <h2 className="font-extrabold tracking-tight text-2xl text-blue-950 mt-0.5">
               <span>On-Spot Registration</span>
             </h2>
           </div>
@@ -144,7 +143,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
@@ -160,7 +159,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           <div className="space-y-4">
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-2">
               <CheckCircle2 className="h-9 w-9 text-emerald-600 mx-auto" />
-              <h3 className="font-extrabold tracking-tight text-2xl text-emerald-950 uppercase tracking-wide">
+              <h3 className="font-extrabold tracking-tight text-2xl text-emerald-950">
                 Participant Registered!
               </h3>
               <p className="text-xs sm:text-sm text-emerald-800">
@@ -203,7 +202,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                 placeholder="e.g. Alpha Squad (or individual participant name)"
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
@@ -218,7 +217,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                   placeholder="Full Name"
                   value={leaderName}
                   onChange={(e) => setLeaderName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
               <div>
@@ -231,7 +230,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                   placeholder="participant@college.edu"
                   value={leaderEmail}
                   onChange={(e) => setLeaderEmail(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                 />
               </div>
             </div>
@@ -246,7 +245,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                 placeholder="College or Institution Name"
                 value={collegeName}
                 onChange={(e) => setCollegeName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
 
@@ -275,19 +274,19 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                       placeholder={`Member ${idx + 2} Name`}
                       value={tm.name}
                       onChange={(e) => handleUpdateMember(idx, "name", e.target.value)}
-                      className="sm:col-span-5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                      className="sm:col-span-5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <input
                       type="email"
                       placeholder="Email (optional)"
                       value={tm.email}
                       onChange={(e) => handleUpdateMember(idx, "email", e.target.value)}
-                      className="sm:col-span-6 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+                      className="sm:col-span-6 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => handleRemoveMember(idx)}
-                      className="sm:col-span-1 p-2 text-slate-400 hover:text-rose-600 justify-self-end"
+                      className="sm:col-span-1 p-2 text-slate-500 hover:text-rose-600 justify-self-end"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
