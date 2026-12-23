@@ -4,6 +4,7 @@ import {
   getServerWorkspace,
   resetServerWorkspace,
   runWorkspaceTransaction,
+  saveState,
 } from "../serverStore";
 import { POST as organizerPost } from "@/app/api/auth/organizer/route";
 import { GET as participantGet, POST as participantPost } from "@/app/api/participants/route";
@@ -117,13 +118,15 @@ describe("Who may read and change what", () => {
   });
 
   it("decides payment, price, size and dates on the server", async () => {
+    saveState({ ...getServerWorkspace(), payeeDetails: [{ ownerId: owner.id, upiIds: [], activeUpi: "fest@sbi" }] });
     await send({ action: "upsertEvent", event: makeEvent("evt-paid", { isPaid: true, ticketPrice: 500 }) }, owner.cookie);
     await send({ action: "upsertEvent", event: makeEvent("evt-old", { registrationDeadline: "2020-01-01T10:00" }) }, owner.cookie);
     await send({ action: "upsertEvent", event: makeEvent("evt-pair", { teamSizeMin: 2, teamSizeMax: 2 }) }, owner.cookie);
 
     const paid = (id: string, utrNumber?: string) =>
       send({ action: "registerTeam", team: makeTeam(id, "evt-paid", { paymentStatus: "verified", checkedIn: true, utrNumber }) });
-    expect((await paid("tm-p0")).status).toBe(400);
+    expect((await paid("tm-p0")).data.team.paymentStatus).toBe("pending");
+    expect((await paid("tm-p3", "123")).status).toBe(400);
     const first = await paid("tm-p1", "432190887123");
     expect(first.data.team.paymentStatus).toBe("pending");
     expect(first.data.team.checkedIn).toBe(false);

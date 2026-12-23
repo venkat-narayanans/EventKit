@@ -43,43 +43,6 @@ function getSessionSecret(): string {
   return globalSecretHolder.__festraServerSessionSecret;
 }
 
-/** False when the secret would be lost at the next restart. */
-export const hasLastingServerSecret = (): boolean =>
-  (process.env.FESTRA_SIGNING_SECRET || process.env.TICKET_SIGNING_SECRET || "").length >= 16;
-
-const sealingKey = () =>
-  Buffer.from(crypto.hkdfSync("sha256", getSessionSecret(), "festra", "festra-sealed-value-v1", 32));
-
-/**
- * Encrypts a value for storage. `context` ties it to one record, so a sealed value
- * copied into another account's record does not open there.
- */
-export function sealValue(value: string, context: string): string {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", sealingKey(), iv);
-  cipher.setAAD(Buffer.from(context, "utf8"));
-  const body = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  return ["v1", iv, cipher.getAuthTag(), body]
-    .map((part) => (typeof part === "string" ? part : part.toString("base64url")))
-    .join(".");
-}
-
-/** Null when the value was changed, or was sealed with another server secret. */
-export function openSealedValue(sealed: string, context: string): string | null {
-  try {
-    const [version, iv, tag, body] = sealed.split(".");
-    if (version !== "v1") return null;
-    const decipher = crypto.createDecipheriv("aes-256-gcm", sealingKey(), Buffer.from(iv, "base64url"), {
-      authTagLength: 16,
-    });
-    decipher.setAAD(Buffer.from(context, "utf8"));
-    decipher.setAuthTag(Buffer.from(tag, "base64url"));
-    return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
-}
-
 /**
  * OWASP A02: Memory-hard scrypt password hashing with 16-byte CSPRNG salt.
  */

@@ -263,6 +263,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   // LEVEL 2 & LEVEL 3: SELECTED EVENT ANALYTICS + REGISTERED TEAMS + TEAMMATES
   // =========================================================================
   const eventTeams = teams.filter((t) => t.eventId === openedEvent.id);
+  /** Squads that paid a UPI ID and wait for someone to find the money. */
+  const toCheck = eventTeams.filter((t) => t.paymentStatus === "pending" && t.utrNumber);
   const checkedInCount = eventTeams.filter((t) => t.checkedIn).length;
   const allParticipantRows = eventTeams.flatMap((team) =>
     getTeamMembers(team).map((member) => ({
@@ -295,6 +297,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
       t.leaderName.toLowerCase().includes(q) ||
       t.collegeName.toLowerCase().includes(q) ||
       t.ticketId.toLowerCase().includes(q) ||
+      Boolean(t.utrNumber?.includes(q)) ||
       memberMatch
     );
   });
@@ -444,6 +447,17 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         </section>
       )}
 
+      {toCheck.length > 0 && (canManageEvents || canOnSpotRegister) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-amber-900">
+          <p className="font-semibold">
+            {toCheck.length === 1 ? "1 squad says it has paid." : `${toCheck.length} squads say they have paid.`} Look for the money in your UPI app, then confirm it.
+          </p>
+          <button type="button" onClick={() => showSquad(toCheck[0].id)} className={btn.secondary}>
+            Check payments
+          </button>
+        </div>
+      )}
+
       {tabs.length > 1 && shownTab && <Tabs label="Event details" value={shownTab} onChange={setTab} items={tabs} />}
 
       {shownTab === "phases" && <EventPhasesEditor event={openedEvent} />}
@@ -534,7 +548,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               <Empty title="No squads match" text="Try another name." />
             ) : (
               <ul className="ws-panel divide-y divide-slate-200 overflow-hidden">
-                {filteredTeams.map((team) => {
+                {[...filteredTeams].sort((a, b) => Number(toCheck.includes(b)) - Number(toCheck.includes(a))).map((team) => {
                   const members = getTeamMembers(team);
                   const presentInSquad = members.filter((m) => Boolean(m.present)).length;
                   const isExpanded = selectedTeamId === team.id;
@@ -566,15 +580,9 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                             {presentInSquad} of {members.length} here
                             <Bar part={presentInSquad} whole={members.length} tone="bg-emerald-500" className="mt-1.5 h-1.5" />
                           </span>
-                          {team.paymentStatus !== "free" && (canManageEvents || canOnSpotRegister) && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPaymentStatus(team.id, team.paymentStatus === "pending" ? "verified" : "pending")
-                              }
-                              className={team.paymentStatus === "pending" ? btn.secondary : btn.quiet}
-                            >
-                              {team.paymentStatus === "pending" ? "Confirm payment" : "Undo payment"}
+                          {team.paymentStatus === "verified" && (canManageEvents || canOnSpotRegister) && (
+                            <button type="button" onClick={() => setPaymentStatus(team.id, "pending")} className={btn.quiet}>
+                              Undo payment
                             </button>
                           )}
                           <button
@@ -593,14 +601,42 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                         </div>
                       </div>
 
+                      {team.paymentStatus === "pending" && (
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3.5 pl-11 sm:px-5 sm:pl-12">
+                          <p className="text-sm text-amber-800 [overflow-wrap:anywhere]">
+                            {team.utrNumber ? (
+                              <>
+                                Says it paid{openedEvent.ticketPrice > 0 && ` ₹${openedEvent.ticketPrice}`}
+                                {team.paidTo && ` to ${team.paidTo}`}, UPI reference{" "}
+                                <span className="font-semibold tabular-nums">{team.utrNumber}</span>
+                              </>
+                            ) : (
+                              "Has not paid yet"
+                            )}
+                          </p>
+                          {(canManageEvents || canOnSpotRegister) && (
+                            <div className="flex flex-wrap gap-2">
+                              <button type="button" onClick={() => setPaymentStatus(team.id, "verified")} className={btn.secondary}>
+                                Confirm payment
+                              </button>
+                              {team.utrNumber && (
+                                <button type="button" onClick={() => setPaymentStatus(team.id, "not_received")} className={btn.quiet}>
+                                  Not received
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       {isExpanded && (
                         <div className="ws-open px-4 pb-5 sm:px-5 sm:pl-12">
                           <p className="text-sm text-slate-600">
                             Pass number <span className="tabular-nums text-slate-900">{team.ticketId}</span>
                             {team.paidOnline && ". Paid online"}
-                            {team.utrNumber && (
+                            {team.paymentStatus !== "pending" && team.utrNumber && (
                               <>
                                 . UPI reference <span className="tabular-nums text-slate-900">{team.utrNumber}</span>
+                                {team.paidTo && ` to ${team.paidTo}`}
                               </>
                             )}
                           </p>

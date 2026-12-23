@@ -13,25 +13,25 @@ export function middleware(request: NextRequest) {
   const isProd = process.env.NODE_ENV === "production";
 
   // The payment window: its script, its frame, and the bank page it opens.
-  const razorpay = "https://*.razorpay.com";
+  const cashfree = "https://*.cashfree.com";
 
   // Allow 'unsafe-eval' in dev only for Next.js React Fast Refresh
   const scriptSrc = isProd
-    ? `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com ${razorpay}`
-    : `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com ${razorpay}`;
+    ? `script-src 'self' 'unsafe-inline' https://www.googletagmanager.com ${cashfree}`
+    : `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com ${cashfree}`;
 
   const csp = [
     "default-src 'self'",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://www.google-analytics.com ${razorpay}`,
+    `img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://www.google-analytics.com ${cashfree}`,
     "font-src 'self' data:",
-    `connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com ${razorpay}`,
-    `frame-src 'self' ${razorpay}`,
+    `connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com ${cashfree}`,
+    `frame-src 'self' ${cashfree}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
-    `form-action 'self' ${razorpay}`,
+    `form-action 'self' ${cashfree}`,
     "frame-ancestors 'none'",
   ].join("; ");
 

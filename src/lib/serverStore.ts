@@ -17,7 +17,7 @@ import {
   OpenTeamSummary,
   OrganizerAccount,
   ParticipantAccount,
-  PayoutAccount,
+  PayeeDetails,
   PortalOrg,
   PushSubscriptionRecord,
   QueuedOfflineScan,
@@ -49,7 +49,15 @@ import {
 } from "./serverSecurity";
 import { newId, newTicketId } from "./ids";
 import { buildEventStandings } from "./standings";
-import { DEFAULT_CHARGE_PERCENT, holdsPlace, MAX_FEE_RUPEES, paysOnline, squadPrice } from "./teamFee";
+import {
+  holdsPlace,
+  MAX_FEE_RUPEES,
+  ONLINE_CHARGE_PERCENT,
+  paymentChange,
+  paysOnline,
+  squadPrice,
+  type PaymentDecision,
+} from "./teamFee";
 import { judgeScoreKey, submissionKey } from "./workspaceRecords";
 import {
   getSupabaseAdminClient,
@@ -89,8 +97,8 @@ export interface ServerWorkspaceState {
   sponsorBounties: SponsorBounty[];
   eventAlerts: EventAlert[];
   pushSubscriptions?: PushSubscriptionRecord[];
-  /** Holds sealed gateway keys. No snapshot may ever include this list. */
-  payoutAccounts: PayoutAccount[];
+  /** Where the money goes. Only the owner sees it, through the payments route. */
+  payeeDetails: PayeeDetails[];
   feeOrders: FeeOrder[];
 }
 
@@ -117,7 +125,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   sponsorBounties: [],
   eventAlerts: [],
   pushSubscriptions: [],
-  payoutAccounts: [],
+  payeeDetails: [],
   feeOrders: [],
 };
 
@@ -181,7 +189,7 @@ function normalizeWorkspacePayload(
     pushSubscriptions: Array.isArray(parsed?.pushSubscriptions)
       ? parsed.pushSubscriptions
       : [],
-    payoutAccounts: Array.isArray(parsed?.payoutAccounts) ? parsed.payoutAccounts : [],
+    payeeDetails: Array.isArray(parsed?.payeeDetails) ? parsed.payeeDetails : [],
     feeOrders: Array.isArray(parsed?.feeOrders) ? parsed.feeOrders : [],
   };
 }
@@ -323,25 +331,41 @@ function normalizeMembers(team: RegisteredTeam): TeamMember[] {
   }));
 }
 
-/** Squads that take up a place. Online squads that never paid lose theirs after a while. */
+/** Squads that take up a place. Squads that never paid lose theirs after a while. */
 export function countPlacesTaken(event: Event, exceptTeamId?: string): number {
   return getServerWorkspace().teams.filter(
     (t) => t.eventId === event.id && t.id !== exceptTeamId && holdsPlace(t, event)
   ).length;
 }
 
+/** The UPI ID squads should pay. An event from before the Payments page keeps its own. */
+export function getEventUpiId(eventId: string, ownerId: string | undefined): string | undefined {
+  const state = getServerWorkspace();
+  return (
+    state.payeeDetails.find((p) => p.ownerId === ownerId)?.activeUpi ||
+    state.events.find((e) => e.id === eventId)?.upiId
+  );
+}
+
 /**
- * The server sets the price students pay, so a changed browser cannot. The unused
- * fields are set to undefined on purpose: the event is merged over the old copy.
+ * The server sets the price and the UPI ID students see, so an edited event cannot
+ * send their money elsewhere. The unused fields are set to undefined on purpose:
+ * the event is merged over the old copy.
  */
 export function withServerFee(event: Event, ownerId: string | undefined): Event {
-  if (!paysOnline(event)) return { ...event, feeMethod: undefined, feeReceives: undefined };
+  if (!paysOnline(event)) {
+    return {
+      ...event,
+      feeMethod: undefined,
+      feeReceives: undefined,
+      upiId: event.isPaid ? getEventUpiId(event.id, ownerId) : undefined,
+    };
+  }
   const receives = Math.min(MAX_FEE_RUPEES, Math.max(1, Math.round(Number(event.feeReceives)) || 1));
-  const account = getServerWorkspace().payoutAccounts.find((a) => a.ownerId === ownerId);
   return {
     ...event,
     feeReceives: receives,
-    ticketPrice: squadPrice(receives, account?.chargePercent ?? DEFAULT_CHARGE_PERCENT),
+    ticketPrice: squadPrice(receives, ONLINE_CHARGE_PERCENT),
     upiId: undefined,
   };
 }
@@ -666,12 +690,12 @@ export function removeServerTeam(teamId: string): ServerWorkspaceState {
 
 export function setServerPaymentStatus(
   teamId: string,
-  paymentStatus: "pending" | "verified"
+  decision: PaymentDecision
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
   return saveState({
     ...current,
-    teams: current.teams.map((t) => (t.id === teamId ? { ...t, paymentStatus } : t)),
+    teams: current.teams.map((t) => (t.id === teamId ? { ...t, ...paymentChange(decision) } : t)),
   });
 }
 

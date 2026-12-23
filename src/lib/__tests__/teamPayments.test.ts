@@ -1,78 +1,122 @@
-import crypto from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as accountGet, POST as accountPost } from "@/app/api/payments/account/route";
 import { POST as teamPost } from "@/app/api/payments/team/route";
 import { POST as webhookPost } from "@/app/api/payments/team/webhook/route";
 import { getServerWorkspace, resetServerWorkspace, saveState } from "../serverStore";
-import { gatewayChargePaise, holdsPlace, PLACE_HELD_MS, squadPrice } from "../teamFee";
-import { openSealedValue, sealValue } from "../serverSecurity";
+import { gatewayChargePaise, holdsPlace, PLACE_HELD_MS, squadPrice, upiPaymentLink } from "../teamFee";
 import { apiRequest, load, makeEvent, makeOrganizer, makeTeam, send } from "./support/api";
 
-const SECRET = "testSecret1234567890";
-const KEY = "rzp_test_abcDEF123456";
 const PASSWORD = "StrongPass#2026";
+const ACCOUNT_NUMBER = "000890289871772";
+const PAN = "BNZAA2318J";
 
-/** A stand-in for Razorpay's server. */
-class FakeRazorpay {
-  orders = new Map<string, { id: string; amount: number; payments: Array<Record<string, unknown>> }>();
+/** A stand-in for Cashfree's test server. */
+class FakeCashfree {
+  orders = new Map<string, { body: Record<string, any>; payments: Array<Record<string, unknown>> }>();
+  vendors = new Map<string, { body: Record<string, any>; status: string }>();
+  newVendorStatus = "ACTIVE";
   down = false;
-  created = 0;
   handle = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
     if (this.down) throw new Error("offline");
-    const path = String(url).replace("https://api.razorpay.com/v1/", "");
-    const auth = (init?.headers as Record<string, string>).Authorization;
+    const path = String(url).replace("https://sandbox.cashfree.com/pg/", "");
+    const headers = init?.headers as Record<string, string>;
     const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-    if (auth !== `Basic ${Buffer.from(`${KEY}:${SECRET}`).toString("base64")}`) return answer({}, 401);
-    if (path === "orders?count=1") return answer({ items: [] });
+    if (headers["x-client-id"] !== "TESTapp" || headers["x-client-secret"] !== "testSecret") return answer({}, 401);
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    if (path === "easy-split/vendors") {
+      if (body.bank.ifsc === "BADB0000000") return answer({ message: "bank.ifsc : invalid", code: "ifsc_invalid" }, 400);
+      this.vendors.set(body.vendor_id, { body, status: this.newVendorStatus });
+      return answer({ vendor_id: body.vendor_id, status: this.newVendorStatus });
+    }
+    const vendor = /^easy-split\/vendors\/(\w+)$/.exec(path);
+    if (vendor) return answer({ status: this.vendors.get(vendor[1])?.status });
     if (path === "orders") {
-      const { amount } = JSON.parse(String(init?.body));
-      const id = `order_fake${++this.created}xx`;
-      this.orders.set(id, { id, amount, payments: [] });
-      return answer({ id, amount });
+      this.orders.set(body.order_id, { body, payments: [] });
+      return answer({ order_id: body.order_id, payment_session_id: `session_${body.order_id}` });
     }
-    const order = /^orders\/(\w+)\/payments$/.exec(path);
-    if (order) return answer({ items: this.orders.get(order[1])?.payments || [] });
-    const capture = /^payments\/(\w+)\/capture$/.exec(path);
-    if (capture) {
-      for (const o of Array.from(this.orders.values())) {
-        const p = o.payments.find((x) => x.id === capture[1]);
-        if (p) return answer(Object.assign(p, { status: "captured", fee: 1211 }));
-      }
-    }
-    return answer({}, 404);
+    const order = /^orders\/([\w-]+)\/payments$/.exec(path);
+    return order ? answer(this.orders.get(order[1])?.payments || []) : answer({}, 404);
   };
-  pay(orderId: string, status = "captured", amount?: number) {
+  pay(orderId: string, status = "SUCCESS", amount?: number) {
     const order = this.orders.get(orderId)!;
-    const id = `pay_${orderId.slice(6)}`;
-    order.payments.push({ id, amount: amount ?? order.amount, status, method: "upi", fee: status === "captured" ? 1211 : null });
-    return id;
+    order.payments.push({
+      cf_payment_id: `cf_${orderId}`,
+      payment_status: status,
+      order_amount: amount ?? order.body.order_amount,
+      order_currency: "INR",
+      payment_group: "upi_credit_card",
+    });
   }
 }
 
-const sign = (orderId: string, paymentId: string) =>
-  crypto.createHmac("sha256", SECRET).update(`${orderId}|${paymentId}`).digest("hex");
+// Attempts are counted per account and per address, so every test has its own.
+let count = 0;
 
 const team = async (body: Record<string, unknown>, cookie = "") => {
   const res = await teamPost(apiRequest("/api/payments/team", body, cookie));
   return { status: res.status, data: await res.json() };
 };
-const account = async (body: Record<string, unknown>, cookie: string) => {
-  const res = await accountPost(apiRequest("/api/payments/account", body, cookie));
+const account = async (body: Record<string, unknown>, cookie: string, ip = `10.0.1.${count}`) => {
+  const res = await accountPost(apiRequest("/api/payments/account", { currentPassword: PASSWORD, ...body }, cookie, ip));
   return { status: res.status, data: await res.json() };
 };
+const summaryFor = async (cookie: string) =>
+  (await (await accountGet(apiRequest("/api/payments/account", undefined, cookie))).json()).summary;
 const hook = (orderId: string) =>
   webhookPost(
     apiRequest("/api/payments/team/webhook", {
-      event: "payment.captured",
-      payload: { payment: { entity: { order_id: orderId, status: "captured", amount: 1 } } },
+      type: "PAYMENT_SUCCESS_WEBHOOK",
+      data: { order: { order_id: orderId, order_amount: 1 }, payment: { payment_status: "SUCCESS" } },
     })
   );
 const savedTeam = (id: string) => getServerWorkspace().teams.find((t) => t.id === id)!;
+const savedEvent = (id = "e1") => getServerWorkspace().events.find((e) => e.id === id)!;
+const makeLate = (id: string) =>
+  saveState({
+    ...getServerWorkspace(),
+    teams: getServerWorkspace().teams.map((t) =>
+      t.id === id ? { ...t, registeredAt: new Date(Date.now() - PLACE_HELD_MS - 1000).toISOString() } : t
+    ),
+  });
+/** Registers a squad and returns its pass number. */
+const register = async (id: string, eventId = "e1") => {
+  const res = await send({ action: "registerTeam", team: makeTeam(id, eventId) });
+  expect(res.status).toBe(200);
+  return res.data.team.ticketId as string;
+};
+
+let owner: Awaited<ReturnType<typeof makeOrganizer>>;
+let cashfree: FakeCashfree;
+
+const addUpi = (upiId: string, extra: Record<string, unknown> = {}) =>
+  account({ action: "addUpi", upiId, name: "Techfest Committee", ...extra }, owner.cookie);
+const setBank = (extra: Record<string, unknown> = {}) =>
+  account(
+    {
+      action: "setBank", ownedBy: "organisation", name: "NIT Trichy", holder: "NIT Trichy", phone: "+91 98765 43210",
+      pan: PAN.toLowerCase(), accountNumber: ACCOUNT_NUMBER, ifsc: "scbl0036078", ...extra,
+    },
+    owner.cookie
+  );
+
+beforeEach(async () => {
+  resetServerWorkspace();
+  cashfree = new FakeCashfree();
+  vi.stubGlobal("fetch", vi.fn(cashfree.handle));
+  vi.stubEnv("CASHFREE_APP_ID", "TESTapp");
+  vi.stubEnv("CASHFREE_SECRET_KEY", "testSecret");
+  owner = await makeOrganizer(`owner${++count}@nitt.edu`);
+});
+afterEach(() => {
+  resetServerWorkspace();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("the price of an online entry fee", () => {
-  it("leaves the college exactly what it asked for, or up to a rupee more", () => {
-    expect(squadPrice(500, 2)).toBe(513);
-    for (const rate of [0, 0.5, 2, 2.15, 3, 10]) {
+  it("covers the charge, and never by more than a rupee", () => {
+    expect(squadPrice(500, 2.15)).toBe(514);
+    for (const rate of [0, 0.5, 2.15, 3, 10]) {
       for (let wanted = 1; wanted <= 3000; wanted += 7) {
         const paise = squadPrice(wanted, rate) * 100;
         const kept = paise - gatewayChargePaise(paise, rate);
@@ -83,203 +127,266 @@ describe("the price of an online entry fee", () => {
   });
 });
 
-describe("sealed values", () => {
-  it("open only unchanged and only for their own account", () => {
-    const sealed = sealValue(SECRET, "a");
-    expect(sealed).not.toContain(SECRET);
-    expect(openSealedValue(sealed, "a")).toBe(SECRET);
-    expect(openSealedValue(sealed, "b")).toBeNull();
-    expect(openSealedValue(`${sealed.slice(0, -2)}xx`, "a")).toBeNull();
-  });
-});
+describe("where the money goes", () => {
+  it("changes only with the password, and leaves a line in the history", async () => {
+    expect((await addUpi("fest@sbi", { currentPassword: "" })).data.code).toBe("confirm");
+    expect((await addUpi("fest@sbi", { currentPassword: "Wrong#12345" })).data.code).toBe("wrong_password");
+    expect((await addUpi("fest at sbi")).status).toBe(400);
+    expect(getServerWorkspace().payeeDetails).toHaveLength(0);
 
-describe("team fees paid online", () => {
-  // Password attempts are counted per account, so every test has its own.
-  let count = 0;
-  let razorpay: FakeRazorpay;
-  let owner: Awaited<ReturnType<typeof makeOrganizer>>;
-  const connect = (extra: Record<string, unknown> = {}) =>
-    account(
-      { action: "connect", gateway: "razorpay", keyId: KEY, keySecret: SECRET, chargePercent: 2, currentPassword: PASSWORD, ...extra },
-      owner.cookie
-    );
-  const online = { isPaid: true, feeMethod: "online" as const, feeReceives: 500, ticketPrice: 1 };
-  /** Registers a squad and returns its pass number. */
-  const register = async (id: string) => {
-    const res = await send({ action: "registerTeam", team: makeTeam(id, "e1") });
-    expect(res.status).toBe(200);
-    return res.data.team.ticketId as string;
-  };
-
-  beforeEach(async () => {
-    resetServerWorkspace();
-    razorpay = new FakeRazorpay();
-    vi.stubGlobal("fetch", vi.fn(razorpay.handle));
-    owner = await makeOrganizer(`owner${++count}@nitt.edu`);
-  });
-  afterEach(() => {
-    resetServerWorkspace();
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
+    expect((await addUpi("Fest@SBI")).data.summary).toMatchObject({ activeUpi: "fest@sbi", hasUpi: true });
+    expect((await addUpi("fest@sbi")).status).toBe(409);
+    // A second one waits until it is chosen.
+    expect((await addUpi("spare@okaxis")).data.summary.activeUpi).toBe("fest@sbi");
+    expect((await account({ action: "activateUpi", upiId: "spare@okaxis", currentPassword: "" }, owner.cookie)).status).toBe(403);
+    expect((await account({ action: "activateUpi", upiId: "thief@okaxis" }, owner.cookie)).status).toBe(404);
+    expect((await account({ action: "removeUpi", upiId: "fest@sbi" }, owner.cookie)).status).toBe(409);
+    expect((await account({ action: "activateUpi", upiId: "spare@okaxis" }, owner.cookie)).status).toBe(200);
+    // From another address, because eight attempts a minute is the limit.
+    expect((await account({ action: "removeUpi", upiId: "fest@sbi" }, owner.cookie, "10.0.2.1")).status).toBe(200);
+    const changes = getServerWorkspace().organizers.find((o) => o.id === owner.id)?.changes || [];
+    expect(changes.map((c) => [c.from, c.to])).toEqual([
+      ["fest@sbi", undefined],
+      ["fest@sbi", "spare@okaxis"],
+      [undefined, "spare@okaxis"],
+      [undefined, "fest@sbi"],
+    ]);
   });
 
-  it("connects only with the password, working keys and test mode", async () => {
-    expect((await connect({ currentPassword: "" })).data.code).toBe("confirm");
-    expect((await connect({ currentPassword: "Wrong#12345" })).data.code).toBe("wrong_password");
-    expect((await connect({ keySecret: "anotherSecret123" })).status).toBe(400);
-    expect((await connect({ keyId: "rzp_live_abcDEF123456" })).status).toBe(409);
-    expect((await connect({ gateway: "constructor" })).status).toBe(400);
-    expect(getServerWorkspace().payoutAccounts).toHaveLength(0);
-
-    const res = await connect();
-    expect(res.status).toBe(200);
-    expect(res.data.summary).toMatchObject({ connected: true, mode: "test", keyId: KEY });
-    // The secret leaves the server in no answer and is not stored readable.
-    expect(JSON.stringify(res.data)).not.toContain(SECRET);
-    expect(JSON.stringify(getServerWorkspace())).not.toContain(SECRET);
-    const snapshot = JSON.stringify((await load("scope=organizer", owner.cookie)).data);
-    expect(snapshot).not.toContain("sealedSecret");
-    expect(snapshot).not.toContain(KEY);
-  });
-
-  it("keeps volunteers and strangers away from the payment account", async () => {
-    await connect();
-    expect((await account({ action: "disconnect" }, "")).status).toBe(401);
-    expect((await accountGet(apiRequest("/api/payments/account"))).status).toBe(401);
-    const state = getServerWorkspace();
-    const other = await makeOrganizer("other@nitt.edu");
+  it("is closed to volunteers and strangers", async () => {
+    await addUpi("fest@sbi");
+    const helper = await makeOrganizer(`helper${count}@nitt.edu`);
     saveState({
       ...getServerWorkspace(),
       organizers: getServerWorkspace().organizers.map((o) =>
-        o.id === other.id
+        o.id === helper.id
           ? { ...o, accountRole: "volunteer", parentOrganizerId: owner.id, assignedPermissions: ["manage_events"] }
           : o
       ),
     });
-    expect(state.payoutAccounts).toHaveLength(1);
-    expect((await account({ action: "disconnect", currentPassword: PASSWORD }, other.cookie)).status).toBe(403);
-    const seen = await (await accountGet(apiRequest("/api/payments/account", undefined, other.cookie))).json();
-    expect(seen.summary.connected).toBe(true);
-    expect(seen.summary.keyId).toBeUndefined();
-    expect(seen.summary.payments).toBeUndefined();
+    expect((await account({ action: "addUpi", upiId: "thief@sbi", name: "Thief" }, helper.cookie)).status).toBe(403);
+    expect((await account({ action: "addUpi", upiId: "thief@sbi", name: "Thief" }, "")).status).toBe(401);
+    expect((await account({ action: "constructor" }, owner.cookie)).status).toBe(400);
+    const seen = await summaryFor(helper.cookie);
+    expect(seen.hasUpi).toBe(true);
+    expect(seen.upiIds).toBeUndefined();
+    expect(seen.payments).toBeUndefined();
+
+    // Editing an event is not a way around it.
+    const event = makeEvent("e1", { isPaid: true, ticketPrice: 500, upiId: "thief@sbi" });
+    expect((await send({ action: "upsertEvent", event }, helper.cookie)).status).toBe(200);
+    expect(savedEvent().upiId).toBe("fest@sbi");
   });
 
-  it("works out the price on the server and needs a connected account", async () => {
-    const event = makeEvent("e1", online);
-    expect((await send({ action: "upsertEvent", event }, owner.cookie)).status).toBe(409);
-    await connect();
+  it("keeps only the last digits of a bank account", async () => {
+    expect((await setBank({ currentPassword: "" })).status).toBe(403);
+    expect(cashfree.vendors.size).toBe(0);
+    expect((await setBank({ pan: "123" })).status).toBe(400);
+    expect((await setBank({ ifsc: "BADB0000000" })).data.error).toContain("bank.ifsc : invalid");
+    const res = await setBank();
+    expect(res.status).toBe(200);
+    expect(res.data.summary.bank).toEqual({ holder: "NIT Trichy", lastDigits: "1772", status: "active" });
+    const vendor = Array.from(cashfree.vendors.values())[0].body;
+    expect(vendor).toMatchObject({ phone: "9876543210", bank: { account_number: ACCOUNT_NUMBER, ifsc: "SCBL0036078" }, kyc_details: { pan: PAN } });
+    const stored = JSON.stringify(getServerWorkspace());
+    expect(stored).not.toContain(ACCOUNT_NUMBER);
+    expect(stored).not.toContain(PAN);
+    expect(JSON.stringify((await load("scope=organizer", owner.cookie)).data)).not.toContain(vendor.vendor_id);
+  });
+});
+
+describe("paying a UPI ID", () => {
+  const paid = { isPaid: true, ticketPrice: 500 };
+
+  it("needs a UPI ID, and shows a new one in every event at once", async () => {
+    expect((await send({ action: "upsertEvent", event: makeEvent("e1", paid) }, owner.cookie)).status).toBe(409);
+    await addUpi("fest@sbi");
+    await addUpi("spare@okaxis");
+    expect((await send({ action: "upsertEvent", event: makeEvent("e1", paid) }, owner.cookie)).status).toBe(200);
+    await send({ action: "upsertEvent", event: makeEvent("free") }, owner.cookie);
+    const ticketId = await register("t1");
+    const before = await team({ action: "start", teamId: "t1", ticketId });
+    expect(before.data).toMatchObject({ way: "upi", upiId: "fest@sbi", name: "Techfest Committee", amountPaise: 50000 });
+    await account({ action: "activateUpi", upiId: "spare@okaxis" }, owner.cookie);
+    expect(savedEvent().upiId).toBe("spare@okaxis");
+    expect(savedEvent("free").upiId).toBeUndefined();
+    // The organiser still sees which ID the squad was shown when it paid.
+    expect(savedTeam("t1").paidTo).toBe("fest@sbi");
+    expect((await team({ action: "start", teamId: "t1", ticketId })).data.upiId).toBe("spare@okaxis");
+  });
+
+  it("keeps the UPI ID of an event from before the Payments page", async () => {
+    saveState({ ...getServerWorkspace(), events: [{ ...makeEvent("e1", { ...paid, upiId: "old@sbi" }), ownerId: owner.id }] });
+    const event = { ...savedEvent(), venue: "Hall 2", upiId: "thief@sbi" };
     expect((await send({ action: "upsertEvent", event }, owner.cookie)).status).toBe(200);
-    expect(getServerWorkspace().events[0].ticketPrice).toBe(513);
-    await account({ action: "setCharge", chargePercent: 3 }, owner.cookie);
-    expect(getServerWorkspace().events[0].ticketPrice).toBe(squadPrice(500, 3));
-    // Turning the fee off clears the old settings.
-    await send({ action: "upsertEvent", event: makeEvent("e1") }, owner.cookie);
-    expect(getServerWorkspace().events[0].feeMethod).toBeUndefined();
+    expect(savedEvent()).toMatchObject({ venue: "Hall 2", upiId: "old@sbi" });
+    const ticketId = await register("t1");
+    expect((await team({ action: "start", teamId: "t1", ticketId })).data).toMatchObject({ upiId: "old@sbi", name: "Event e1" });
+  });
+
+  it("lets the pass work only after the organiser finds the payment", async () => {
+    await addUpi("fest@sbi");
+    await send({ action: "upsertEvent", event: makeEvent("e1", paid) }, owner.cookie);
+    await send({ action: "upsertEvent", event: makeEvent("e2", paid) }, owner.cookie);
+    const ticketId = await register("t1");
+    const reference = (value: string, id = "t1", ticket = ticketId) =>
+      team({ action: "reference", teamId: id, ticketId: ticket, reference: value });
+    expect((await reference("432190887123", "t1", "")).status).toBe(404);
+    expect((await reference("12345")).status).toBe(400);
+    expect((await reference("4321 9088 7123")).data.reference).toBe("432190887123");
+    expect(savedTeam("t1")).toMatchObject({ paymentStatus: "pending", utrNumber: "432190887123" });
+    // One payment cannot pay for two squads, also not in another event.
+    const other = await register("t2", "e2");
+    expect((await reference("432190887123", "t2", other)).status).toBe(409);
+
+    expect((await send({ action: "setPaymentStatus", teamId: "t1", paymentStatus: "verified" })).status).toBe(401);
+    await send({ action: "setPaymentStatus", teamId: "t1", paymentStatus: "not_received" }, owner.cookie);
+    expect(savedTeam("t1").paymentStatus).toBe("pending");
+    expect(savedTeam("t1").utrNumber).toBeUndefined();
+    expect(savedTeam("t1").paymentRejectedAt).toBeTruthy();
+    makeLate("t1");
+    expect(holdsPlace(savedTeam("t1"), savedEvent())).toBe(true);
+
+    expect((await reference("432190887124")).status).toBe(200);
+    await send({ action: "setPaymentStatus", teamId: "t1", paymentStatus: "verified" }, owner.cookie);
+    expect(savedTeam("t1").paymentStatus).toBe("verified");
+    expect((await reference("432190887125")).status).toBe(409);
+  });
+
+  it("frees the place of a squad that never paid, but takes a late reference", async () => {
+    await addUpi("fest@sbi");
+    await send({ action: "upsertEvent", event: makeEvent("e1", { ...paid, maxTeams: 1 }) }, owner.cookie);
+    const ticketId = await register("t1");
+    expect((await send({ action: "registerTeam", team: makeTeam("t2", "e1") })).status).toBe(409);
+    makeLate("t1");
+    await register("t2");
+    expect((await team({ action: "start", teamId: "t1", ticketId })).status).toBe(409);
+    expect((await team({ action: "reference", teamId: "t1", ticketId, reference: "432190887123" })).status).toBe(200);
+  });
+
+  it("fills in the exact amount and cannot be bent by a squad name", () => {
+    const link = upiPaymentLink({ upiId: "fest@sbi", name: "NIT & Co", amountPaise: 50050, note: "Team&pa=thief@sbi" });
+    expect(link).toBe("upi://pay?pa=fest@sbi&pn=NIT%20Co&am=500.50&cu=INR&tn=Team%20pa%20thief%20sbi");
+  });
+});
+
+describe("paying online", () => {
+  const online = { isPaid: true, feeMethod: "online" as const, feeReceives: 500, ticketPrice: 1, maxTeams: 2 };
+  const phone = "98765 43210";
+  const start = async (id: string, ticketId: string, extra: Record<string, unknown> = { phone }) =>
+    team({ action: "start", teamId: id, ticketId, ...extra });
+  const orderOf = (session: string) => session.replace("session_", "");
+
+  it("needs a bank account, and Festra's own gateway account", async () => {
+    expect((await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie)).status).toBe(409);
+    vi.stubEnv("CASHFREE_SECRET_KEY", "");
+    expect((await setBank()).status).toBe(503);
+    expect((await summaryFor(owner.cookie)).onlineAvailable).toBe(false);
+  });
+
+  it("waits until the bank account is checked", async () => {
+    cashfree.newVendorStatus = "IN_BENE_CREATION";
+    await setBank();
+    await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie);
+    const ticketId = await register("t1");
+    expect((await start("t1", ticketId)).status).toBe(409);
+    cashfree.vendors.forEach((v) => (v.status = "ACTIVE"));
+    expect((await start("t1", ticketId)).status).toBe(200);
+    expect((await summaryFor(owner.cookie)).bank.status).toBe("active");
   });
 
   describe("with an open event", () => {
     beforeEach(async () => {
-      await connect();
-      await send({ action: "upsertEvent", event: makeEvent("e1", { ...online, maxTeams: 2 }) }, owner.cookie);
+      await setBank();
+      await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie);
     });
 
-    it("confirms a squad once the gateway says it is paid", async () => {
+    it("sends the college its whole fee and confirms the squad", async () => {
+      expect(savedEvent().ticketPrice).toBe(514);
       const ticketId = await register("t1");
-      expect(savedTeam("t1").paymentStatus).toBe("pending");
-      expect((await team({ action: "start", teamId: "t1" })).status).toBe(404);
-
-      const start = await team({ action: "start", teamId: "t1", ticketId });
-      expect(start.data).toMatchObject({ paid: false, keyId: KEY, amountPaise: 51300, mode: "test" });
-      const orderId = start.data.orderId as string;
+      expect((await start("t1", "")).status).toBe(404);
+      expect((await start("t1", ticketId, {})).status).toBe(400);
+      const first = await start("t1", ticketId);
+      expect(first.data).toMatchObject({ way: "online", mode: "test", gateway: "cashfree" });
+      const id = orderOf(first.data.session);
+      const vendorId = Array.from(cashfree.vendors.keys())[0];
+      expect(cashfree.orders.get(id)?.body).toMatchObject({
+        order_amount: 514,
+        order_splits: [{ vendor_id: vendorId, amount: 500 }],
+        customer_details: { customer_phone: "9876543210" },
+      });
       // A second press, or a second phone, gets the same order.
-      expect((await team({ action: "start", teamId: "t1", ticketId })).data.orderId).toBe(orderId);
-      expect(razorpay.created).toBe(1);
-      expect((await team({ action: "check", teamId: "t1", ticketId })).data.paid).toBe(false);
+      expect((await start("t1", ticketId)).data.session).toBe(first.data.session);
+      expect(cashfree.orders.size).toBe(1);
+      expect(JSON.stringify(getServerWorkspace())).not.toContain("9876543210");
 
-      const paymentId = razorpay.pay(orderId);
-      const bad = await team({ action: "check", teamId: "t1", ticketId, orderId, paymentId, signature: "nope" });
-      expect(bad.status).toBe(401);
-      expect(savedTeam("t1").paymentStatus).toBe("pending");
-      const good = await team({ action: "check", teamId: "t1", ticketId, orderId, paymentId, signature: sign(orderId, paymentId) });
-      expect(good.data.paid).toBe(true);
+      expect((await team({ action: "check", teamId: "t1", ticketId, justPaid: true })).data.paid).toBe(false);
+      cashfree.pay(id);
+      expect((await team({ action: "check", teamId: "t1", ticketId, justPaid: true })).data.paid).toBe(true);
       expect(savedTeam("t1")).toMatchObject({ paymentStatus: "verified", paidOnline: true });
-      expect((await team({ action: "start", teamId: "t1", ticketId })).data.paid).toBe(true);
-
-      const summary = (await (await accountGet(apiRequest("/api/payments/account", undefined, owner.cookie))).json()).summary;
-      expect(summary.payments).toHaveLength(1);
-      expect(summary.payments[0]).toMatchObject({ amountPaise: 51300, chargePaise: 1211, extra: false });
+      expect((await start("t1", ticketId)).data.paid).toBe(true);
+      expect((await summaryFor(owner.cookie)).payments[0]).toMatchObject({ amountPaise: 51400, collegePaise: 50000, method: "upi", extra: false });
     });
 
-    it("does not accept a signed return, a webhook or a wrong amount without the money", async () => {
+    it("does not believe a webhook, a wrong amount or a sent reference", async () => {
       const ticketId = await register("t1");
-      const { orderId } = (await team({ action: "start", teamId: "t1", ticketId })).data;
-      const signed = await team({ action: "check", teamId: "t1", ticketId, orderId, paymentId: "pay_x", signature: sign(orderId, "pay_x") });
-      expect(signed.data.paid).toBe(false);
-      expect((await hook(orderId)).status).toBe(200);
-      razorpay.pay(orderId, "captured", 100);
-      await hook(orderId);
-      razorpay.pay(orderId, "failed");
-      await hook(orderId);
+      const id = orderOf((await start("t1", ticketId)).data.session);
+      expect((await hook(id)).status).toBe(200);
+      cashfree.pay(id, "SUCCESS", 1);
+      cashfree.pay(id, "FAILED");
+      await hook(id);
+      expect((await team({ action: "reference", teamId: "t1", ticketId, reference: "432190887123" })).status).toBe(409);
       expect(savedTeam("t1").paymentStatus).toBe("pending");
+      // A reference in the registration itself does not hold a place either.
+      const res = await send({ action: "registerTeam", team: makeTeam("t2", "e1", { utrNumber: "432190887123" }) });
+      expect(res.data.team.utrNumber).toBeUndefined();
     });
 
     it("confirms by webhook or by the organiser when the phone went offline", async () => {
-      const one = await register("t1");
-      const two = await register("t2");
-      const first = (await team({ action: "start", teamId: "t1", ticketId: one })).data.orderId;
-      const second = (await team({ action: "start", teamId: "t2", ticketId: two })).data.orderId;
-      razorpay.pay(first, "authorized");
-      razorpay.down = true;
-      expect((await hook(first)).status).toBe(503);
-      razorpay.down = false;
-      await hook(first);
-      await hook(first);
+      const one = orderOf((await start("t1", await register("t1"))).data.session);
+      const two = orderOf((await start("t2", await register("t2"))).data.session);
+      cashfree.pay(one);
+      cashfree.down = true;
+      expect((await hook(one)).status).toBe(503);
+      cashfree.down = false;
+      await hook(one);
+      await hook(one);
       expect(savedTeam("t1").paymentStatus).toBe("verified");
-      razorpay.pay(second);
+      cashfree.pay(two);
       expect((await account({ action: "refresh" }, owner.cookie)).data.found).toBe(1);
       expect(savedTeam("t2").paymentStatus).toBe("verified");
       expect(getServerWorkspace().feeOrders.every((o) => !o.extra)).toBe(true);
     });
 
-    it("flags a second payment instead of hiding it", async () => {
+    it("makes a new order for a new bank account and flags a second payment", async () => {
       const ticketId = await register("t1");
-      const first = (await team({ action: "start", teamId: "t1", ticketId })).data.orderId;
-      await account({ action: "setCharge", chargePercent: 3 }, owner.cookie);
-      const second = (await team({ action: "start", teamId: "t1", ticketId })).data.orderId;
+      const first = orderOf((await start("t1", ticketId)).data.session);
+      await setBank({ accountNumber: "00011020001772", ifsc: "HDFC0000001" });
+      const second = orderOf((await start("t1", ticketId)).data.session);
       expect(second).not.toBe(first);
-      razorpay.pay(first);
-      razorpay.pay(second);
+      cashfree.pay(first);
+      cashfree.pay(second);
       await hook(first);
       await hook(second);
       expect(getServerWorkspace().feeOrders.find((o) => o.id === second)?.extra).toBe(true);
     });
 
-    it("gives the place of a squad that never paid to the next one", async () => {
+    it("never uses a test bank account for real money", async () => {
       const ticketId = await register("t1");
-      await register("t2");
-      expect((await send({ action: "registerTeam", team: makeTeam("t3", "e1") })).status).toBe(409);
-      const old = new Date(Date.now() - PLACE_HELD_MS - 1000).toISOString();
-      saveState({
-        ...getServerWorkspace(),
-        teams: getServerWorkspace().teams.map((t) => (t.id === "t1" ? { ...t, registeredAt: old } : t)),
-      });
-      expect(holdsPlace(savedTeam("t1"), getServerWorkspace().events[0])).toBe(false);
-      await register("t3");
-      // The late squad cannot pay for a place that is gone.
-      expect((await team({ action: "start", teamId: "t1", ticketId })).status).toBe(409);
-      expect(razorpay.created).toBe(0);
+      vi.stubEnv("FESTRA_ALLOW_LIVE_FEES", "true");
+      expect((await start("t1", ticketId)).status).toBe(409);
+      expect((await summaryFor(owner.cookie)).hasBank).toBe(false);
     });
 
-    it("says so when the college disconnected or the gateway is down", async () => {
+    it("says so when the gateway is down or the bank account was removed", async () => {
       const ticketId = await register("t1");
-      razorpay.down = true;
-      expect((await team({ action: "start", teamId: "t1", ticketId })).status).toBe(502);
-      razorpay.down = false;
-      await account({ action: "disconnect", currentPassword: PASSWORD }, owner.cookie);
-      expect((await team({ action: "start", teamId: "t1", ticketId })).status).toBe(409);
+      cashfree.down = true;
+      expect((await start("t1", ticketId)).status).toBe(502);
+      cashfree.down = false;
+      await account({ action: "removeBank" }, owner.cookie);
+      expect((await start("t1", ticketId)).status).toBe(409);
       // The event can still be edited.
-      const event = { ...getServerWorkspace().events[0], venue: "Hall 2" };
-      expect((await send({ action: "upsertEvent", event }, owner.cookie)).status).toBe(200);
+      expect((await send({ action: "upsertEvent", event: { ...savedEvent(), venue: "Hall 2" } }, owner.cookie)).status).toBe(200);
     });
   });
 });

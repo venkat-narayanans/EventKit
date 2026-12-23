@@ -71,6 +71,7 @@ import { newId, newTicketId } from "./ids";
 import { getPortalRequest, loadPortalOrg, savePortalOrg, setManifestOrg } from "./portalScope";
 import { buildEventStandings } from "./standings";
 import { judgeScoreKey, submissionKey } from "./workspaceRecords";
+import { paymentChange, type PaymentDecision } from "./teamFee";
 import {
   classifyResponse,
   collectPendingIds,
@@ -799,7 +800,7 @@ interface FestraStore {
   // Students: squads registered on this device, and squads with free places
   studentTeamIds: string[];
   openTeams: OpenTeamSummary[];
-  setPaymentStatus: (teamId: string, status: "pending" | "verified") => void;
+  setPaymentStatus: (teamId: string, decision: PaymentDecision) => void;
 
   // Saving problems, shown as a banner
   syncNotice: SyncNotice | null;
@@ -1449,11 +1450,11 @@ export const useStore = create<FestraStore>()(
           });
         }
       },
-      setPaymentStatus: (teamId, paymentStatus) => {
+      setPaymentStatus: (teamId, decision) => {
         set((state) => ({
-          teams: state.teams.map((t) => (t.id === teamId ? { ...t, paymentStatus } : t)),
+          teams: state.teams.map((t) => (t.id === teamId ? { ...t, ...paymentChange(decision) } : t)),
         }));
-        syncToServer({ action: "setPaymentStatus", teamId, paymentStatus });
+        syncToServer({ action: "setPaymentStatus", teamId, paymentStatus: decision });
       },
 
       submissions: [],

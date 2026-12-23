@@ -126,6 +126,7 @@ export interface Event {
   isPaid: boolean;
   /** What a squad pays. With online payment the server works it out from feeReceives. */
   ticketPrice: number;
+  /** The owner's active UPI ID, set by the server. */
   upiId?: string;
   /** "upi": the squad sends the money itself and types the reference. Missing means "upi". */
   feeMethod?: "upi" | "online";
@@ -144,36 +145,54 @@ export interface Event {
   updatedAt?: string;
 }
 
-/** The payment gateway account of one organizer. The key secret is stored encrypted. */
-export interface PayoutAccount {
+/** Where one organizer's entry fees go. Every change needs proof that it is them. */
+export interface PayeeDetails {
   ownerId: string;
+  /** Squads pay these from a UPI app. Only the active one is shown to them. */
+  upiIds: PayeeUpi[];
+  activeUpi?: string;
+  /** The bank account that gets this organizer's share of card and online UPI payments. */
+  bank?: PayeeBank;
+}
+
+export interface PayeeUpi {
+  upiId: string;
+  /** The name a UPI app shows for this ID, so students can check it. */
+  name: string;
+  addedAt: string;
+}
+
+/** The full account number is only at the gateway. Festra keeps what the owner needs to recognise it. */
+export interface PayeeBank {
+  /** The gateway's own id for this bank account. */
+  payeeId: string;
   gateway: GatewayId;
-  keyId: string;
-  sealedSecret: string;
   mode: "test" | "live";
-  chargePercent: number;
-  connectedAt: string;
+  holder: string;
+  lastDigits: string;
+  status: "active" | "checking" | "problem";
+  addedAt: string;
 }
 
 /** One gateway order for one squad's fee. */
 export interface FeeOrder {
   id: string;
   gateway: GatewayId;
-  /** Extra value the payment window needs, for gateways that use one. */
-  session?: string;
+  /** Opens the gateway's payment window for this order. */
+  session: string;
   ownerId: string;
   eventId: string;
   teamId: string;
   teamName: string;
-  keyId: string;
+  payeeId: string;
   mode: "test" | "live";
   amountPaise: number;
+  /** The college's part. The gateway sends it to them, never through Festra. */
+  collegePaise: number;
   status: "created" | "paid";
   createdAt: string;
   paymentId?: string;
   method?: string;
-  /** What the gateway kept, GST included. */
-  chargePaise?: number;
   paidAt?: string;
   /** The squad had already paid, or no longer exists, so this money should go back. */
   extra?: boolean;
@@ -204,8 +223,12 @@ export interface RegisteredTeam {
   utrNumber?: string;
   /** Set by the server when the payment gateway confirmed the payment. */
   paidOnline?: boolean;
-  /** When this squad last opened the payment window. Keeps its place while it pays. */
+  /** When this squad last opened the payment. Keeps its place while it pays. */
   payingSince?: string;
+  /** The UPI ID this squad was shown when it paid. */
+  paidTo?: string;
+  /** When the organiser could not find the payment. The squad then sends its reference again. */
+  paymentRejectedAt?: string;
   registeredAt: string;
   checkedIn: boolean;
   checkedInAt?: string;

@@ -29,7 +29,7 @@ import {
 } from "./permissions";
 import { isValidEmail, stripControlChars } from "./security";
 import { isSafeHttpUrl } from "./serverSecurity";
-import { MAX_FEE_RUPEES, paysOnline } from "./teamFee";
+import { isPaymentDecision, MAX_FEE_RUPEES, paysOnline, type PaymentDecision } from "./teamFee";
 import {
   addServerEventAlert,
   checkInServerTeamMembers,
@@ -89,7 +89,7 @@ export interface WorkspaceActionBody {
   presentMemberIds?: string[];
   checkedIn?: boolean;
   present?: boolean;
-  paymentStatus?: "pending" | "verified";
+  paymentStatus?: PaymentDecision;
   submission?: MilestoneSubmission;
   rubric?: RubricDimension;
   rubricId?: string;
@@ -264,17 +264,16 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     if (event.maxTeams > 0 && countPlacesTaken(event) >= event.maxTeams) {
       return refuse(409, "This event is full.");
     }
-    if (paysOnline(event)) {
-      paymentStatus = "pending";
-    } else if (event.isPaid) {
+    if (event.isPaid) paymentStatus = "pending";
+    // Squads register first and pay after. Older app versions send the reference right away.
+    if (event.isPaid && !paysOnline(event) && utrNumber) {
       if (utrNumber.length < 6) {
-        return refuse(400, "Enter the UTR or reference number of your payment.");
+        return refuse(400, "Enter the whole reference number of your payment.");
       }
       const reused = state.teams.some(
         (t) => t.eventId === event.id && t.utrNumber?.toLowerCase() === utrNumber.toLowerCase()
       );
       if (reused) return refuse(409, "This payment reference was already used for another squad.");
-      paymentStatus = "pending";
     }
   }
 
@@ -293,7 +292,7 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     members,
     ticketId: longEnough.test(wanted) && !taken ? wanted : newTicketId(),
     paymentStatus,
-    ...(event.isPaid && utrNumber ? { utrNumber } : {}),
+    ...(event.isPaid && utrNumber && (isStaff || !paysOnline(event)) ? { utrNumber } : {}),
     registeredAt: new Date().toISOString(),
     checkedIn: false,
   };
@@ -578,14 +577,19 @@ export function performWorkspaceAction(
         }
       }
       const ownerId = existing?.ownerId || getWorkspaceOwnerId(actor.organizer);
-      if (paysOnline(event)) {
-        const receives = Number(event.feeReceives);
-        if (!(receives >= 1 && receives <= MAX_FEE_RUPEES)) {
+      if (event.isPaid) {
+        const fee = Number(paysOnline(event) ? event.feeReceives : event.ticketPrice);
+        if (!(fee >= 1 && fee <= MAX_FEE_RUPEES)) {
           return refuse(400, `The entry fee must be between ₹1 and ₹${MAX_FEE_RUPEES.toLocaleString("en-IN")}.`);
         }
-        // An event that already takes online payment can still be edited after a disconnect.
-        if (!paysOnline(existing) && !state.payoutAccounts.some((a) => a.ownerId === ownerId)) {
-          return refuse(409, "Connect a payment account under Payments before you charge online.");
+        // An event that already charges can still be edited after its payee was removed.
+        const isNewMethod = !existing?.isPaid || paysOnline(existing) !== paysOnline(event);
+        const payee = state.payeeDetails.find((p) => p.ownerId === ownerId);
+        if (isNewMethod && paysOnline(event) && !payee?.bank) {
+          return refuse(409, "Add your bank account under Payments before you take cards.");
+        }
+        if (isNewMethod && !paysOnline(event) && !payee?.activeUpi) {
+          return refuse(409, "Add a UPI ID under Payments before you charge an entry fee.");
         }
       }
       upsertServerEvent({ ...withServerFee(event, ownerId), ownerId });
@@ -635,7 +639,7 @@ export function performWorkspaceAction(
       const denied = staff(team.eventId);
       if (denied) return denied;
       if (team.paymentStatus === "free") return refuse(400, "This squad has no fee to confirm.");
-      if (body.paymentStatus !== "verified" && body.paymentStatus !== "pending") {
+      if (!isPaymentDecision(body.paymentStatus)) {
         return refuse(400, "Invalid payment status.");
       }
       setServerPaymentStatus(team.id, body.paymentStatus);

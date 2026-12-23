@@ -192,9 +192,11 @@ export const AccountHistory: React.FC<{ changes: AccountChange[]; className?: st
             : c.what === "devices"
             ? "Other devices signed out"
             : c.what === "payments"
-            ? c.to
-              ? `Payment account connected, key ${c.to}`
-              : "Payment account disconnected"
+            ? c.from && c.to
+              ? `Payments switched from ${c.from} to ${c.to}`
+              : c.to
+              ? `Payments: added ${c.to}`
+              : `Payments: removed ${c.from}`
             : `${c.what === "name" ? "Name" : "College"} changed from ${c.from || "nothing"} to ${c.to}`}
         </p>
         <p className="text-sm text-slate-600">

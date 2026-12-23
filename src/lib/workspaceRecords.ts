@@ -80,7 +80,7 @@ export const COLLECTIONS: CollectionSpec[] = [
     newestFirst: true,
     key: (s) => String(s?.endpoint ?? ""),
   },
-  { name: "payoutAccounts", kind: "list", key: (a) => String(a?.ownerId ?? "") },
+  { name: "payeeDetails", kind: "list", key: (a) => String(a?.ownerId ?? "") },
   { name: "feeOrders", kind: "list", newestFirst: true, key: byId },
 ];
 

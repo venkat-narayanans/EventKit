@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
-import { GatewayKeysError, GatewayUnavailableError } from "@/lib/gateways/types";
+import { GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
 import { checkRateLimit, getClientIp, stripControlChars, verifySameOrigin } from "@/lib/security";
-import { auditSecurityEvent } from "@/lib/serverSecurity";
-import { checkTeamPayment, startTeamPayment } from "@/lib/teamPayments";
+import { runWorkspaceTransaction } from "@/lib/serverStore";
+import { checkTeamPayment, sendUpiReference, startTeamPayment } from "@/lib/teamPayments";
 
 export const dynamic = "force-dynamic";
 
@@ -30,27 +30,21 @@ export async function POST(request: Request) {
     const sessions = readSessions(request);
     const access = { teamId, ticketId: read("ticketId", 40), actor: () => resolveActor(sessions) };
 
-    if (body?.action !== "start" && body?.action !== "check") {
+    let result;
+    if (body?.action === "start") {
+      const origin = request.headers.get("origin") || "";
+      result = await startTeamPayment(access, { phone: read("phone", 20).replace(/[\s-]/g, "").replace(/^\+91/, ""), origin });
+    } else if (body?.action === "check") {
+      result = await checkTeamPayment(access, body.justPaid === true);
+    } else if (body?.action === "reference") {
+      result = await runWorkspaceTransaction(() => sendUpiReference(access, read("reference", 40)));
+    } else {
       return refuse(400, "Unsupported payment action.");
     }
-    const orderId = read("orderId");
-    const result =
-      body.action === "start"
-        ? await startTeamPayment(access)
-        : await checkTeamPayment(
-            access,
-            orderId ? { orderId, paymentId: read("paymentId"), signature: read("signature", 256) } : undefined
-          );
-    if (!result.ok) {
-      if (result.status === 401) auditSecurityEvent("team_payment_bad_signature", { ip, teamId });
-      return refuse(result.status, result.error);
-    }
+    if (!result.ok) return refuse(result.status, result.error);
     return NextResponse.json(result, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof GatewayKeysError) {
-      return refuse(409, "The organiser's payment account needs attention. Please tell them.");
-    }
-    if (error instanceof GatewayUnavailableError) {
+    if (error instanceof GatewayRefusedError || error instanceof GatewayUnavailableError) {
       return refuse(502, "The payment service is not answering. Please try again in a moment.", true);
     }
     return errorResponse(error, "Malformed payment request.");

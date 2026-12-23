@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/apiSession";
 import { readWebhookOrderId } from "@/lib/gateways";
-import { GatewayKeysError, GatewayUnavailableError } from "@/lib/gateways/types";
+import { GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
 import { checkRateLimit } from "@/lib/security";
 import { settleByOrderId } from "@/lib/teamPayments";
 
@@ -12,7 +12,7 @@ const MAX_BYTES = 262_144;
 /**
  * A payment gateway calls this when a payment goes through, for every college. It takes
  * only an order number from the message and then asks the gateway itself, so a
- * forged message can do nothing and colleges have no webhook secret to manage.
+ * forged message can do nothing.
  */
 export async function POST(request: Request) {
   try {
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     // The same answer for known and unknown orders.
     return NextResponse.json({ ok: true });
   } catch (error) {
-    if (error instanceof GatewayUnavailableError || error instanceof GatewayKeysError) {
+    if (error instanceof GatewayUnavailableError || error instanceof GatewayRefusedError) {
       // Gateways send the message again later when the answer is an error.
       return NextResponse.json({ ok: false }, { status: 503 });
     }

@@ -6,7 +6,8 @@ import { PassTear } from "@/components/PassTear";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
 import type { Event, RegisteredTeam } from "@/types";
-import { owesOnline, PayPanel } from "./PayPanel";
+import { owesFee } from "@/lib/teamFee";
+import { PayPanel } from "./PayPanel";
 import { Sheet } from "./Sheet";
 import { formatDay, pbtn } from "./ui";
 
@@ -77,7 +78,7 @@ export const PassSheet: React.FC<{ team: RegisteredTeam; event?: Event; onClose:
       <PayPanel team={team} event={event} />
       <PassCard team={team} event={event} />
       <p className="text-center text-sm text-slate-600 print:hidden">
-        {owesOnline(team, event)
+        {owesFee(team, event)
           ? "The pass works at the gate once the fee is paid."
           : team.paymentStatus === "pending"
           ? "The pass works at the gate after the organiser confirms your payment."

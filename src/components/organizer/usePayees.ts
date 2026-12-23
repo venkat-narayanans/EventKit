@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { PayoutSummary } from "@/lib/teamPayments";
+import type { PayeeSummary } from "@/lib/payees";
 
 const UNREACHABLE = "Festra cannot be reached. Check your internet and try again.";
 
-/** The college's payment connection. Kept out of the saved workspace on purpose. */
-export function usePayouts(enabled = true) {
-  const [summary, setSummary] = useState<PayoutSummary | null>(null);
+/** Where entry fees go. Kept out of the saved workspace on purpose. */
+export function usePayees(enabled = true) {
+  const [summary, setSummary] = useState<PayeeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {

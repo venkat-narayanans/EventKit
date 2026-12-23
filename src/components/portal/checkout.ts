@@ -1,67 +1,46 @@
 import type { GatewayId } from "@/lib/gateways/info";
 
-/** The payment window of each gateway. Everything else about paying is the same. */
-export interface CheckoutDetails {
+/** The payment window of the gateway. Everything else about paying is the same. */
+export interface CheckoutRequest {
   gateway: GatewayId;
-  keyId: string;
-  orderId: string;
-  session?: string;
-  amountPaise: number;
+  session: string;
   mode: "test" | "live";
-}
-export interface CheckoutAnswer {
-  orderId: string;
-  paymentId: string;
-  signature: string;
-}
-export interface CheckoutContext {
-  title: string;
-  note: string;
-  name: string;
-  email: string;
-  onPaid: (answer: CheckoutAnswer) => void;
-  onClosed: () => void;
 }
 
 interface CheckoutWindow {
   script: string;
-  open: (details: CheckoutDetails, context: CheckoutContext) => void;
+  /** Resolves to true when the student finished, false when the window was closed. */
+  open: (request: CheckoutRequest) => Promise<boolean>;
 }
 
-type RazorpayWindow = Window & {
-  Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+type CashfreeWindow = Window & {
+  Cashfree?: (options: { mode: "sandbox" | "production" }) => {
+    checkout: (options: { paymentSessionId: string; redirectTarget: "_modal" }) => Promise<{
+      error?: unknown;
+      redirect?: boolean;
+      paymentDetails?: unknown;
+    }>;
+  };
 };
 
 const WINDOWS: Record<GatewayId, CheckoutWindow> = {
-  razorpay: {
-    script: "https://checkout.razorpay.com/v1/checkout.js",
-    open: (details, context) => {
-      const Razorpay = (window as RazorpayWindow).Razorpay;
-      if (!Razorpay) throw new Error("The payment window did not load. Please try again.");
-      new Razorpay({
-        key: details.keyId,
-        order_id: details.orderId,
-        amount: details.amountPaise,
-        currency: "INR",
-        name: context.title,
-        description: context.note,
-        prefill: { name: context.name, email: context.email },
-        theme: { color: "#132126" },
-        handler: (r: Record<string, string>) =>
-          context.onPaid({
-            orderId: r.razorpay_order_id,
-            paymentId: r.razorpay_payment_id,
-            signature: r.razorpay_signature,
-          }),
-        modal: { confirm_close: true, ondismiss: context.onClosed },
-      }).open();
+  cashfree: {
+    script: "https://sdk.cashfree.com/js/v3/cashfree.js",
+    open: async ({ session, mode }) => {
+      const Cashfree = (window as CashfreeWindow).Cashfree;
+      if (!Cashfree) throw new Error("The payment window did not load. Please try again.");
+      const result = await Cashfree({ mode: mode === "live" ? "production" : "sandbox" }).checkout({
+        paymentSessionId: session,
+        redirectTarget: "_modal",
+      });
+      return Boolean(result?.paymentDetails);
     },
   },
 };
 
 const loading = new Map<GatewayId, Promise<void>>();
 
-export function loadCheckout(gateway: GatewayId): Promise<void> {
+function loadCheckout(gateway: GatewayId): Promise<void> {
   const known = loading.get(gateway);
   if (known) return known;
   const load = new Promise<void>((resolve, reject) => {
@@ -79,5 +58,7 @@ export function loadCheckout(gateway: GatewayId): Promise<void> {
   return load;
 }
 
-export const openCheckout = (details: CheckoutDetails, context: CheckoutContext): void =>
-  WINDOWS[details.gateway].open(details, context);
+export async function openCheckout(request: CheckoutRequest): Promise<boolean> {
+  await loadCheckout(request.gateway);
+  return WINDOWS[request.gateway].open(request);
+}

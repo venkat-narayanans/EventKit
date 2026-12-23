@@ -1,9 +1,9 @@
 import type { GatewayId } from "./info";
-import { razorpay } from "./razorpay";
+import { cashfree } from "./cashfree";
 import type { Gateway } from "./types";
 
 /** Server only. */
-const ALL: Record<GatewayId, Gateway> = { razorpay };
+const ALL: Record<GatewayId, Gateway> = { cashfree };
 
 export const getGateway = (id: GatewayId): Gateway => ALL[id];
 

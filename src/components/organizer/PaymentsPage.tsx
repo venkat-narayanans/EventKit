@@ -1,33 +1,49 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Loader2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { useAccountSettings } from "@/components/account/useAccountSettings";
 import { Notice } from "@/components/portal/ui";
 import { DEFAULT_GATEWAY, GATEWAYS } from "@/lib/gateways/info";
 import { pushAppUrl } from "@/lib/navigation";
 import { useStore } from "@/lib/store";
-import { formatRupees, gatewayChargePaise, squadPrice } from "@/lib/teamFee";
-import { usePayouts } from "./usePayouts";
+import { formatRupees, squadPrice } from "@/lib/teamFee";
+import { usePayees } from "./usePayees";
 import { btn, field, PageHeader } from "./ui";
 
 const label = "block text-sm font-semibold text-slate-800";
+const row = "grid gap-x-10 gap-y-3 p-5 sm:p-7 md:grid-cols-[13rem_minmax(0,1fr)]";
 const METHODS: Record<string, string> = { upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet" };
+const BANK_STATUS = {
+  active: "Ready to receive payments",
+  checking: "Being checked. Squads can pay once this is done.",
+  problem: "There is a problem with this account. Enter it again, or ask Festra.",
+};
+const EMPTY = {
+  upiId: "", name: "", makeActive: true, ownedBy: "organisation", holder: "", accountNumber: "", accountAgain: "", ifsc: "", pan: "", phone: "",
+};
 
-/** Where the college connects its own payment account and sees what squads paid. */
+type Form = "addUpi" | "setBank" | "removeBank" | `activateUpi:${string}` | `removeUpi:${string}`;
+
+/** Where entry fees go, and what squads paid online. */
 export const PaymentsPage: React.FC = () => {
-  const { summary, error, reload, send } = usePayouts();
+  const { summary, error, reload, send } = usePayees();
   const account = useAccountSettings("organizer");
   const { events, setActiveSection } = useStore();
-  const [form, setForm] = useState<"connect" | "disconnect" | null>(null);
-  const [keyId, setKeyId] = useState("");
-  const [keySecret, setKeySecret] = useState("");
+  const [form, setForm] = useState<Form | null>(null);
+  const [values, setValues] = useState(EMPTY);
   const [password, setPassword] = useState("");
-  const [charge, setCharge] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+
+  const open = (next: Form | null) => {
+    setForm(next);
+    setPassword("");
+    setProblem(null);
+    setSaved(null);
+    setValues(EMPTY);
+  };
 
   const submit = async (body: Record<string, unknown>, message: string) => {
     setIsBusy(true);
@@ -40,36 +56,71 @@ export const PaymentsPage: React.FC = () => {
       setProblem(failed);
       return;
     }
-    setKeySecret("");
     setForm(null);
-    setCharge(null);
+    setValues(EMPTY);
     setSaved(message);
   };
 
-  const mustUseGoogle = account.settings && !account.settings.hasPassword && !account.googleConfirmed;
-  const proof = account.googleConfirmed ? null : (
+  const text = (key: Exclude<keyof typeof EMPTY, "makeActive">, name: string, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className={label}>
-      Your Festra password
-      <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} mt-1.5`} />
+      {name}
+      <input
+        type="text" required autoComplete="off" spellCheck={false}
+        value={values[key]}
+        onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
+        {...more}
+        className={`${field} mt-1.5`}
+      />
     </label>
   );
-  const googleFirst = (
-    <div className="space-y-3">
-      <p className="text-sm text-slate-600">
-        First confirm with Google that this is you. On the account page choose Set a password, then Confirm with Google, and come back here within 10 minutes.
-      </p>
-      <button
-        type="button"
-        onClick={() => {
-          setActiveSection("account");
-          pushAppUrl({ view: "dashboard", section: "account" });
+
+  /** Every form here changes where money goes, so each one ends with the owner's proof. */
+  const proveAndSave = (body: Record<string, unknown>, button: string, message: string, children?: React.ReactNode) =>
+    account.settings && !account.settings.hasPassword && !account.googleConfirmed ? (
+      <div className="space-y-3">
+        <p className="text-sm text-slate-600">
+          First confirm with Google that this is you. On the account page choose Set a password, then Confirm with Google, and come back here within 10 minutes.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveSection("account");
+            pushAppUrl({ view: "dashboard", section: "account" });
+          }}
+          className={btn.primary}
+        >
+          Open your account
+        </button>
+      </div>
+    ) : (
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (body.action === "setBank" && values.accountNumber.trim() !== values.accountAgain.trim()) {
+            setProblem("The two account numbers are not the same.");
+            return;
+          }
+          void submit({ ...body, currentPassword: password }, message);
         }}
-        className={btn.primary}
       >
-        Open your account
-      </button>
-    </div>
-  );
+        {children}
+        {!account.googleConfirmed && (
+          <label className={label}>
+            Your Festra password
+            <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} mt-1.5`} />
+          </label>
+        )}
+        {problem && <Notice tone="bad">{problem}</Notice>}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" disabled={isBusy} className={btn.primary}>
+            {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {button}
+          </button>
+          <button type="button" onClick={() => open(null)} className={btn.secondary}>Cancel</button>
+        </div>
+      </form>
+    );
 
   if (!summary) {
     return (
@@ -87,183 +138,172 @@ export const PaymentsPage: React.FC = () => {
     );
   }
 
-  const gateway = GATEWAYS[summary.gateway || DEFAULT_GATEWAY];
-  const wantedMode = summary.realPaymentsAllowed ? "live" : "test";
-  const percent = summary.chargePercent;
-  const example = squadPrice(500, percent);
+  const gateway = GATEWAYS[DEFAULT_GATEWAY];
+  const upiIds = summary.upiIds || [];
   const payments = summary.payments || [];
   const kept = payments.filter((p) => !p.extra);
   const total = kept.reduce((sum, p) => sum + p.amountPaise, 0);
-  const net = kept.reduce((sum, p) => sum + p.amountPaise - (p.chargePaise ?? gatewayChargePaise(p.amountPaise, percent)), 0);
-  const webhookUrl = `${typeof window === "undefined" ? "" : window.location.origin}/api/payments/team/webhook`;
+  const forCollege = kept.reduce((sum, p) => sum + p.collegePaise, 0);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Payments" text="Squads pay their entry fee straight into your college's own account.">
-        {summary.connected && (
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => void submit({ action: "refresh" }, "This list is up to date.")}
-            className={btn.secondary}
-          >
-            {isBusy && !form && <Loader2 className="h-4 w-4 animate-spin" />}
-            Check for payments
-          </button>
-        )}
-      </PageHeader>
+      <PageHeader title="Payments" text="Where squads' entry fees go. Set the fee itself in each event." />
       {saved && <Notice tone="good">{saved}</Notice>}
-      {problem && <Notice tone="bad">{problem}</Notice>}
-      {summary.needsReconnect && <Notice tone="bad">Festra can no longer read your keys. Connect the account again.</Notice>}
-      {summary.mode === "test" && <Notice>Test mode. Students can try the payment, but no real money moves.</Notice>}
+      {problem && !form && <Notice tone="bad">{problem}</Notice>}
 
       <div className="ws-panel divide-y divide-slate-200 overflow-hidden">
-        <section className="grid gap-x-10 gap-y-3 p-5 sm:p-7 md:grid-cols-[13rem_minmax(0,1fr)]">
-          <h2 className="text-base font-semibold">{gateway.name} account</h2>
-          <div className="max-w-md">
-            {form && mustUseGoogle ? (
-              googleFirst
-            ) : form === "connect" ? (
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submit(
-                    { action: "connect", gateway: gateway.id, keyId, keySecret, currentPassword: password, chargePercent: percent },
-                    `${gateway.name} is connected. Now turn on the entry fee in an event.`
+        <section className={row}>
+          <h2 className="text-base font-semibold">UPI IDs</h2>
+          <div className="max-w-md space-y-4">
+            <p className="text-sm text-slate-600">
+              Squads pay the active ID from Google Pay, PhonePe or any UPI app, with no charge. They send you the reference number, and you confirm it in the squad list. If an ID stops working, switch to another one here.
+            </p>
+            {upiIds.length > 0 && (
+              <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+                {upiIds.map((u) => {
+                  const isActive = u.upiId === summary.activeUpi;
+                  return (
+                    <li key={u.upiId} className="space-y-3 px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold [overflow-wrap:anywhere]">{u.upiId}</p>
+                          <p className="text-sm text-slate-600">{u.name}</p>
+                        </div>
+                        {isActive ? (
+                          <span className="rounded-lg bg-emerald-100 px-3 py-1.5 text-sm font-semibold text-emerald-800">Active</span>
+                        ) : (
+                          <div className="flex">
+                            <button type="button" onClick={() => open(`activateUpi:${u.upiId}`)} className={btn.secondary}>Use this one</button>
+                          </div>
+                        )}
+                      </div>
+                      {form === `activateUpi:${u.upiId}` &&
+                        proveAndSave({ action: "activateUpi", upiId: u.upiId }, "Switch", `Squads now pay ${u.upiId}.`)}
+                      {form === `removeUpi:${u.upiId}`
+                        ? proveAndSave({ action: "removeUpi", upiId: u.upiId }, "Remove", `${u.upiId} is removed.`)
+                        : (!isActive || upiIds.length === 1) && form !== `activateUpi:${u.upiId}` && (
+                            <button type="button" onClick={() => open(`removeUpi:${u.upiId}`)} className="text-sm font-semibold text-slate-600 hover:text-slate-900">
+                              Remove
+                            </button>
+                          )}
+                    </li>
                   );
-                }}
-              >
-                <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
-                  <li>
-                    Sign in at{" "}
-                    <a href={gateway.dashboardUrl} target="_blank" rel="noreferrer" className="font-semibold text-blue-700">
-                      {gateway.dashboardUrl.replace("https://", "")}
-                    </a>{" "}
-                    with the college&apos;s account.
-                  </li>
-                  {gateway.keySteps[wantedMode].map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                  <li>Copy both values into the two boxes below.</li>
-                </ol>
-                <label className={label}>
-                  {gateway.idLabel}
-                  <input type="text" required autoComplete="off" spellCheck={false} placeholder={gateway.idPlaceholder[wantedMode]} value={keyId} onChange={(e) => setKeyId(e.target.value)} className={`${field} mt-1.5`} />
-                </label>
-                <label className={label}>
-                  {gateway.secretLabel}
-                  <input type="password" required autoComplete="off" value={keySecret} onChange={(e) => setKeySecret(e.target.value)} className={`${field} mt-1.5`} />
-                </label>
-                <p className="text-sm text-slate-600">The secret is stored encrypted and is never shown again, not even to you.</p>
-                {proof}
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" disabled={isBusy} className={btn.primary}>
-                    {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Connect
-                  </button>
-                  <button type="button" onClick={() => setForm(null)} className={btn.secondary}>Cancel</button>
-                </div>
-              </form>
-            ) : form === "disconnect" ? (
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submit({ action: "disconnect", currentPassword: password }, `${gateway.name} is disconnected.`);
-                }}
-              >
-                <p className="text-sm text-slate-700">
-                  Squads can no longer pay online. Check for payments first, because Festra cannot look up unfinished ones afterwards.
-                </p>
-                {proof}
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" disabled={isBusy} className={btn.primary}>Disconnect</button>
-                  <button type="button" onClick={() => setForm(null)} className={btn.secondary}>Cancel</button>
-                </div>
-              </form>
-            ) : summary.connected ? (
-              <>
-                <p className="text-sm text-slate-600">Connected with key</p>
-                <p className="text-base [overflow-wrap:anywhere]">{summary.keyId}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setForm("connect")} className={btn.secondary}>Use other keys</button>
-                  <button type="button" onClick={() => setForm("disconnect")} className={btn.quiet}>Disconnect</button>
-                </div>
-              </>
+                })}
+              </ul>
+            )}
+            {form === "addUpi" ? (
+              proveAndSave(
+                { action: "addUpi", upiId: values.upiId, name: values.name, makeActive: values.makeActive },
+                "Add UPI ID",
+                values.makeActive || upiIds.length === 0 ? "Added. Squads pay this UPI ID from now on." : "Added. You can switch to it at any time.",
+                <>
+                  {text("upiId", "UPI ID", { placeholder: "techfest@sbi", inputMode: "email", autoCapitalize: "none" })}
+                  {text("name", "Name that UPI apps show for it", { placeholder: "Techfest Committee" })}
+                  <p className="text-sm text-slate-600">Check the ID letter by letter. Money sent to a wrong ID cannot be called back.</p>
+                  {upiIds.length > 0 && (
+                    <label className="flex items-center gap-2.5 text-sm text-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={values.makeActive}
+                        onChange={(e) => setValues((v) => ({ ...v, makeActive: e.target.checked }))}
+                        className="h-4 w-4 accent-blue-600"
+                      />
+                      Use it from now on
+                    </label>
+                  )}
+                </>
+              )
             ) : (
-              <>
-                <p className="text-sm text-slate-700">
-                  Your college needs its own {gateway.name} account. You connect it once and it works for every event. Students can then pay with Google Pay, PhonePe, any UPI app or a card.
-                </p>
-                <button type="button" onClick={() => setForm("connect")} className={`${btn.brand} mt-4`}>Connect {gateway.name}</button>
-              </>
+              <button type="button" onClick={() => open("addUpi")} className={upiIds.length ? btn.secondary : btn.brand}>
+                <Plus className="h-4 w-4" />
+                Add a UPI ID
+              </button>
             )}
           </div>
         </section>
 
-        {summary.connected && (
-          <details>
-            <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-700 sm:px-7">More settings</summary>
-            <section className="grid gap-x-10 gap-y-3 p-5 sm:p-7 md:grid-cols-[13rem_minmax(0,1fr)]">
-              <h2 className="text-base font-semibold">Charge per payment</h2>
-              <form
-                className="max-w-md"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submit({ action: "setCharge", chargePercent: Number(charge) }, "Saved. Prices of your online events are updated.");
-                }}
-              >
-                <label className={label}>
-                  Percent, before GST
-                  <input
-                    type="number" required min={0} max={10} step="0.01"
-                    value={charge ?? String(percent)}
-                    onChange={(e) => setCharge(e.target.value)}
-                    className={`${field} mt-1.5 !w-32 tabular-nums`}
-                  />
-                </label>
-                <p className="mt-3 text-sm text-slate-600">
-                  To give you ₹500, a squad pays ₹{example}. {gateway.name} publishes {gateway.chargePercent}% for UPI and cards. Change
-                  this only if your college has another rate. A few cards, such as company cards, are charged more, so those can leave
-                  you slightly short.
-                </p>
-                {charge !== null && Number(charge) !== percent && (
-                  <button type="submit" disabled={isBusy} className={`${btn.primary} mt-4`}>Save charge</button>
-                )}
-              </form>
-            </section>
-            <section className="grid gap-x-10 gap-y-3 p-5 sm:p-7 md:grid-cols-[13rem_minmax(0,1fr)]">
-              <h2 className="text-base font-semibold">Instant updates</h2>
-              <div className="max-w-md">
+        <section className={row}>
+          <h2 className="text-base font-semibold">Cards and confirmed UPI</h2>
+          <div className="max-w-md space-y-4">
+            {!summary.onlineAvailable ? (
+              <p className="text-sm text-slate-600">Not available on Festra yet. Use a UPI ID for now.</p>
+            ) : (
+              <>
+                {summary.mode === "test" && <Notice>Test mode. No real money moves.</Notice>}
                 <p className="text-sm text-slate-600">
-                  Optional. {gateway.webhookSteps} Squads are then marked paid even if their phone goes offline.
+                  Squads pay by card or any UPI app, and Festra confirms them for you. {gateway.name} sends your part to your bank account. To give you ₹500, a squad pays ₹{squadPrice(500, summary.chargePercent)}.
                 </p>
-                <p className="mt-3 text-sm [overflow-wrap:anywhere]">{webhookUrl}</p>
-                <button
-                  type="button"
-                  onClick={() => void navigator.clipboard?.writeText(webhookUrl).then(() => setCopied(true)).catch(() => {})}
-                  className={`${btn.secondary} mt-3`}
-                >
-                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  {copied ? "Copied" : "Copy address"}
-                </button>
-              </div>
-            </section>
-          </details>
-        )}
+                {summary.bank && form !== "setBank" && (
+                  <div>
+                    <p className="font-semibold">Account ending {summary.bank.lastDigits}</p>
+                    <p className="text-sm text-slate-600">{summary.bank.holder}</p>
+                    <p className={`text-sm ${summary.bank.status === "problem" ? "text-rose-700" : "text-slate-600"}`}>{BANK_STATUS[summary.bank.status]}</p>
+                  </div>
+                )}
+                {form === "setBank" ? (
+                  proveAndSave(
+                    {
+                      action: "setBank", ownedBy: values.ownedBy, name: values.holder, holder: values.holder,
+                      accountNumber: values.accountNumber, ifsc: values.ifsc, pan: values.pan, phone: values.phone,
+                    },
+                    "Save bank account",
+                    "Saved. You can now choose cards and UPI in an event.",
+                    <>
+                      <label className={label}>
+                        Whose account is it?
+                        <select value={values.ownedBy} onChange={(e) => setValues((v) => ({ ...v, ownedBy: e.target.value }))} className={`${field} mt-1.5`}>
+                          <option value="organisation">The college or its club</option>
+                          <option value="person">One person</option>
+                        </select>
+                      </label>
+                      {text("holder", "Account holder, as the bank has it")}
+                      {text("accountNumber", "Account number", { inputMode: "numeric" })}
+                      {text("accountAgain", "Account number again", { inputMode: "numeric" })}
+                      {text("ifsc", "IFSC", { placeholder: "SBIN0001234", autoCapitalize: "characters" })}
+                      {text("pan", "PAN of the account holder", { placeholder: "ABCDE1234F", autoCapitalize: "characters" })}
+                      {text("phone", "Mobile number", { type: "tel", placeholder: "98765 43210" })}
+                      <p className="text-sm text-slate-600">
+                        These details go to {gateway.name}. Festra keeps only the holder&apos;s name and the last four digits.
+                      </p>
+                    </>
+                  )
+                ) : form === "removeBank" ? (
+                  proveAndSave({ action: "removeBank" }, "Remove", "The bank account is removed. Squads can no longer pay online.")
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => open("setBank")} className={btn.secondary}>
+                      {summary.bank ? "Use another account" : "Add your bank account"}
+                    </button>
+                    {summary.bank && (
+                      <button type="button" onClick={() => open("removeBank")} className={btn.quiet}>Remove</button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
       </div>
 
-      {(summary.connected || payments.length > 0) && (
+      {(summary.bank || payments.length > 0) && (
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">
-            {payments.length === 0
-              ? "No payments yet"
-              : `${formatRupees(total)} paid, about ${formatRupees(net)} for your college`}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">
+              {payments.length === 0 ? "No online payments yet" : `${formatRupees(total)} paid online, ${formatRupees(forCollege)} for you`}
+            </h2>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void submit({ action: "refresh" }, "This page is up to date.")}
+              className={btn.secondary}
+            >
+              {isBusy && !form && <Loader2 className="h-4 w-4 animate-spin" />}
+              Check now
+            </button>
+          </div>
           {Boolean(summary.waiting) && (
             <p className="text-sm text-slate-600">
-              {summary.waiting === 1 ? "1 squad opened" : `${summary.waiting} squads opened`} the payment and did not finish.
+              {summary.waiting === 1 ? "1 payment was" : `${summary.waiting} payments were`} opened and not finished.
             </p>
           )}
           {payments.length > 0 && (
@@ -277,21 +317,18 @@ export const PaymentsPage: React.FC = () => {
                       {p.paidAt && `, ${new Date(p.paidAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
                     </p>
                     {p.extra && (
-                      <p className="font-semibold text-rose-700">Paid twice or squad removed. Refund {p.paymentId} in your {gateway.name} dashboard.</p>
+                      <p className="font-semibold text-rose-700">Paid twice, or the squad was removed. Ask Festra to refund payment {p.paymentId}.</p>
                     )}
                   </div>
                   <div className="text-right tabular-nums">
                     <p className="font-semibold">{formatRupees(p.amountPaise)}</p>
                     <p className="text-slate-600">
-                      {[p.mode === "test" ? "Test" : null, METHODS[p.method || ""], p.chargePaise !== undefined ? `charge ${formatRupees(p.chargePaise)}` : null].filter(Boolean).join(", ")}
+                      {[p.mode === "test" ? "Test" : null, METHODS[p.method || ""], `${formatRupees(p.collegePaise)} for you`].filter(Boolean).join(", ")}
                     </p>
                   </div>
                 </li>
               ))}
             </ul>
-          )}
-          {payments.length > 0 && (
-            <p className="text-sm text-slate-600">{gateway.name} sends the money to your bank. Refunds are made in its dashboard.</p>
           )}
         </section>
       )}

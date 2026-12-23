@@ -1,19 +1,25 @@
 import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
 import { getWorkspaceOwnerId, hasPermission } from "@/lib/permissions";
-import { GatewayKeysError, GatewayUnavailableError } from "@/lib/gateways/types";
+import type { OwnerProof } from "@/lib/accountSettings";
+import { GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
+import {
+  activateUpiId,
+  addUpiId,
+  getPayeeSummary,
+  refreshBank,
+  removeBank,
+  removeUpiId,
+  setBank,
+  usableBank,
+  type PaymentRefusal,
+} from "@/lib/payees";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import { readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkLoginLimit } from "@/lib/sharedRateLimit";
 import { recentGoogleEmail } from "@/lib/supabase/googleUser";
-import {
-  connectPayoutAccount,
-  disconnectPayoutAccount,
-  getPayoutSummary,
-  setPayoutCharge,
-  settleOpenOrders,
-} from "@/lib/teamPayments";
+import { settleOpenOrders } from "@/lib/teamPayments";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +28,10 @@ const refuse = (status: number, error: string, code?: string) =>
 
 const SIGN_IN_AGAIN = "Your session has ended. Please sign in again.";
 
-/** Whether online payment is set up. The payments themselves are only for the owner. */
+type Owner = { id: string; email: string };
+type Result = { ok: true } | PaymentRefusal;
+
+/** Which ways to pay are set up. The payments themselves are only for the owner. */
 export async function GET(request: Request) {
   try {
     const sessions = readSessions(request);
@@ -31,7 +40,7 @@ export async function GET(request: Request) {
       if (!me) return null;
       const isOwner = me.accountRole !== "volunteer";
       if (!isOwner && !hasPermission(me, "manage_events")) return "forbidden" as const;
-      return getPayoutSummary(getWorkspaceOwnerId(me) as string, isOwner);
+      return getPayeeSummary(getWorkspaceOwnerId(me) as string, isOwner);
     });
     if (!summary) return refuse(401, SIGN_IN_AGAIN);
     if (summary === "forbidden") return refuse(403, "Only the organiser can see payments.");
@@ -63,55 +72,62 @@ export async function POST(request: Request) {
     if (me.accountRole === "volunteer") return refuse(403, "Only the organiser can change payments.");
 
     if (body.action === "refresh") {
+      const bank = await readWorkspace(() => usableBank(me.id));
+      await refreshBank(me.id, bank, runWorkspaceTransaction);
       const found = await settleOpenOrders(me.id);
-      const summary = await readWorkspace(() => getPayoutSummary(me.id, true));
+      const summary = await readWorkspace(() => getPayeeSummary(me.id, true));
       return NextResponse.json({ ok: true, found, summary }, { headers: NO_STORE });
     }
 
-    let result: { ok: true } | { ok: false; status: number; code?: string; error: string };
-    if (body.action === "setCharge") {
-      result = await runWorkspaceTransaction(() => setPayoutCharge(me.id, Number(body.chargePercent)));
-    } else if (body.action === "connect" || body.action === "disconnect") {
-      const email = me.email.toLowerCase();
-      const google = (await recentGoogleEmail()) === email;
-      const password = read("currentPassword");
-      if (!google && password) {
-        // The same count as the login form, so this is not a second place to guess.
-        const limit = await checkLoginLimit("org", ip, email);
-        if (!limit.allowed) return refuse(429, "Too many attempts. Please wait a minute and try again.");
-      }
-      const proof = { password, google };
-      result =
-        body.action === "connect"
-          ? await connectPayoutAccount(
-              owner,
-              {
-                gateway: read("gateway"),
-                keyId: read("keyId"),
-                keySecret: read("keySecret"),
-                chargePercent: Number(body.chargePercent),
-              },
-              proof
-            )
-          : await runWorkspaceTransaction(() => {
-              const current = owner();
-              return current
-                ? disconnectPayoutAccount(current, proof)
-                : { ok: false as const, status: 401, error: SIGN_IN_AGAIN };
-            });
-      auditSecurityEvent(`payout_${body.action}`, { ip, email: maskEmail(email), ok: result.ok });
-    } else {
-      return refuse(400, "Unsupported payment action.");
+    const upiId = read("upiId");
+    const changes: Record<string, (owner: Owner, proof: OwnerProof) => Result> = {
+      addUpi: (o, proof) => addUpiId(o, { upiId, name: read("name"), makeActive: body.makeActive === true }, proof),
+      activateUpi: (o, proof) => activateUpiId(o, upiId, proof),
+      removeUpi: (o, proof) => removeUpiId(o, upiId, proof),
+      removeBank: (o, proof) => removeBank(o, proof),
+    };
+    const action = String(body.action || "");
+    const change = Object.prototype.hasOwnProperty.call(changes, action) ? changes[action] : null;
+    if (!change && action !== "setBank") return refuse(400, "Unsupported payment action.");
+
+    const email = me.email.toLowerCase();
+    const google = (await recentGoogleEmail()) === email;
+    const password = read("currentPassword");
+    if (!google && password) {
+      // The same count as the login form, so this is not a second place to guess.
+      const limit = await checkLoginLimit("org", ip, email);
+      if (!limit.allowed) return refuse(429, "Too many attempts. Please wait a minute and try again.");
     }
+    const proof = { password, google };
+    const result: Result = change
+      ? await runWorkspaceTransaction(() => {
+          const current = owner();
+          return current ? change(current, proof) : { ok: false as const, status: 401, error: SIGN_IN_AGAIN };
+        })
+      : await setBank(
+          owner,
+          {
+            name: read("name"),
+            phone: read("phone"),
+            ownedBy: body.ownedBy === "person" ? "person" : "organisation",
+            pan: read("pan"),
+            holder: read("holder"),
+            accountNumber: read("accountNumber"),
+            ifsc: read("ifsc"),
+          },
+          proof,
+          runWorkspaceTransaction
+        );
+    auditSecurityEvent(`payee_${action}`, { ip, email: maskEmail(email), ok: result.ok });
     if (!result.ok) return refuse(result.status, result.error, result.code);
-    const summary = await readWorkspace(() => getPayoutSummary(me.id, true));
+    const summary = await readWorkspace(() => getPayeeSummary(me.id, true));
     return NextResponse.json({ ok: true, summary }, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof GatewayKeysError) {
-      return refuse(400, "These two keys do not match. Copy both again.");
+    if (error instanceof GatewayRefusedError) {
+      return refuse(400, `Cashfree did not accept these details. It said: ${error.message}`);
     }
     if (error instanceof GatewayUnavailableError) {
-      return refuse(502, "The payment service is not answering. Please try again in a moment.");
+      return refuse(502, "Cashfree did not take this right now. Nothing was changed. Please try again later.");
     }
     return errorResponse(error, "Malformed payment request.");
   }
