@@ -6,6 +6,7 @@ import {
   upsertOAuthServerOrganizer,
   upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
+import { OAUTH_ROLE_COOKIE } from "@/lib/authClient";
 import { auditSecurityEvent, maskEmail, setSessionCookies } from "@/lib/serverSecurity";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,9 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const role = searchParams.get("role") === "participant" ? "participant" : "organizer";
+  // The role is missing from the address when Supabase fell back to the home page.
+  const wantedRole = searchParams.get("role") || request.cookies.get(OAUTH_ROLE_COOKIE)?.value;
+  const role = wantedRole === "participant" ? "participant" : "organizer";
   const oauthError = searchParams.get("error_description") || searchParams.get("error");
 
   const fail = (message: string) => {
@@ -25,6 +28,11 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createSupabaseServerClient();
   if (!supabase || !code) return fail("Missing authentication code or Supabase session.");
+
+  // The other half of this code is a cookie on the address where sign-in started.
+  if (!request.cookies.getAll().some((c) => c.name.includes("code-verifier"))) {
+    return fail("That sign-in started on a different address. Please continue with Google again here.");
+  }
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return fail(error.message || "Google authentication failed.");

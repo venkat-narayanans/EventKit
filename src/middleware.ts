@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export function middleware(request: NextRequest) {
+  // Supabase sends people to the home page, not our callback, when it does not
+  // recognise the return address. Finish the sign-in instead of dropping it.
+  if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.has("code")) {
+    const callback = request.nextUrl.clone();
+    callback.pathname = "/auth/callback";
+    return NextResponse.redirect(callback);
+  }
+
   const response = NextResponse.next();
   const isProd = process.env.NODE_ENV === "production";
 

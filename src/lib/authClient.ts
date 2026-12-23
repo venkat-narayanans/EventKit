@@ -1,6 +1,9 @@
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "./supabase/client";
 import { isNativeMobileApp, openExternalUrlNatively } from "./mobileNative";
 
+/** Remembers who is signing in, for a return that lost its role parameter. */
+export const OAUTH_ROLE_COOKIE = "festra_oauth_role";
+
 export async function startGoogleOAuth(
   role: "organizer" | "participant",
   plan: "single" | "pro" | "enterprise" = "pro"
@@ -55,6 +58,7 @@ export async function startGoogleOAuth(
   });
 
   if (!error && data?.url) {
+    document.cookie = `${OAUTH_ROLE_COOKIE}=${role}; path=/; max-age=600; samesite=lax`;
     if (nativeApp) {
       await openExternalUrlNatively(data.url);
     } else {
