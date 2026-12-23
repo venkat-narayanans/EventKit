@@ -74,7 +74,7 @@ describe("Organizer Phases, On-Spot Registration & Participant Accounts", () => 
     expect(saved.status).toBe(200);
 
     const portalRes = await workspaceGet(
-      new Request("http://localhost:3001/api/workspace?scope=portal")
+      new Request(`http://localhost:3001/api/workspace?scope=portal&event=${updatedEvt.id}`)
     );
     const portalData = await portalRes.json();
     expect(portalData.events[0].phases).toHaveLength(2);

@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -15,6 +16,7 @@ import {
   OpenTeamSummary,
   OrganizerAccount,
   ParticipantAccount,
+  PortalOrg,
   PushSubscriptionRecord,
   QueuedOfflineScan,
   RegisteredTeam,
@@ -325,11 +327,69 @@ function recalculateEventTeamCounts(
   }));
 }
 
-export function getPortalEventsSnapshot(): Event[] {
+/**
+ * The public id of the organisation that runs an event. It is printed on posters,
+ * so it must never change: it depends only on the organizer account's id. An event
+ * without an owner is an organisation of its own.
+ */
+export function getEventOrgId(event: Pick<Event, "id" | "ownerId">): string {
+  return createHash("sha256")
+    .update(`festra-org:${event.ownerId || `event:${event.id}`}`)
+    .digest("hex")
+    .slice(0, 12);
+}
+
+function toPublicEvents(events: Event[]): Event[] {
+  return recalculateEventTeamCounts(events, getServerWorkspace().teams).map((event) => {
+    const { ownerId: _ownerId, ...publicEvent } = event;
+    return { ...publicEvent, orgId: getEventOrgId(event) };
+  });
+}
+
+/** The newest alerts of these events, at most 25 each. */
+function getPublicAlerts(eventIds: Set<string>): EventAlert[] {
+  const perEvent = new Map<string, number>();
+  return getServerWorkspace().eventAlerts.filter((a) => {
+    if (!eventIds.has(a.eventId)) return false;
+    const count = (perEvent.get(a.eventId) || 0) + 1;
+    perEvent.set(a.eventId, count);
+    return count <= 25;
+  });
+}
+
+export interface PortalSnapshot {
+  org: PortalOrg | null;
+  events: Event[];
+  sponsorBounties: SponsorBounty[];
+  eventAlerts: EventAlert[];
+}
+
+/**
+ * What a student sees after scanning a poster: every event of the organisation
+ * behind that code, and nothing of any other. No owner ids or contact details.
+ */
+export function getPortalSnapshot(scope: {
+  eventId?: string | null;
+  orgId?: string | null;
+}): PortalSnapshot {
   const state = getServerWorkspace();
-  return recalculateEventTeamCounts(state.events, state.teams).map(
-    ({ ownerId: _ownerId, ...publicEvent }) => publicEvent
-  );
+  const scanned = scope.eventId ? state.events.find((e) => e.id === scope.eventId) : undefined;
+  const orgId = scope.eventId ? scanned && getEventOrgId(scanned) : scope.orgId;
+  const own = orgId ? state.events.filter((e) => getEventOrgId(e) === orgId) : [];
+  if (!orgId || own.length === 0) {
+    return { org: null, events: [], sponsorBounties: [], eventAlerts: [] };
+  }
+  const owner = state.organizers.find((o) => o.id === own[0].ownerId);
+  const ids = new Set(own.map((e) => e.id));
+  return {
+    // "Organiser" is the placeholder for an account that has not finished its setup.
+    org: { id: orgId, name: owner && owner.institution !== "Organiser" ? owner.institution : "" },
+    events: toPublicEvents(own),
+    sponsorBounties: state.sponsorBounties
+      .filter((b) => ids.has(b.eventId))
+      .map(({ contactEmail: _email, ...b }) => b),
+    eventAlerts: getPublicAlerts(ids),
+  };
 }
 
 export interface OrganizerWorkspaceSnapshot {
@@ -369,7 +429,7 @@ export function getOrganizerWorkspaceSnapshot(
   const events = canSee
     ? recalculateEventTeamCounts(state.events, state.teams).filter(
         (e) => e.ownerId === ownerId && (!assigned || assigned.has(e.id))
-      )
+      ).map((e) => ({ ...e, orgId: getEventOrgId(e) }))
     : [];
   const eventIds = new Set(events.map((e) => e.id));
   const inScope = <T extends { eventId: string }>(items: T[]): T[] =>
@@ -461,12 +521,19 @@ export interface StudentWorkspaceSnapshot {
   matchmakingProfiles: MatchmakingProfile[];
   teamJoinRequests: TeamJoinRequest[];
   openTeams: OpenTeamSummary[];
+  /** The events of their squads, whichever organisation runs them. */
+  events: Event[];
+  eventAlerts: EventAlert[];
 }
 
-/** What one student may see: their own squads, plus the public matchmaking board. */
+/**
+ * What one student may see: their own squads and those squads' events, plus the
+ * matchmaking board. With an orgId, the board covers only that organisation.
+ */
 export function getStudentWorkspaceSnapshot(
   participant: { id: string; email: string } | null,
-  passes: Array<{ teamId?: string; ticketId?: string }> = []
+  passes: Array<{ teamId?: string; ticketId?: string }> = [],
+  orgId?: string
 ): StudentWorkspaceSnapshot {
   const state = getServerWorkspace();
   const proof = new Map(passes.map((p) => [p.teamId, p.ticketId]));
@@ -476,14 +543,22 @@ export function getStudentWorkspaceSnapshot(
   const teamIds = new Set(teams.map((t) => t.id));
   const email = participant?.email.trim().toLowerCase();
   const known = Boolean(participant) || teams.length > 0;
-  const events = new Map(state.events.map((e) => [e.id, e]));
+  const squadEventIds = new Set(teams.map((t) => t.eventId));
+  const events = new Map(
+    state.events
+      .filter((e) => orgId === undefined || squadEventIds.has(e.id) || getEventOrgId(e) === orgId)
+      .map((e) => [e.id, e])
+  );
 
   return {
     teams,
+    events: toPublicEvents(state.events.filter((e) => squadEventIds.has(e.id))),
+    eventAlerts: getPublicAlerts(squadEventIds),
     submissions: state.submissions.filter((s) => teamIds.has(s.teamId)),
     mentorTickets: state.mentorTickets.filter((t) => teamIds.has(t.teamId)),
     matchmakingProfiles: known
       ? state.matchmakingProfiles
+          .filter((p) => events.has(p.eventId))
           .filter((p) => p.lookingForTeam || p.email.toLowerCase() === email)
           .map((p) =>
             p.email.toLowerCase() === email
@@ -1781,6 +1856,14 @@ export function addServerEventAlert(alert: EventAlert): ServerWorkspaceState {
 export function getServerPushSubscriptions(): PushSubscriptionRecord[] {
   const current = getServerWorkspace();
   return Array.isArray(current.pushSubscriptions) ? current.pushSubscriptions : [];
+}
+
+/** Devices that asked for alerts about this event or its organisation. */
+export function getPushSubscribersForEvent(event: Event): PushSubscriptionRecord[] {
+  const orgId = getEventOrgId(event);
+  return getServerPushSubscriptions().filter(
+    (s) => s.orgId === orgId || s.eventIds?.includes(event.id) || s.eventId === event.id
+  );
 }
 
 export function upsertServerPushSubscription(

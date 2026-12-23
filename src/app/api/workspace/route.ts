@@ -3,8 +3,7 @@ import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSe
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import {
   getOrganizerWorkspaceSnapshot,
-  getPortalEventsSnapshot,
-  getServerWorkspace,
+  getPortalSnapshot,
   lookupServerCertificateByCode,
   readWorkspace,
   runWorkspaceTransaction,
@@ -49,20 +48,11 @@ export async function GET(request: Request) {
       );
     }
 
-    // Public catalog: no owner ids, squads or contact details.
-    const portal = await readWorkspace(() => {
-      const ws = getServerWorkspace();
-      const perEvent = new Map<string, number>();
-      return {
-        events: getPortalEventsSnapshot(),
-        sponsorBounties: ws.sponsorBounties.map(({ contactEmail: _email, ...b }) => b),
-        eventAlerts: ws.eventAlerts.filter((a) => {
-          const count = (perEvent.get(a.eventId) || 0) + 1;
-          perEvent.set(a.eventId, count);
-          return count <= 25;
-        }),
-      };
-    });
+    // One organisation at a time, named by the code a student scanned. Without a
+    // code there is no list: Festra is not a directory of every college's events.
+    const portal = await readWorkspace(() =>
+      getPortalSnapshot({ eventId: searchParams.get("event"), orgId: searchParams.get("org") })
+    );
     return NextResponse.json({ ok: true, scope: "portal", ...portal }, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error, "Invalid request.");

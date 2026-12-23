@@ -6,6 +6,7 @@ import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   useStore,
   getOrganizerEvents,
+  fetchOrganizerWorkspaceFromServer,
   pushWorkspaceToServer,
 } from "@/lib/store";
 import {
@@ -41,7 +42,11 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
     [allEvents, currentUser]
   );
 
-  // "all" = General Fest Portal; otherwise specific event ID
+  // Set by the server. It is what limits students to this organisation's events.
+  const orgId = events.find((e) => e.orgId)?.orgId;
+  const orgName = currentUser?.institution || "your organisation";
+
+  // "all" = every event of this organisation; otherwise specific event ID
   const [selectedTarget, setSelectedTarget] = useState<string>("all");
   const [modalTab, setModalTab] = useState<"qr" | "poster">("qr");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -71,7 +76,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
   // Sync initial event id only when modal opens or initialEventId changes
   useEffect(() => {
     if (!isOpen) return;
-    void pushWorkspaceToServer();
+    void pushWorkspaceToServer().then(() => fetchOrganizerWorkspaceFromServer(currentUser?.id));
     const storeState = useStore.getState();
     const owned = getOrganizerEvents(storeState.events, storeState.currentUser);
     if (initialEventId && owned.some((e) => e.id === initialEventId)) {
@@ -81,6 +86,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
     }
     setModalTab("qr");
     setIsCopied(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialEventId]);
 
   const selectedEvent =
@@ -106,12 +112,19 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
   const targetUrl =
     selectedTarget === "all"
-      ? `${origin}/?view=portal`
+      ? orgId
+        ? `${origin}/?view=portal&org=${orgId}`
+        : ""
       : `${origin}/?view=portal&event=${selectedTarget}`;
 
   // Generate QR code whenever targetUrl changes
   useEffect(() => {
     let isCancelled = false;
+    if (!targetUrl) {
+      setQrDataUrl("");
+      setQrSvg("");
+      return;
+    }
     setIsGenerating(true);
 
     const generateCodes = async () => {
@@ -265,9 +278,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               onChange={(e) => setSelectedTarget(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
-              <option value="all">
-                All events
-              </option>
+              <option value="all">All events by {orgName}</option>
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
                    {ev.title || "Untitled event"} ({(ev.category || "event").replace("_", " ")})
@@ -340,7 +351,11 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     alt="Registration QR Code"
                     className="h-52 w-52 sm:h-56 sm:w-56 object-contain rounded-lg"
                   />
-                ) : null}
+                ) : (
+                  <div className="flex h-52 w-52 items-center justify-center text-sm text-slate-600 sm:h-56 sm:w-56">
+                    Go online once to make this code.
+                  </div>
+                )}
 
                 {/* Center Badge Accent */}
                 <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
@@ -378,7 +393,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
                 <div className="font-semibold tracking-tight text-lg sm:text-xl text-slate-900 leading-snug">
                   {selectedTarget === "all"
-                    ? "All events"
+                    ? `All events by ${orgName}`
                     : selectedEvent?.title}
                 </div>
 
@@ -405,7 +420,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   </div>
                 ) : (
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Students will see all <strong>{events.length} open events</strong> and choose one to register for.
+                    Students see your {events.length} {events.length === 1 ? "event" : "events"} and pick one. They do not see events by other organisations.
                   </p>
                 )}
               </div>
@@ -417,10 +432,11 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="flex-1 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 select-all">
-                    {targetUrl}
+                    {targetUrl || "Go online once to make this link"}
                   </div>
                   <button
                     onClick={handleCopyLink}
+                    disabled={!targetUrl}
                     className={`flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-semibold transition min-h-[36px] ${
                       isCopied
                         ? "bg-emerald-600 text-white"
@@ -463,7 +479,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 </button>
 
                 <a
-                  href={targetUrl}
+                  href={targetUrl || undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition min-h-[38px]"
@@ -540,10 +556,10 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 {/* Event Title Banner */}
                 <div className="space-y-1.5 pt-1">
                   <span className="inline-block rounded-md px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-700">
-                    {selectedEvent ? (selectedEvent.category || "event").replace("_", " ") : "COLLEGE FEST TRACKS"}
+                    {selectedEvent ? (selectedEvent.category || "event").replace("_", " ") : orgName}
                   </span>
                   <h2 className="font-semibold tracking-tight text-2xl sm:text-3xl text-slate-900 leading-tight">
-                    {selectedEvent ? selectedEvent.title : "CAMPUS EVENTS & REGISTRATION"}
+                    {selectedEvent ? selectedEvent.title : "Events and registration"}
                   </h2>
                   <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
                     {selectedEvent

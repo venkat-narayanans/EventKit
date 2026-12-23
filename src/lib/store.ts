@@ -26,6 +26,7 @@ import {
   SponsorBounty,
   EventAlert,
   OpenTeamSummary,
+  PortalOrg,
   StandingRow,
   CertificateConfig,
   CanvasElement,
@@ -67,6 +68,7 @@ import {
 } from "./security";
 import { createSupabaseBrowserClient } from "./supabase/client";
 import { newId, newTicketId } from "./ids";
+import { getPortalRequest, loadPortalOrg, savePortalOrg, setManifestOrg } from "./portalScope";
 import { buildEventStandings } from "./standings";
 import { judgeScoreKey, submissionKey } from "./workspaceRecords";
 import {
@@ -262,6 +264,12 @@ function signOutSupabaseSession(): void {
   }
 }
 
+/** Public copies of events have no owner. Keep what this device knows about its own. */
+function withLocalOwner(incoming: Event[], local: Event[]): Event[] {
+  const owners = new Map(local.map((e) => [e.id, e.ownerId]));
+  return incoming.map((e) => ({ ...e, ownerId: owners.get(e.id) }));
+}
+
 type ServerWorkspaceData = Parameters<FestraStore["mergeServerWorkspace"]>[0];
 
 /** The organizer whose device-only records were already offered to the server. */
@@ -361,20 +369,48 @@ export async function pushWorkspaceToServer(): Promise<boolean> {
   return true;
 }
 
+/** The organisation the student portal should show now, as a query string. */
+function portalQuery(): string | null {
+  const { portalOrg, events, currentUser } = useStore.getState();
+  const own = getOrganizerEvents(events, currentUser).find((e) => e.orgId)?.orgId;
+  const wanted = getPortalRequest(window.location.search, portalOrg, own);
+  return wanted && new URLSearchParams({ ...wanted }).toString();
+}
+
+/** Loads the events of the organisation whose code was scanned, and of no other. */
 export async function fetchPortalEventsFromServer(): Promise<boolean> {
   if (!canSyncWithServer()) return false;
+  const query = portalQuery();
+  if (!query) {
+    useStore.setState({ portalStatus: "no_code" });
+    return true;
+  }
+  const failed = () => {
+    useStore.setState((s) => (s.portalStatus === "loading" ? { portalStatus: "failed" } : {}));
+    return false;
+  };
   try {
-    const res = await fetch("/api/workspace?scope=portal", {
+    const res = await fetch(`/api/workspace?scope=portal&${query}`, {
       cache: "no-store",
     });
-    if (!res.ok) return false;
+    // Another poster was opened while this answer was on its way.
+    if (portalQuery() !== query) return fetchPortalEventsFromServer();
+    if (!res.ok) return failed();
     const data = (await res.json()) as {
       ok?: boolean;
+      org?: PortalOrg | null;
       events?: Event[];
       sponsorBounties?: SponsorBounty[];
       eventAlerts?: EventAlert[];
     };
-    if (data?.ok && Array.isArray(data.events)) {
+    if (data?.ok && !data.org) {
+      useStore.setState({ portalStatus: "missing" });
+      return true;
+    }
+    if (data?.ok && data.org && Array.isArray(data.events)) {
+      savePortalOrg(data.org);
+      setManifestOrg(data.org.id);
+      useStore.setState({ portalOrg: data.org, portalStatus: "ready" });
       useStore.getState().mergeServerWorkspace(
         {
           events: data.events,
@@ -385,9 +421,9 @@ export async function fetchPortalEventsFromServer(): Promise<boolean> {
       );
       return true;
     }
-    return false;
+    return failed();
   } catch {
-    return false;
+    return failed();
   }
 }
 
@@ -437,7 +473,11 @@ export async function fetchStudentWorkspaceFromServer(): Promise<boolean> {
     const res = await fetch("/api/participants", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "sync", passes }),
+      body: JSON.stringify({
+        action: "sync",
+        passes,
+        orgId: useStore.getState().portalOrg?.id || "",
+      }),
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data?.ok) return false;
@@ -600,6 +640,10 @@ interface FestraStore {
   // Navigation & Workspace State
   viewMode: "landing" | "dashboard" | "portal"; // landing = fortnite theme landing page; dashboard = organizer tool; portal = student participant view
   setViewMode: (mode: "landing" | "dashboard" | "portal") => void;
+
+  /** The organisation whose poster was scanned last. The student portal shows only its events. */
+  portalOrg: PortalOrg | null;
+  portalStatus: "loading" | "ready" | "no_code" | "missing" | "failed";
 
   activeSection:
     | "events"
@@ -792,6 +836,8 @@ interface FestraStore {
     matchmakingProfiles?: MatchmakingProfile[];
     teamJoinRequests?: TeamJoinRequest[];
     openTeams?: OpenTeamSummary[];
+    events?: Event[];
+    eventAlerts?: EventAlert[];
   }) => void;
 }
 
@@ -1149,6 +1195,9 @@ export const useStore = create<FestraStore>()(
         });
         signOutSupabaseSession();
       },
+
+      portalOrg: loadPortalOrg(),
+      portalStatus: "loading",
 
       viewMode: "landing",
       setViewMode: (mode) => set({ viewMode: mode }),
@@ -2228,11 +2277,14 @@ export const useStore = create<FestraStore>()(
 
           if (mode === "portal") {
             // The public list has no owner. Keep what this device knows about its own events.
-            const local = new Map(state.events.map((e) => [e.id, e]));
-            const incoming = (data.events || []).map((e) => ({
-              ...e,
-              ownerId: local.get(e.id)?.ownerId,
-            }));
+            // It covers one organisation, so events of the student's own squads stay too.
+            const incoming = withLocalOwner(data.events || [], state.events);
+            const covered = new Set(incoming.map((e) => e.id));
+            const squads = new Set(getMyTeams(state).map((t) => t.eventId));
+            const stays = (e: Event) => Boolean(e.ownerId) || squads.has(e.id);
+            const kept = new Set(state.events.filter(stays).map((e) => e.id));
+            const keep = (item: { eventId: string }) =>
+              kept.has(item.eventId) && !covered.has(item.eventId);
             return {
               ...(Array.isArray(data.events)
                 ? {
@@ -2240,15 +2292,22 @@ export const useStore = create<FestraStore>()(
                       incoming,
                       state.events,
                       byId,
-                      () => false,
+                      stays,
                       isPending
                     ),
                   }
                 : {}),
               ...(Array.isArray(data.sponsorBounties)
-                ? { sponsorBounties: data.sponsorBounties }
+                ? {
+                    sponsorBounties: [
+                      ...data.sponsorBounties,
+                      ...state.sponsorBounties.filter(keep),
+                    ],
+                  }
                 : {}),
-              ...(Array.isArray(data.eventAlerts) ? { eventAlerts: data.eventAlerts } : {}),
+              ...(Array.isArray(data.eventAlerts)
+                ? { eventAlerts: [...data.eventAlerts, ...state.eventAlerts.filter(keep)] }
+                : {}),
             };
           }
 
@@ -2381,7 +2440,27 @@ export const useStore = create<FestraStore>()(
             server
               ? combineWithServer(server, local, byId, (i) => !mine.has(i.teamId), isPending)
               : local;
+          const covered = new Set((data.events || []).map((e) => e.id));
           return {
+            ...(data.events
+              ? {
+                  events: combineWithServer(
+                    withLocalOwner(data.events, state.events),
+                    state.events,
+                    byId,
+                    () => true,
+                    isPending
+                  ),
+                }
+              : {}),
+            ...(data.eventAlerts
+              ? {
+                  eventAlerts: [
+                    ...data.eventAlerts,
+                    ...state.eventAlerts.filter((a) => !covered.has(a.eventId)),
+                  ],
+                }
+              : {}),
             teams: combineWithServer(data.teams || [], state.teams, byId, () => true, isPending),
             studentTeamIds: Array.from(new Set([...state.studentTeamIds, ...Array.from(mine)])),
             submissions: ofSquads(data.submissions, state.submissions),

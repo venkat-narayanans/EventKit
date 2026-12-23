@@ -57,7 +57,9 @@ describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
     expect(createRes.status).toBe(200);
 
     // 2. Fresh iPhone scanning QR queries ?scope=portal
-    const portalReq = new Request("http://192.168.1.50:3001/api/workspace?scope=portal");
+    const portalReq = new Request(
+      "http://192.168.1.50:3001/api/workspace?scope=portal&event=evt-sync-1"
+    );
     const portalRes = await workspaceGet(portalReq);
     const portalData = await portalRes.json();
 

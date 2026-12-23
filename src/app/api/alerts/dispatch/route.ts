@@ -3,7 +3,7 @@ import * as webpush from "web-push";
 import { errorResponse, readSessions, resolveActor } from "@/lib/apiSession";
 import { sendEmails } from "@/lib/resend";
 import {
-  getServerPushSubscriptions,
+  getPushSubscribersForEvent,
   getServerWorkspace,
   removeServerPushSubscriptions,
   runWorkspaceTransaction,
@@ -50,14 +50,13 @@ export async function POST(request: Request) {
       const alert = result.body.alert as EventAlert | undefined;
       if (result.status !== 200 || !alert) return { result };
       const ws = getServerWorkspace();
+      const event = ws.events.find((e) => e.id === alert.eventId);
       return {
         result,
         alert,
-        event: ws.events.find((e) => e.id === alert.eventId),
+        event,
         eventTeams: ws.teams.filter((t) => t.eventId === alert.eventId),
-        subscribers: getServerPushSubscriptions().filter(
-          (s) => !s.eventId || s.eventId === alert.eventId
-        ),
+        subscribers: event ? getPushSubscribersForEvent(event) : [],
       };
     });
     if (!saved.alert) {

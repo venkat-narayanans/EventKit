@@ -55,7 +55,8 @@ export async function POST(request: Request) {
         endpoint?: string;
         keys?: { p256dh?: string; auth?: string };
       };
-      eventId?: string;
+      orgId?: string;
+      eventIds?: string[];
     };
 
     const sub = body.subscription;
@@ -78,7 +79,10 @@ export async function POST(request: Request) {
         p256dh: stripControlChars(sub.keys.p256dh, 256),
         auth: stripControlChars(sub.keys.auth, 128),
       },
-      eventId: body.eventId ? stripControlChars(body.eventId, 120) : undefined,
+      orgId: body.orgId ? stripControlChars(String(body.orgId), 40) : undefined,
+      eventIds: (Array.isArray(body.eventIds) ? body.eventIds : [])
+        .slice(0, 50)
+        .map((id) => stripControlChars(String(id), 120)),
       createdAt: new Date().toISOString(),
     };
 

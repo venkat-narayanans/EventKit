@@ -1,4 +1,8 @@
 export type AppViewMode = "landing" | "portal" | "dashboard";
+/** Pages of the student portal, and the parts of one event's page. */
+export type PortalTab = "events" | "passes" | "alerts" | "account";
+export type EventTab = "about" | "register" | "submit" | "help";
+
 export type OrganizerSection =
   | "events"
   | "scanner"
@@ -90,6 +94,8 @@ export function buildAppUrl(target: {
   section?: OrganizerSection;
   eventId?: string | null;
   passTicketId?: string | null;
+  orgId?: string | null;
+  tab?: PortalTab | EventTab;
 }): string {
   if (target.view === "landing") {
     return "/";
@@ -107,17 +113,19 @@ export function buildAppUrl(target: {
   if (target.view === "portal" && target.passTicketId) {
     params.set("pass", target.passTicketId);
   }
+  if (target.view === "portal") {
+    // An event already names its organisation.
+    if (target.orgId && !target.eventId) params.set("org", target.orgId);
+    if (target.tab && target.tab !== "events" && target.tab !== "about") {
+      params.set("tab", target.tab);
+    }
+  }
 
   return `/?${params.toString()}`;
 }
 
 export function pushAppUrl(
-  target: {
-    view: AppViewMode;
-    section?: OrganizerSection;
-    eventId?: string | null;
-    passTicketId?: string | null;
-  },
+  target: Parameters<typeof buildAppUrl>[0],
   replace: boolean = false
 ): void {
   if (typeof window === "undefined") return;

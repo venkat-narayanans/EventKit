@@ -20,6 +20,7 @@ interface ParticipantBody {
   name?: string;
   college?: string;
   passes?: Array<{ teamId?: string; ticketId?: string }>;
+  orgId?: string;
 }
 
 function tooMany(seconds: number, error: string) {
@@ -68,9 +69,10 @@ export async function POST(request: Request) {
       if (!rate.allowed) return tooMany(rate.retryAfterSeconds, "Too many requests.");
       const sessions = readSessions(request);
       const passes = (Array.isArray(body.passes) ? body.passes : []).slice(0, 50);
+      const orgId = typeof body.orgId === "string" ? body.orgId : undefined;
       const snapshot = await readWorkspace(() => {
         const { participant } = resolveActor(sessions);
-        return { participant, ...getStudentWorkspaceSnapshot(participant, passes) };
+        return { participant, ...getStudentWorkspaceSnapshot(participant, passes, orgId) };
       });
       return NextResponse.json({ ok: true, ...snapshot }, { headers: NO_STORE });
     }

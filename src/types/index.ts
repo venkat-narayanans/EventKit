@@ -80,9 +80,17 @@ export interface OrganizerAccount {
   active?: boolean;
 }
 
+/** The college or club behind an event, as students see it. The id is safe to publish. */
+export interface PortalOrg {
+  id: string;
+  name: string;
+}
+
 export interface Event {
   id: string;
   ownerId?: string;
+  /** Set by the server: which organisation's portal this event belongs to. */
+  orgId?: string;
   festId: string;
   title: string;
   category: EventCategory;
@@ -510,6 +518,11 @@ export interface PushSubscriptionRecord {
     p256dh: string;
     auth: string;
   };
+  /** Alerts for every event of this organisation. */
+  orgId?: string;
+  /** Alerts for these events only. */
+  eventIds?: string[];
+  /** Saved by older versions of the app. */
   eventId?: string;
   createdAt: string;
 }

@@ -34,7 +34,7 @@ describe("Who may read and change what", () => {
   });
 
   it("does not publish who owns an event, or any participant", async () => {
-    const { data } = await load("scope=portal");
+    const { data } = await load("scope=portal&event=evt-1");
     expect(data.events).toHaveLength(1);
     const text = JSON.stringify(data);
     expect(text).not.toContain(owner.id);

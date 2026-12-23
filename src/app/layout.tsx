@@ -29,6 +29,7 @@ export const metadata: Metadata = {
     template: "%s | FESTRA",
   },
   description: SITE_DESCRIPTION,
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
