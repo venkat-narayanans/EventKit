@@ -423,6 +423,7 @@ export const GateScannerPage: React.FC = () => {
   return (
     <div className="space-y-8">
       <PageHeader title="Check-in" text="Choose a point, then scan a squad&apos;s pass. It works without internet too.">
+        <div className="w-52">
         <select
           aria-label="Which event"
           value={scopeEventId}
@@ -430,7 +431,7 @@ export const GateScannerPage: React.FC = () => {
             setScopeEventId(e.target.value);
             if (e.target.value !== "all") setSelectedEventId(e.target.value);
           }}
-          className={`${field} w-52 truncate`}
+          className={`${field} truncate`}
         >
           <option value="all">All events</option>
           {myEvents.map((ev) => (
@@ -439,6 +440,7 @@ export const GateScannerPage: React.FC = () => {
             </option>
           ))}
         </select>
+        </div>
         {canOpenNameList && (
           <button type="button" onClick={openNameList} className={btn.secondary}>
             Name list
