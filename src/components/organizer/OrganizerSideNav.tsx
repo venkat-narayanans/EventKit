@@ -143,12 +143,25 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
       <div className="space-y-4 border-t border-slate-200 p-4">
         {!isVol && <StationControl />}
         <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">{currentUser?.name || "Organiser"}</p>
-            <p className="truncate text-xs text-slate-600">
+          <button
+            type="button"
+            disabled={station.locked}
+            aria-label="Your account"
+            title={station.locked ? undefined : "Your account"}
+            aria-current={activeSection === "account" ? "page" : undefined}
+            onClick={() => {
+              setActiveSection("account");
+              pushAppUrl({ view: "dashboard", section: "account" });
+            }}
+            className={`-ml-2 min-w-0 flex-1 rounded-lg px-2 py-1 text-left enabled:hover:bg-slate-200/70 ${
+              activeSection === "account" ? "bg-slate-200/70" : ""
+            }`}
+          >
+            <span className="block truncate text-sm font-semibold text-slate-900">{currentUser?.name || "Organiser"}</span>
+            <span className="block truncate text-xs text-slate-600">
               {isVol ? getRoleDisplayLabel(currentUser) : currentUser?.institution}
-            </p>
-          </div>
+            </span>
+          </button>
           {!station.locked && (
             <button
               type="button"

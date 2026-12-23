@@ -224,7 +224,7 @@ function setMemory(state: ServerWorkspaceState): void {
   globalForWorkspace.__festraServerWorkspace = state;
 }
 
-function saveState(next: ServerWorkspaceState): ServerWorkspaceState {
+export function saveState(next: ServerWorkspaceState): ServerWorkspaceState {
   setMemory(next);
   if (!getSupabaseAdminClient()) writeToDisk(next);
   return next;
@@ -924,8 +924,15 @@ export function getServerParticipantByIdentity(identity: {
     (p) => p.email.toLowerCase() === email
   );
   if (!match) return null;
-  const { password, ...safe } = match;
-  return { ...safe, passwordConfigured: Boolean(match.passwordConfigured ?? password) };
+  return sanitizeParticipant(match);
+}
+
+/** The account without its password or its private sign-in history. */
+export function sanitizeParticipant(
+  account: ParticipantAccount
+): Omit<ParticipantAccount, "password"> {
+  const { password, sessionsValidFrom: _from, changes: _changes, ...safe } = account;
+  return { ...safe, passwordConfigured: Boolean(account.passwordConfigured ?? password) };
 }
 
 export function registerServerParticipant(data: {
@@ -984,11 +991,10 @@ export function registerServerParticipant(data: {
     }
   );
 
-  const { password: _pw, ...safeParticipant } = account;
   const ws = getParticipantWorkspaceSnapshot(account.id, account.email);
   return {
     ok: true,
-    participant: { ...safeParticipant, passwordConfigured: true },
+    participant: sanitizeParticipant(account),
     teams: ws.teams,
     submissions: ws.submissions,
   };
@@ -1042,11 +1048,10 @@ export function loginServerParticipant(
     );
   }
 
-  const { password: _pw, ...safeParticipant } = effectiveMatch;
   const ws = getParticipantWorkspaceSnapshot(effectiveMatch.id, effectiveMatch.email);
   return {
     ok: true,
-    participant: { ...safeParticipant, passwordConfigured: true },
+    participant: sanitizeParticipant(effectiveMatch),
     teams: ws.teams,
     submissions: ws.submissions,
   };
@@ -1083,10 +1088,10 @@ export function lookupServerCertificateByCode(
   );
 }
 
-function sanitizeOrganizer(
+export function sanitizeOrganizer(
   org: OrganizerAccount
 ): Omit<OrganizerAccount, "password"> {
-  const { password, ...rest } = org;
+  const { password, sessionsValidFrom: _from, changes: _changes, ...rest } = org;
   return {
     ...rest,
     passwordConfigured: Boolean(org.passwordConfigured ?? password),
@@ -1360,12 +1365,15 @@ export function updateServerVolunteer(data: {
   }
 
   let nextPassword = target.password;
+  let sessionsValidFrom = target.sessionsValidFrom;
   if (data.password && data.password.trim().length > 0) {
     const pwCheck = validatePasswordStrength(data.password, target.email);
     if (!pwCheck.valid) {
       return { ok: false, error: pwCheck.error || "Invalid password." };
     }
     nextPassword = hashServerPassword(data.password);
+    // Whoever is signed in with the old password has to sign in again.
+    sessionsValidFrom = Date.now();
   }
 
   const nextRole = data.volunteerRole ?? target.volunteerRole ?? "custom";
@@ -1386,6 +1394,7 @@ export function updateServerVolunteer(data: {
     ...target,
     name: data.name ? stripControlChars(data.name, 120).trim() || target.name : target.name,
     password: nextPassword,
+    ...(sessionsValidFrom ? { sessionsValidFrom } : {}),
     volunteerRole: nextRole,
     assignedPermissions: nextPermissions,
     assignedEventIds:
@@ -1520,10 +1529,10 @@ export function upsertOAuthServerOrganizer(data: {
   );
 
   if (existing) {
-    const cleanName = stripControlChars(data.name || existing.name, 120).trim();
+    // The name stays as the person set it in Festra. Google's name is only a first guess.
     const updated: OrganizerAccount = {
       ...existing,
-      name: cleanName || existing.name,
+      name: existing.name || stripControlChars(data.name || "", 120).trim(),
       authProvider: data.authProvider || existing.authProvider || "google",
       passwordConfigured: Boolean(existing.passwordConfigured ?? existing.password),
     };
@@ -1593,13 +1602,9 @@ export function upsertOAuthServerParticipant(data: {
   );
 
   if (existing) {
-    const { password, ...safeParticipant } = existing;
     const ws = getParticipantWorkspaceSnapshot(existing.id, existing.email);
     return {
-      participant: {
-        ...safeParticipant,
-        passwordConfigured: Boolean(existing.passwordConfigured ?? password),
-      },
+      participant: sanitizeParticipant(existing),
       teams: ws.teams,
       submissions: ws.submissions,
     };
@@ -1632,10 +1637,9 @@ export function upsertOAuthServerParticipant(data: {
     }
   );
 
-  const { password: _pw, ...safeCreated } = created;
   const ws = getParticipantWorkspaceSnapshot(created.id, created.email);
   return {
-    participant: { ...safeCreated, passwordConfigured: false },
+    participant: sanitizeParticipant(created),
     teams: ws.teams,
     submissions: ws.submissions,
   };

@@ -46,7 +46,22 @@ export interface EventPhase {
   requireDeck?: boolean;
 }
 
-export interface ParticipantAccount {
+/** One entry of an account's own history, shown only to the person who owns it. */
+export interface AccountChange {
+  at: string;
+  what: "name" | "organisation" | "password" | "devices";
+  from?: string;
+  to?: string;
+}
+
+/** Kept on the server. Never part of what other people or other screens receive. */
+export interface AccountSecurity {
+  /** Sign-ins older than this moment (in milliseconds) no longer work. */
+  sessionsValidFrom?: number;
+  changes?: AccountChange[];
+}
+
+export interface ParticipantAccount extends AccountSecurity {
   id: string;
   email: string;
   password: string;
@@ -57,7 +72,7 @@ export interface ParticipantAccount {
   createdAt: string;
 }
 
-export interface OrganizerAccount {
+export interface OrganizerAccount extends AccountSecurity {
   id: string;
   email: string;
   password: string;

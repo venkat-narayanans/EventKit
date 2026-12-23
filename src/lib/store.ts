@@ -655,7 +655,8 @@ interface FestraStore {
     | "certificates"
     | "compliance"
     | "sponsors"
-    | "volunteers";
+    | "volunteers"
+    | "account";
   setActiveSection: (section: FestraStore["activeSection"]) => void;
 
   selectedEventId: string;
@@ -979,7 +980,7 @@ export const useStore = create<FestraStore>()(
             : [...state.accounts, { ...organizer, password: "" }];
 
           const targetSection =
-            organizer.accountRole === "volunteer"
+            organizer.accountRole === "volunteer" && state.activeSection !== "account"
               ? getDefaultSectionForUser(organizer)
               : state.activeSection || ("events" as const);
 

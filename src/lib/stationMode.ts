@@ -11,7 +11,9 @@ export type DashboardSectionId =
   | "certificates"
   | "compliance"
   | "sponsors"
-  | "volunteers";
+  | "volunteers"
+  /** Open to everyone who is signed in, unless a PIN holds this device on its pages. */
+  | "account";
 
 export interface StationMeta {
   id: StationRole;

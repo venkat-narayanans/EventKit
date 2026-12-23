@@ -19,6 +19,7 @@ import { InstallCard, InstallSheet, useInstallApp } from "./InstallApp";
 import { ParticipantAuthModal } from "./ParticipantAuthModal";
 import { PassActions, PassCard, PassSheet } from "./PassCard";
 import { AlertsPage, AlertToast, usePortalAlerts } from "./PortalAlerts";
+import { StudentAccount } from "./StudentAccount";
 import { ScanSheet } from "./ScanSheet";
 import { Blank, formatDay, Notice, pbtn, pfield } from "./ui";
 
@@ -410,14 +411,7 @@ export const StudentPortal: React.FC = () => {
         {tab === "account" && (
           <div className="mx-auto max-w-md space-y-5">
             {currentParticipant ? (
-              <section className="rounded-3xl border border-slate-200 bg-white p-5">
-                <h2 className="text-xl font-semibold">{currentParticipant.name}</h2>
-                <p className="text-base text-slate-600 [overflow-wrap:anywhere]">{currentParticipant.email}</p>
-                <p className="text-base text-slate-600">{currentParticipant.college}</p>
-                <button type="button" onClick={logoutParticipant} className={`${pbtn.secondary} mt-4 w-full`}>
-                  Log out
-                </button>
-              </section>
+              <StudentAccount account={currentParticipant} onLogOut={logoutParticipant} />
             ) : (
               <section className="rounded-3xl border border-slate-200 bg-white p-5">
                 <h2 className="text-xl font-semibold">Student account</h2>

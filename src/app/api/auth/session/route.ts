@@ -17,6 +17,7 @@ import {
   upsertOAuthServerOrganizer,
   upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
+import { isSignInRevoked } from "@/lib/accountSettings";
 import { verifySameOrigin } from "@/lib/security";
 import {
   PARTICIPANT_COOKIE_NAME,
@@ -90,6 +91,8 @@ export async function GET(request: Request) {
     const role = preferred || toRole(meta.festra_role) || "organizer";
     const name = meta.full_name || meta.name || google.email.split("@")[0];
     const session = await runWorkspaceTransaction(() => {
+      // This browser was signed out from another device, or by a new password.
+      if (isSignInRevoked(role, { email: google.email, at: google.signedInAt })) return null;
       const account =
         role === "participant"
           ? upsertOAuthServerParticipant({
@@ -105,14 +108,14 @@ export async function GET(request: Request) {
               supabaseUserId: google.id,
               authProvider: "google",
             });
-      const token = { userId: account.id, email: account.email, role, iat: 0, exp: 0 };
+      const token = { userId: account.id, email: account.email, role, iat: Date.now(), exp: 0 };
       return describeSession(role, {
         organizer: role === "organizer" ? token : null,
         participant: role === "participant" ? token : null,
       });
     });
     if (!session) {
-      // A volunteer account that the organizer has paused.
+      // Signed out from another device, or a volunteer account that the organizer has paused.
       return NextResponse.json({ mode, authenticated: false, user: null }, { headers: NO_STORE });
     }
     const response = NextResponse.json(

@@ -70,6 +70,10 @@ const VolunteersManager = dynamic(
   () => import("@/components/organizer/VolunteersManager").then((m) => m.VolunteersManager),
   { ssr: false, loading: PageLoading }
 );
+const AccountPage = dynamic(
+  () => import("@/components/organizer/AccountPage").then((m) => m.AccountPage),
+  { ssr: false, loading: PageLoading }
+);
 const StudentPortal = dynamic(
   () => import("@/components/portal/StudentPortal").then((m) => m.StudentPortal),
   { ssr: false, loading: PageLoading }
@@ -266,6 +270,8 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     if (viewMode !== "dashboard" || !currentUser) return;
     const enforcePermissions = () => {
       const station = loadLocalStationState();
+      // Everyone may open their own account, but not on a device held by a PIN.
+      if (activeSection === "account" && !station.locked) return;
       const allowed = getAllowedSections(currentUser, station.role);
       if (!allowed.includes(activeSection)) {
         const fallback = getDefaultSectionForUser(currentUser, station.role);
@@ -387,6 +393,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               {activeSection === "compliance" && <ComplianceDossier />}
               {activeSection === "sponsors" && <SponsorAlertsManager />}
               {activeSection === "volunteers" && <VolunteersManager />}
+              {activeSection === "account" && <AccountPage />}
               </div>
             </div>
           </div>

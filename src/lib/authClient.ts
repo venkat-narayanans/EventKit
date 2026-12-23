@@ -4,9 +4,13 @@ import { isNativeMobileApp, openExternalUrlNatively } from "./mobileNative";
 /** Remembers who is signing in, for a return that lost its role parameter. */
 export const OAUTH_ROLE_COOKIE = "festra_oauth_role";
 
+/** Set while someone proves who they are to change their account, not to sign in. */
+export const OAUTH_CONFIRM_COOKIE = "festra_oauth_confirm";
+
 export async function startGoogleOAuth(
   role: "organizer" | "participant",
-  plan: "single" | "pro" | "enterprise" = "pro"
+  plan: "single" | "pro" | "enterprise" = "pro",
+  confirmEmail?: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (typeof window === "undefined") {
     return { ok: false, error: "Google Sign-In must run in the browser." };
@@ -53,12 +57,16 @@ export async function startGoogleOAuth(
       skipBrowserRedirect: true,
       queryParams: {
         prompt: "select_account",
+        ...(confirmEmail ? { login_hint: confirmEmail } : {}),
       },
     },
   });
 
   if (!error && data?.url) {
     document.cookie = `${OAUTH_ROLE_COOKIE}=${role}; path=/; max-age=600; samesite=lax`;
+    document.cookie = `${OAUTH_CONFIRM_COOKIE}=${confirmEmail ? "1" : ""}; path=/; max-age=${
+      confirmEmail ? 600 : 0
+    }; samesite=lax`;
     if (nativeApp) {
       await openExternalUrlNatively(data.url);
     } else {

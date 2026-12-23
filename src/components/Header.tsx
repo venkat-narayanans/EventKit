@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, LogOut, Menu, Plus, QrCode, X } from "lucide-react";
+import { ChevronDown, CircleUser, LogOut, Menu, Plus, QrCode, X } from "lucide-react";
 import { FestraMark } from "@/components/FestraMark";
 import { StationControl, useStation } from "@/components/StationControl";
 import { SECTION_GROUPS } from "@/components/organizer/sections";
@@ -112,6 +112,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
             {canManageEvents && onOpenQrModal && myEvents.length > 0 && (
               <button type="button" onClick={() => { setMenuOpen(false); onOpenQrModal(); }} className={btn.secondary}>
                 <QrCode className="h-4 w-4" /> Registration QR
+              </button>
+            )}
+            {!station.locked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setActiveSection("account");
+                  pushAppUrl({ view: "dashboard", section: "account" });
+                }}
+                className={btn.secondary}
+              >
+                <CircleUser className="h-4 w-4" /> Your account
               </button>
             )}
             {!station.locked && (

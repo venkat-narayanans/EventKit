@@ -4,6 +4,7 @@ import {
   getServerOrganizerByIdentity,
   getServerParticipantByIdentity,
 } from "./serverStore";
+import { isSignInRevoked } from "./accountSettings";
 import type { WorkspaceActor } from "./workspaceActions";
 import { WorkspaceConflictError, WorkspaceStorageError } from "./workspaceDb";
 
@@ -19,9 +20,16 @@ export function readSessions(request: Request): RequestSessions {
   };
 }
 
+const isRevoked = (
+  role: "organizer" | "participant",
+  session: { userId: string; email: string; iat: number }
+) => isSignInRevoked(role, { id: session.userId, email: session.email, at: session.iat });
+
 /** Looks up the accounts behind the cookies. Call it inside a workspace transaction. */
 export function resolveActor(sessions: RequestSessions): WorkspaceActor {
-  const organizer = sessions.organizer
+  const organizer =
+    sessions.organizer &&
+    !isRevoked("organizer", sessions.organizer)
     ? getServerOrganizerByIdentity({
         organizerId: sessions.organizer.userId,
         email: sessions.organizer.email,
@@ -30,7 +38,9 @@ export function resolveActor(sessions: RequestSessions): WorkspaceActor {
   return {
     organizer:
       organizer?.accountRole === "volunteer" && organizer.active === false ? null : organizer,
-    participant: sessions.participant
+    participant:
+      sessions.participant &&
+      !isRevoked("participant", sessions.participant)
       ? getServerParticipantByIdentity({
           participantId: sessions.participant.userId,
           email: sessions.participant.email,
