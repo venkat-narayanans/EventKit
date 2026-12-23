@@ -64,6 +64,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     deleteEvent,
     teams,
     toggleCheckIn,
+    setPaymentStatus,
     toggleMemberPresence,
     currentUser,
   } = useStore();
@@ -863,6 +864,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                               team.paymentStatus === "verified"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : team.paymentStatus === "pending"
+                                ? "bg-amber-50 text-amber-800 border border-amber-200"
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
@@ -879,11 +882,32 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                             {team.ticketId}
                           </span>
+                          {team.utrNumber && (
+                            <span className="tabular-nums">UTR: {team.utrNumber}</span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                      {team.paymentStatus !== "free" && (canManageEvents || canOnSpotRegister) && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPaymentStatus(
+                              team.id,
+                              team.paymentStatus === "pending" ? "verified" : "pending"
+                            );
+                          }}
+                          className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition min-h-[32px] ${
+                            team.paymentStatus === "pending"
+                              ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {team.paymentStatus === "pending" ? "Confirm Payment" : "Undo Payment"}
+                        </button>
+                      )}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

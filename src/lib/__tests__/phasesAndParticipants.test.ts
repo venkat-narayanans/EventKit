@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { POST as participantPost, GET as participantGet } from "@/app/api/participants/route";
-import { POST as workspacePost, GET as workspaceGet } from "@/app/api/workspace/route";
+import { GET as workspaceGet } from "@/app/api/workspace/route";
 import { resetServerWorkspace } from "../serverStore";
+import { cookieFor, makeEvent, makeOrganizer, send } from "./support/api";
 import { useStore, getEventPhases, getNormalizedTeamMembers } from "../store";
 
 describe("Organizer Phases, On-Spot Registration & Participant Accounts", () => {
@@ -68,13 +69,9 @@ describe("Organizer Phases, On-Spot Registration & Participant Accounts", () => 
     expect(phases[1].instructions).toContain("deployed live demo URL");
 
     // Sync event to server and verify portal exposes dynamic phases
-    await workspacePost(
-      new Request("http://localhost:3001/api/workspace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "upsertEvent", event: updatedEvt }),
-      })
-    );
+    const organizer = await makeOrganizer("organizer@nitt.edu");
+    const saved = await send({ action: "upsertEvent", event: updatedEvt }, organizer.cookie);
+    expect(saved.status).toBe(200);
 
     const portalRes = await workspaceGet(
       new Request("http://localhost:3001/api/workspace?scope=portal")
@@ -135,16 +132,13 @@ describe("Organizer Phases, On-Spot Registration & Participant Accounts", () => 
     expect(getNormalizedTeamMembers(useStore.getState().teams[0])[0].present).toBe(true);
 
     // Sync walk-in team to server
-    await workspacePost(
-      new Request("http://localhost:3001/api/workspace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "registerTeam",
-          team: useStore.getState().teams[0],
-        }),
-      })
+    const organizer = await makeOrganizer("organizer@nitc.edu");
+    await send({ action: "upsertEvent", event: makeEvent("evt-walkin") }, organizer.cookie);
+    const saved = await send(
+      { action: "registerTeam", team: useStore.getState().teams[0] },
+      organizer.cookie
     );
+    expect(saved.status).toBe(200);
 
     // Participant creates a separate account
     const signupRes = await participantPost(
@@ -213,13 +207,11 @@ describe("Organizer Phases, On-Spot Registration & Participant Accounts", () => 
     expect(loginRes.status).toBe(200);
     expect(loginData.participant.id).toBe(signupData.participant.id);
 
-    const wsRes = await participantGet(
-      new Request(
-        `http://localhost:3001/api/participants?participantId=${encodeURIComponent(
-          loginData.participant.id
-        )}&email=meera@college.edu`
-      )
-    );
+    const read = (cookie: string) =>
+      participantGet(new Request("http://localhost:3001/api/participants", { headers: { cookie } }));
+    expect((await read("none=1")).status).toBe(401);
+    const wsRes = await read(cookieFor("participant", loginData.participant));
     expect(wsRes.status).toBe(200);
+    expect((await wsRes.json()).teams).toHaveLength(1);
   });
 });

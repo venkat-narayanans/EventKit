@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { aggregateTeamRankings, normalizeJudgeScores } from "@/lib/normalization";
+import { buildEventStandings } from "@/lib/standings";
 import {
   Trophy,
   Sparkles,
@@ -60,51 +60,6 @@ export const LeaderboardManager: React.FC = () => {
     hasPermission(currentUser, "judging", stationRole) ||
     hasPermission(currentUser, "certificates", stationRole);
 
-  useEffect(() => {
-    // Capture a deterministic frozen snapshot whenever a leaderboard is locked
-    if (!currentEvent) return;
-    const isLocked = Boolean(finalizedLeaderboards[currentEvent.id]);
-    if (isLocked && !frozenLeaderboardSnapshots[currentEvent.id]) {
-      const evScores = judgeScores.filter((s) => s.eventId === currentEvent.id);
-      if (evScores.length === 0) return;
-      const evalInputs = evScores.map((sc) => ({
-        id: sc.id,
-        judgeId: sc.judgeName.trim().toLowerCase() || "jury",
-        judgeName: sc.judgeName || "Jury",
-        teamId: sc.teamId,
-        teamName: sc.teamName,
-        scores: sc.scores,
-        totalWeightedScore: sc.totalRaw,
-        evaluatedAt: sc.evaluatedAt,
-      }));
-      const aggregated = aggregateTeamRankings(normalizeJudgeScores(evalInputs));
-      const frozen = aggregated.map((agg) => {
-        const team = teams.find((t) => t.id === agg.teamId && t.eventId === currentEvent.id);
-        const sub = submissions.find((s) => s.eventId === currentEvent.id && s.teamId === agg.teamId);
-        const lastFeedback =
-          evScores.find((sc) => sc.teamId === agg.teamId && sc.feedback)?.feedback || "";
-        return {
-          teamId: agg.teamId,
-          teamName: agg.teamName,
-          projectTitle: sub?.problemStatement || `${agg.teamName} — Verified Project`,
-          memberCount: team?.members?.length || 1,
-          collegeName: team?.collegeName || "Participant Institution",
-          judgeCount: agg.judgeCount,
-          avgRaw: agg.averageRawScore,
-          normalized: Math.round(agg.averageNormalizedScore),
-          feedback: lastFeedback,
-          rank: agg.rank,
-        };
-      });
-      useStore.setState((prev) => ({
-        frozenLeaderboardSnapshots: {
-          ...prev.frozenLeaderboardSnapshots,
-          [currentEvent.id]: frozen,
-        },
-      }));
-    }
-  }, [currentEvent, finalizedLeaderboards, frozenLeaderboardSnapshots, judgeScores, teams, submissions]);
-
   if (!currentEvent) {
     return (
       <EmptyWorkspaceState
@@ -115,54 +70,16 @@ export const LeaderboardManager: React.FC = () => {
   }
 
   const eventId = currentEvent.id;
-  const eventScores = judgeScores.filter((s) => s.eventId === eventId);
   const isFinalized = Boolean(finalizedLeaderboards[eventId]);
-  const frozenSnapshot = isFinalized ? frozenLeaderboardSnapshots[eventId] : undefined;
+  const frozen = isFinalized ? frozenLeaderboardSnapshots[eventId] : undefined;
 
-  // Use frozen snapshot when finalized so locked leaderboards freeze updates cleanly
-  let standings = frozenSnapshot ? [...frozenSnapshot] : [];
-  if (!frozenSnapshot) {
-    const evalInputs = eventScores.map((sc) => ({
-      id: sc.id,
-      judgeId: sc.judgeName.trim().toLowerCase() || "jury",
-      judgeName: sc.judgeName || "Jury",
-      teamId: sc.teamId,
-      teamName: sc.teamName,
-      scores: sc.scores,
-      totalWeightedScore: sc.totalRaw,
-      evaluatedAt: sc.evaluatedAt,
-    }));
-    const aggregated = aggregateTeamRankings(normalizeJudgeScores(evalInputs));
-    standings = aggregated.map((agg) => {
-      const team =
-        teams.find((t) => t.id === agg.teamId && t.eventId === eventId) ||
-        teams.find((t) => t.teamName.toLowerCase() === agg.teamName.toLowerCase());
-      const submission = submissions.find(
-        (s) =>
-          s.eventId === eventId &&
-          (s.teamId === agg.teamId || s.teamName.toLowerCase() === agg.teamName.toLowerCase())
-      );
-      const lastFeedback =
-        eventScores.find((sc) => sc.teamId === agg.teamId && sc.feedback)?.feedback || "";
-      return {
-        teamId: agg.teamId,
-        teamName: agg.teamName,
-        projectTitle: submission?.problemStatement || `${agg.teamName} — Verified Project`,
-        memberCount: team?.members?.length || 1,
-        collegeName: team?.collegeName || "Participant Institution",
-        judgeCount: agg.judgeCount,
-        avgRaw: agg.averageRawScore,
-        normalized: Math.round(agg.averageNormalizedScore),
-        feedback: lastFeedback,
-        rank: agg.rank,
-      };
-    });
+  // Locked results never change, and always keep the official order.
+  let standings = frozen || buildEventStandings(eventId, { judgeScores, teams, submissions });
+  if (!frozen && !showNormalized) {
+    standings = [...standings]
+      .sort((a, b) => b.avgRaw - a.avgRaw)
+      .map((row, idx) => ({ ...row, rank: idx + 1 }));
   }
-
-  standings.sort((a, b) => (showNormalized ? b.normalized - a.normalized : b.avgRaw - a.avgRaw));
-  standings.forEach((s, idx) => {
-    s.rank = idx + 1;
-  });
 
   const top3MembersTotal = standings
     .slice(0, 3)
@@ -293,7 +210,7 @@ export const LeaderboardManager: React.FC = () => {
               Reviews logged
             </div>
             <div className="text-2xl font-extrabold text-blue-700 tabular-nums mt-0.5">
-              {eventScores.length}
+              {judgeScores.filter((s) => s.eventId === eventId).length}
             </div>
           </div>
 

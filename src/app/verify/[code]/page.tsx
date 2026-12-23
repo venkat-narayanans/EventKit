@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { VerifyCertificateClient } from "@/components/verify/VerifyCertificateClient";
 
 interface VerifyPageProps {
-  params: { code: string };
+  params: Promise<{ code: string }>;
 }
 
 function safeDecodeCode(raw: string): string {
@@ -16,7 +16,7 @@ function safeDecodeCode(raw: string): string {
 export async function generateMetadata({
   params,
 }: VerifyPageProps): Promise<Metadata> {
-  const decoded = safeDecodeCode(params.code);
+  const decoded = safeDecodeCode((await params).code);
   const isLookup = decoded === "LOOKUP";
 
   return {
@@ -32,6 +32,6 @@ export async function generateMetadata({
   };
 }
 
-export default function VerifyCertificatePage({ params }: VerifyPageProps) {
-  return <VerifyCertificateClient code={params.code} />;
+export default async function VerifyCertificatePage({ params }: VerifyPageProps) {
+  return <VerifyCertificateClient code={(await params).code} />;
 }

@@ -78,7 +78,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       venue: "Orion Hall",
       startDate: "2026-12-10T09:00",
       endDate: "2026-12-11T09:00",
-      registrationDeadline: "2026-12-09T23:59",
+      registrationDeadline: "2099-12-09T23:59",
       teamSizeMin: 2,
       teamSizeMax: 4,
       maxTeams: 50,
@@ -209,7 +209,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getByText(/Already Claimed \(Day 1 Lunch\): Vertex Labs/i)).toBeTruthy();
   });
 
-  it("StudentPortal registers a squad and immediately displays an accessible Admit Pass", () => {
+  it("StudentPortal registers a squad and immediately displays an accessible Admit Pass", async () => {
     window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
     window.scrollTo = vi.fn();
 
@@ -236,7 +236,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       screen.getByRole("button", { name: /CONFIRM REGISTRATION & ISSUE PASS/i })
     );
 
-    expect(screen.getByText(/Squad Confirmed!/i)).toBeTruthy();
+    expect(await screen.findByText(/Squad Confirmed!/i)).toBeTruthy();
     expect(screen.getAllByText(/FESTRA WALLET PASS/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Print \/ Save Pass/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Fullscreen Pass/i })).toBeTruthy();
@@ -612,20 +612,54 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       "Campus Hackathon"
     );
 
+    // The page believes the server only. A copy made on this device proves nothing.
+    let registry: { status: number; body: unknown } = {
+      status: 200,
+      body: { ok: false, certificate: null },
+    };
+    vi.stubGlobal("fetch", async () => Response.json(registry.body, { status: registry.status }));
+    const record = {
+      id: "c-1",
+      eventId: createdEventId,
+      eventTitle: "Campus Hackathon",
+      batchType: "participation",
+      recipientName: "Priya Nair",
+      teamName: "Solaris Squad",
+      collegeName: "IIT Madras",
+      awardRole: "Participant",
+      certificateCode: "FST-VER-1001",
+      verificationHash: "abc12345hash",
+      issueDate: "2026-12-17",
+    };
+
     render(<VerifyCertificateClient code="FST-VER-1001" />);
-    expect(screen.getByText(/Cryptographically Verified Credential/i)).toBeTruthy();
+    expect(await screen.findByText(/Certificate Not Found in Registry/i)).toBeTruthy();
+    cleanup();
+
+    registry = { status: 503, body: { ok: false } };
+    render(<VerifyCertificateClient code="FST-VER-1001" />);
+    expect(await screen.findByText(/Could Not Check This Certificate/i)).toBeTruthy();
+    cleanup();
+
+    registry = { status: 200, body: { ok: true, certificate: record } };
+    render(<VerifyCertificateClient code="FST-VER-1001" />);
+    expect(await screen.findByText(/Cryptographically Verified Credential/i)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Add to LinkedIn/i })).toBeTruthy();
     cleanup();
 
-    useStore.getState().revokeCertificate("FST-VER-1001", "Withdrawn by committee");
+    registry.body = {
+      ok: true,
+      certificate: {
+        ...record,
+        revokedAt: "2026-12-18T10:00:00Z",
+        revocationReason: "Withdrawn by committee",
+      },
+    };
     render(<VerifyCertificateClient code="FST-VER-1001" />);
-    expect(screen.getByRole("heading", { name: /Certificate Revoked/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /Certificate Revoked/i })).toBeTruthy();
     expect(screen.getByText(/Withdrawn by committee/i)).toBeTruthy();
     cleanup();
-
-    render(<VerifyCertificateClient code="NONEXISTENT-999" />);
-    expect(screen.getByText(/Certificate Not Found in Registry/i)).toBeTruthy();
-    cleanup();
+    vi.unstubAllGlobals();
 
     // 3. ComplianceDossier renders checkpoint & mentor totals with zero undefined/null
     useStore.getState().loginAccount("coord@nitt.edu", "Password123");

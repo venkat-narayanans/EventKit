@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ensureServerWorkspaceHydrated } from "@/lib/serverStore";
+import { readWorkspace } from "@/lib/serverStore";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function GET() {
   }
 
   // Warm Postgres workspace hydration alongside Supabase GoTrue
-  void ensureServerWorkspaceHydrated().catch(() => {});
+  void readWorkspace(() => null).catch(() => {});
 
   let lastStatus = 0;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

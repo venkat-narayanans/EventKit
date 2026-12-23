@@ -99,12 +99,16 @@ export async function GET(request: Request) {
   }
 
   const supabase = await probeSupabaseKeepAlive(forceKeepAlive);
+  const configured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+  const healthy = !configured || supabase.dbOk;
 
   return NextResponse.json(
     {
-      ok: true,
+      ok: healthy,
       service: "festra",
-      status: "healthy",
+      status: healthy ? "healthy" : "database_unreachable",
       timestamp: new Date().toISOString(),
       supabase: {
         authOk: supabase.authOk,
@@ -112,6 +116,9 @@ export async function GET(request: Request) {
         dbOk: supabase.dbOk,
       },
     },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
+    {
+      status: healthy ? 200 : 503,
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    }
   );
 }

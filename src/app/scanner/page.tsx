@@ -10,12 +10,13 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ScannerPage({
+export default async function ScannerPage({
   searchParams,
 }: {
-  searchParams?: { event?: string };
+  searchParams?: Promise<{ event?: string }>;
 }) {
+  const query = await searchParams;
   return (
-    <HomeClient initialView="scanner" initialEventId={searchParams?.event} />
+    <HomeClient initialView="scanner" initialEventId={query?.event} />
   );
 }

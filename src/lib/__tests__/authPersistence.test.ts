@@ -13,6 +13,7 @@ import { GET as healthGet } from "@/app/api/health/route";
 import { POST as checkoutPost } from "@/app/api/payments/checkout/route";
 import { POST as verifyPost } from "@/app/api/payments/verify/route";
 import { POST as workspacePost } from "@/app/api/workspace/route";
+import { cookieFor } from "./support/api";
 
 describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", () => {
   beforeEach(() => {
@@ -43,6 +44,8 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
     expect(regData.organizer.email).toBe("lead@college.edu");
     expect(regData.organizer.subscriptionStatus).toBe("verified");
     expect(regData.organizer.passwordConfigured).toBe(true);
+
+    const cookie = cookieFor("organizer", regData.organizer);
 
     // Ensure raw password is hashed with scrypt and never stored plaintext
     const storedOrg = getServerWorkspace().organizers.find(
@@ -75,6 +78,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          cookie,
           Host: "eventkit-psi.vercel.app",
           Origin: "https://eventkit-psi.vercel.app",
         },
@@ -89,6 +93,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          cookie,
           Host: "eventkit-psi.vercel.app",
           Origin: "https://eventkit-psi.vercel.app",
         },
@@ -112,6 +117,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          cookie,
           Host: "eventkit-psi.vercel.app",
           Origin: "https://eventkit-psi.vercel.app",
         },

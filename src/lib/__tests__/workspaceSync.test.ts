@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { GET as workspaceGet, POST as workspacePost } from "@/app/api/workspace/route";
 import { resetServerWorkspace } from "../serverStore";
+import { makeOrganizer } from "./support/api";
 import { Event, RegisteredTeam } from "@/types";
 
 describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
@@ -13,9 +14,9 @@ describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
   });
 
   it("exposes organizer-created events to mobile student browsers scanning the QR code without leaking participant emails", async () => {
+    const organizer = await makeOrganizer("organizer@nitk.edu");
     const evt: Event = {
       id: "evt-sync-1",
-      ownerId: "acc-org-1",
       festId: "fest-1",
       title: "Robotics Autonomous Arena",
       category: "hackathon",
@@ -23,9 +24,9 @@ describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
       description: "Build autonomous rovers",
       accentColor: "#2563eb",
       venue: "Robotics Lab Block C",
-      startDate: "2026-12-15T09:00",
-      endDate: "2026-12-16T09:00",
-      registrationDeadline: "2026-12-14T23:59",
+      startDate: "2099-12-15T09:00",
+      endDate: "2099-12-16T09:00",
+      registrationDeadline: "2099-12-14T23:59",
       teamSizeMin: 2,
       teamSizeMax: 4,
       maxTeams: 30,
@@ -48,6 +49,7 @@ describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
         "Content-Type": "application/json",
         origin: "http://192.168.1.50:3001",
         host: "192.168.1.50:3001",
+        cookie: organizer.cookie,
       },
       body: JSON.stringify({ action: "upsertEvent", event: evt }),
     });
@@ -94,13 +96,14 @@ describe("Cross-Device Workspace Synchronization API (/api/workspace)", () => {
     // 4. Organizer checks Gate Scanner & marks squad present -> synced for Organizer dashboard
     const checkInReq = new Request("http://192.168.1.50:3001/api/workspace", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", cookie: organizer.cookie },
       body: JSON.stringify({ action: "checkInTeam", teamId: "tm-iphone-1" }),
     });
     await workspacePost(checkInReq);
 
     const orgReq = new Request(
-      "http://192.168.1.50:3001/api/workspace?scope=organizer&organizerId=acc-org-1"
+      "http://192.168.1.50:3001/api/workspace?scope=organizer",
+      { headers: { cookie: organizer.cookie } }
     );
     const orgRes = await workspaceGet(orgReq);
     const orgData = await orgRes.json();

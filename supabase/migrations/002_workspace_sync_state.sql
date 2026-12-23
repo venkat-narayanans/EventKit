@@ -1,3 +1,8 @@
+-- How the app uses app_workspace_state: one row per record, with ids such as
+-- "rec:teams:<id>". The old single rows "default" and "auth_accounts" are read once, copied
+-- into separate rows, and then left untouched as a backup.
+-- certificate_verification_index is not read or written by the app at present.
+
 -- Minimal, ultra-low-cost serverless sync schema for FESTRA on Vercel + Supabase Free Tier.
 -- Organizer/student bulk data & certificate PNG templates stay local in browser IndexedDB/localStorage.
 -- Only essential cross-device workspace state and lightweight certificate verification metadata live here.

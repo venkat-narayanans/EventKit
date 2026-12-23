@@ -109,6 +109,8 @@ export interface Event {
   };
   rules: string[];
   phases?: EventPhase[];
+  /** Organizer's Date.getTimezoneOffset(), so servers read event times correctly. */
+  timezoneOffsetMinutes?: number;
   updatedAt?: string;
 }
 
@@ -179,6 +181,20 @@ export interface JudgeScore {
   normalizedScore?: number;
   feedback?: string;
   evaluatedAt: string;
+}
+
+/** One team's place in an event's results. */
+export interface StandingRow {
+  teamId: string;
+  teamName: string;
+  projectTitle: string;
+  memberCount: number;
+  collegeName: string;
+  judgeCount: number;
+  avgRaw: number;
+  normalized: number;
+  feedback: string;
+  rank: number;
 }
 
 export interface JudgeEvaluation {
@@ -431,6 +447,15 @@ export interface MatchmakingProfile {
   bio: string;
   lookingForTeam: boolean;
   updatedAt: string;
+}
+
+/** A squad with free places, as shown to other students. No contact details. */
+export interface OpenTeamSummary {
+  id: string;
+  eventId: string;
+  teamName: string;
+  collegeName: string;
+  memberCount: number;
 }
 
 export type JoinRequestStatus = "PENDING" | "ACCEPTED" | "DECLINED";

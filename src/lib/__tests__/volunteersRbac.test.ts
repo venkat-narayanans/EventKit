@@ -27,18 +27,18 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
 
   it("creates a Registration Desk volunteer restricted strictly to Gate Scanner, On-Spot Register, and Name List", () => {
     const ownerRes = registerServerOrganizer({
-      id: "org-owner-1",
       email: "owner@nitt.edu",
       password: "Password123",
       name: "Chief Coordinator",
       institution: "NIT Trichy",
-      plan: "pro",
     });
     expect(ownerRes.ok).toBe(true);
+    if (!ownerRes.ok) return;
+    const ownerId = ownerRes.organizer.id;
 
     upsertServerEvent({
       id: "evt-1",
-      ownerId: "org-owner-1",
+      ownerId,
       festId: "fest-1",
       title: "AI Hackathon",
       category: "hackathon",
@@ -60,7 +60,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
     });
 
     const volRes = createServerVolunteer({
-      ownerId: "org-owner-1",
+      ownerId,
       name: "Volunteer 1",
       email: "vol1@nitt.edu",
       password: "VolPass123",
@@ -70,7 +70,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
     if (!volRes.ok) return;
 
     expect(volRes.volunteer.accountRole).toBe("volunteer");
-    expect(volRes.volunteer.parentOrganizerId).toBe("org-owner-1");
+    expect(volRes.volunteer.parentOrganizerId).toBe(ownerId);
     expect(volRes.volunteer.assignedPermissions).toEqual(
       VOLUNTEER_ROLE_PRESETS.registration_desk.permissions
     );
@@ -103,18 +103,18 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
   });
 
   it("enforces distinct roles (gate_only vs judging_panel vs certificate_desk) and blocks escalation", () => {
-    registerServerOrganizer({
-      id: "org-2",
+    const ownerRes = registerServerOrganizer({
       email: "lead@college.edu",
       password: "Password123",
       name: "Lead",
       institution: "Campus Tech",
-      plan: "pro",
     });
+    if (!ownerRes.ok) throw new Error(ownerRes.error);
+    const ownerId = ownerRes.organizer.id;
 
     upsertServerEvent({
       id: "evt-a",
-      ownerId: "org-2",
+      ownerId,
       festId: "fest-2",
       title: "RoboWars",
       category: "robotics",
@@ -137,7 +137,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
 
     upsertServerEvent({
       id: "evt-b",
-      ownerId: "org-2",
+      ownerId,
       festId: "fest-2",
       title: "Code Sprint",
       category: "coding_contest",
@@ -159,7 +159,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
     });
 
     const gateOnly = createServerVolunteer({
-      ownerId: "org-2",
+      ownerId,
       name: "Gate Volunteer",
       email: "gate@college.edu",
       password: "Password123",
@@ -185,7 +185,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
     expect(escalationAttempt.ok).toBe(false);
 
     const judgeVol = createServerVolunteer({
-      ownerId: "org-2",
+      ownerId,
       name: "Jury Member",
       email: "judge@college.edu",
       password: "Password123",
@@ -202,7 +202,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
 
     // Deactivating a volunteer blocks login cleanly
     const pauseRes = updateServerVolunteer({
-      ownerId: "org-2",
+      ownerId,
       volunteerId: gateOnly.volunteer.id,
       active: false,
     });
@@ -212,7 +212,7 @@ describe("Volunteer Accounts & Role-Based Access Control (RBAC)", () => {
 
     // Deleting removes volunteer account
     const delRes = deleteServerVolunteer({
-      ownerId: "org-2",
+      ownerId,
       volunteerId: gateOnly.volunteer.id,
     });
     expect(delRes.ok).toBe(true);

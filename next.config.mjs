@@ -2,10 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  images: {
-    formats: ["image/avif", "image/webp"],
-    domains: ["images.unsplash.com", "avatars.githubusercontent.com"],
-  },
+  // The app does not use next/image. This also switches off its public resize address.
+  images: { unoptimized: true },
   async rewrites() {
     return [
       {

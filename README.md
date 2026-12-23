@@ -1,6 +1,6 @@
 # FESTRA (EventKit) — Campus Event Operations & Accreditation Platform
 
-All-in-one event operations studio for college technical fests, hackathons, symposiums, and paper presentations. Built with **Next.js 14**, **TypeScript**, **Tailwind CSS**, **Zustand**, and **Vitest**.
+All-in-one event operations studio for college technical fests, hackathons, symposiums, and paper presentations. Built with **Next.js 15**, **TypeScript**, **Tailwind CSS**, **Zustand**, and **Vitest**.
 
 ---
 
@@ -35,4 +35,5 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - `npm run dev` — Start local development server
 - `npm run build` — Create production build
 - `npm run start` — Run production server
-- `npm test` — Run Vitest unit test suite
+- `npm test` — Run the Vitest test suite
+- `npm run lint` — Check the code for common mistakes

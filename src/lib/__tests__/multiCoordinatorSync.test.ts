@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { GET as workspaceGet, POST as workspacePost } from "@/app/api/workspace/route";
 import { resetServerWorkspace } from "../serverStore";
+import { makeOrganizer } from "./support/api";
 import {
   STATION_MODES,
   hashStationPin,
@@ -14,9 +15,10 @@ describe("Multi-Coordinator Concurrent Sync & Station Mode", () => {
   });
 
   it("merges concurrent gate check-ins, judging scores, leaderboard finalization, and timestamped event edits without overwriting", async () => {
+    const organizer = await makeOrganizer("shared@nitc.edu");
     const baseEvent: Event = {
       id: "evt-multi-1",
-      ownerId: "acc-shared-1",
+      ownerId: organizer.id,
       festId: "fest-1",
       title: "AI Systems Challenge",
       category: "hackathon",
@@ -24,9 +26,9 @@ describe("Multi-Coordinator Concurrent Sync & Station Mode", () => {
       description: "Initial event description",
       accentColor: "#2563eb",
       venue: "Auditorium A",
-      startDate: "2026-12-20T09:00",
-      endDate: "2026-12-21T09:00",
-      registrationDeadline: "2026-12-19T23:59",
+      startDate: "2099-12-20T09:00",
+      endDate: "2099-12-21T09:00",
+      registrationDeadline: "2099-12-19T23:59",
       teamSizeMin: 1,
       teamSizeMax: 4,
       maxTeams: 40,
@@ -42,6 +44,7 @@ describe("Multi-Coordinator Concurrent Sync & Station Mode", () => {
       "Content-Type": "application/json",
       Host: "eventkit-psi.vercel.app",
       Origin: "https://eventkit-psi.vercel.app",
+      cookie: organizer.cookie,
     };
 
     // Device A creates event & registers squad
@@ -172,7 +175,8 @@ describe("Multi-Coordinator Concurrent Sync & Station Mode", () => {
     // Cert Studio polls organizer workspace -> sees newer venue, gate check-in, rubric, score, and finalized flag
     const snapRes = await workspaceGet(
       new Request(
-        "https://eventkit-psi.vercel.app/api/workspace?scope=organizer&organizerId=acc-shared-1"
+        "https://eventkit-psi.vercel.app/api/workspace?scope=organizer",
+        { headers }
       )
     );
     const snap = await snapRes.json();

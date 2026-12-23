@@ -19,6 +19,8 @@ import {
 import { POST as dispatchPost } from "@/app/api/certificates/dispatch/route";
 import { POST as workspacePost, GET as workspaceGet } from "@/app/api/workspace/route";
 import { resetServerWorkspace } from "../serverStore";
+import { buildEventStandings } from "../standings";
+import { makeEvent, makeOrganizer, send } from "./support/api";
 import { CanvasElement, Event, JudgeScore, MilestoneSubmission, RegisteredTeam } from "@/types";
 
 describe("Verifiable Certificate & Typography Engine", () => {
@@ -229,7 +231,11 @@ describe("Verifiable Certificate & Typography Engine", () => {
 
     const winners = buildWinnerRecipientsFromLeaderboard(
       mockTeams,
-      mockScores,
+      buildEventStandings("hack-ai-2026", {
+        judgeScores: mockScores,
+        teams: mockTeams,
+        submissions: mockSubmissions,
+      }),
       mockSubmissions,
       mockEvent,
       3
@@ -391,11 +397,38 @@ Priya Nair`;
     expect(teamMailto).toContain("Sneha%20Nair");
     expect(teamMailto).toContain("Rohan%20Verma");
 
+    const organizer = await makeOrganizer("organizer@college.edu");
+    await send({ action: "upsertEvent", event: makeEvent("evt-lead-bundle") }, organizer.cookie);
+
+    // Lightweight cloud verification index stores only text metadata (no heavy template blobs)
+    await workspacePost(
+      new Request("http://localhost:3001/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: organizer.cookie },
+        body: JSON.stringify({
+          action: "syncCertificateIndex",
+          certificates: generated.map((c) => ({
+            id: c.id,
+            eventId: c.eventId,
+            eventTitle: c.eventTitle,
+            batchType: c.batchType,
+            recipientName: c.recipient.name,
+            teamName: c.recipient.teamName,
+            collegeName: c.recipient.collegeName,
+            awardRole: c.recipient.awardRole,
+            certificateCode: c.recipient.certificateCode,
+            verificationHash: c.recipient.verificationHash,
+            issueDate: c.recipient.issueDate,
+          })),
+        }),
+      })
+    );
+
     // 1-button dispatch via /api/certificates/dispatch (team_leads mode)
     const dispatchRes = await dispatchPost(
       new Request("http://localhost:3001/api/certificates/dispatch", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", cookie: organizer.cookie },
         body: JSON.stringify({
           dispatchMode: "team_leads",
           origin: "https://festra.app",
@@ -418,33 +451,10 @@ Priya Nair`;
     const dispatchData = await dispatchRes.json();
     expect(dispatchRes.status).toBe(200);
     expect(dispatchData.ok).toBe(true);
-    expect(dispatchData.teamsCount).toBe(1);
-    expect(dispatchData.sentCount).toBe(3);
-    expect(dispatchData.sentIds).toHaveLength(3);
-
-    // Lightweight cloud verification index stores only text metadata (no heavy template blobs)
-    await workspacePost(
-      new Request("http://localhost:3001/api/workspace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "syncCertificateIndex",
-          certificates: generated.map((c) => ({
-            id: c.id,
-            eventId: c.eventId,
-            eventTitle: c.eventTitle,
-            batchType: c.batchType,
-            recipientName: c.recipient.name,
-            teamName: c.recipient.teamName,
-            collegeName: c.recipient.collegeName,
-            awardRole: c.recipient.awardRole,
-            certificateCode: c.recipient.certificateCode,
-            verificationHash: c.recipient.verificationHash,
-            issueDate: c.recipient.issueDate,
-          })),
-        }),
-      })
-    );
+    // Without an email service nothing is sent, and the answer must say so.
+    expect(dispatchData.mode).toBe("not-configured");
+    expect(dispatchData.readyCount).toBe(3);
+    expect(dispatchData.sentIds).toHaveLength(0);
 
     const verifyRes = await workspaceGet(
       new Request("http://localhost:3001/api/workspace?verifyCode=FST-BUNDLE-002")

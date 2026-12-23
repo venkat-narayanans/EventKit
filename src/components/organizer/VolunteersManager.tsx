@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { useStore, getOrganizerEvents } from "@/lib/store";
+import { canSyncWithServer, useStore, getOrganizerEvents } from "@/lib/store";
 import {
   ALL_VOLUNTEER_PERMISSIONS,
   getRoleDisplayLabel,
@@ -189,6 +189,27 @@ export const VolunteersManager: React.FC = () => {
     }
   };
 
+  /** Returns the problem to show, or null when the server saved the change. */
+  const sendToServer = async (
+    action: string,
+    payload: Record<string, unknown>
+  ): Promise<string | null> => {
+    if (!canSyncWithServer()) return null;
+    try {
+      const res = await fetch("/api/auth/organizer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...payload }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) return data.error || "The server did not save this change.";
+      if (Array.isArray(data.volunteers)) setVolunteers(data.volunteers);
+      return null;
+    } catch {
+      return "The server cannot be reached. Volunteer accounts need a connection.";
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -213,44 +234,18 @@ export const VolunteersManager: React.FC = () => {
     setIsSubmitting(true);
     try {
       if (editingVolunteerId) {
-        let serverHandled = false;
-        try {
-          const res = await fetch("/api/auth/organizer", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "updateVolunteer",
-              volunteerId: editingVolunteerId,
-              name: name.trim(),
-              ...(password.trim() ? { password: password.trim() } : {}),
-              volunteerRole,
-              assignedPermissions: permissions,
-              assignedEventIds: scopedIds,
-            }),
-          });
-          const data = await res.json();
-          if (res.status === 400) {
-            setFeedback({ type: "error", text: data.error || "Update failed." });
-            return;
-          }
-          if (res.ok && data.ok && Array.isArray(data.volunteers)) {
-            setVolunteers(data.volunteers);
-            serverHandled = true;
-          }
-        } catch {
-          // Offline / test fallback below
-        }
-
-        const localRes = updateVolunteerAccount({
+        const changes = {
           volunteerId: editingVolunteerId,
           name: name.trim(),
           ...(password.trim() ? { password: password.trim() } : {}),
           volunteerRole,
           assignedPermissions: permissions,
           assignedEventIds: scopedIds,
-        });
-        if (!serverHandled && !localRes.ok) {
-          setFeedback({ type: "error", text: localRes.error || "Update failed." });
+        };
+        const error = await sendToServer("updateVolunteer", changes);
+        const localRes = error ? null : updateVolunteerAccount(changes);
+        if (error || (!canSyncWithServer() && !localRes?.ok)) {
+          setFeedback({ type: "error", text: error || localRes?.error || "Update failed." });
           return;
         }
         setFeedback({
@@ -270,56 +265,19 @@ export const VolunteersManager: React.FC = () => {
         return;
       }
 
-      const generatedId = `vol-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      let serverCreated: Omit<OrganizerAccount, "password"> | null = null;
-      try {
-        const res = await fetch("/api/auth/organizer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "createVolunteer",
-            id: generatedId,
-            name: name.trim(),
-            email: email.trim().toLowerCase(),
-            password: password.trim(),
-            volunteerRole,
-            assignedPermissions: permissions,
-            assignedEventIds: scopedIds,
-          }),
-        });
-        const data = await res.json();
-        if (res.status === 400 || res.status === 403) {
-          setFeedback({
-            type: "error",
-            text: data.error || "Could not create volunteer account.",
-          });
-          return;
-        }
-        if (res.ok && data.ok && data.volunteer) {
-          serverCreated = data.volunteer;
-          if (Array.isArray(data.volunteers)) {
-            setVolunteers(data.volunteers);
-          }
-        }
-      } catch {
-        // Offline / test environment fallback
-      }
-
-      const localRes = createVolunteerAccount({
-        id: serverCreated?.id || generatedId,
+      const account = {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password: password.trim(),
         volunteerRole,
         assignedPermissions: permissions,
         assignedEventIds: scopedIds,
-      });
-
-      if (!serverCreated && !localRes.ok) {
-        setFeedback({
-          type: "error",
-          text: localRes.error || "Could not create volunteer account.",
-        });
+      };
+      const error = canSyncWithServer()
+        ? await sendToServer("createVolunteer", account)
+        : createVolunteerAccount(account).error;
+      if (error) {
+        setFeedback({ type: "error", text: error });
         return;
       }
 
@@ -335,42 +293,22 @@ export const VolunteersManager: React.FC = () => {
 
   const handleToggleActive = async (vol: Omit<OrganizerAccount, "password">) => {
     const nextActive = vol.active === false;
-    try {
-      const res = await fetch("/api/auth/organizer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "updateVolunteer",
-          volunteerId: vol.id,
-          active: nextActive,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok && Array.isArray(data.volunteers)) {
-        setVolunteers(data.volunteers);
-      }
-    } catch {
-      // Offline mode
+    const error = await sendToServer("updateVolunteer", {
+      volunteerId: vol.id,
+      active: nextActive,
+    });
+    if (error) {
+      setFeedback({ type: "error", text: error });
+      return;
     }
     updateVolunteerAccount({ volunteerId: vol.id, active: nextActive });
   };
 
   const handleDelete = async (vol: Omit<OrganizerAccount, "password">) => {
-    try {
-      const res = await fetch("/api/auth/organizer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "deleteVolunteer",
-          volunteerId: vol.id,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok && Array.isArray(data.volunteers)) {
-        setVolunteers(data.volunteers);
-      }
-    } catch {
-      // Offline mode
+    const error = await sendToServer("deleteVolunteer", { volunteerId: vol.id });
+    if (error) {
+      setFeedback({ type: "error", text: error });
+      return;
     }
     deleteVolunteerAccount(vol.id);
     if (editingVolunteerId === vol.id) {

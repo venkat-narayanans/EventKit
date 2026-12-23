@@ -305,7 +305,13 @@ export function canVolunteerPerformWorkspaceAction(
       return perms.has("on_spot_register") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit on-spot registration." };
+    case "setPaymentStatus":
+      return perms.has("on_spot_register") || perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Your volunteer role does not permit confirming payments." };
     case "checkInTeam":
+    case "setCheckIn":
+    case "setMemberPresence":
     case "toggleCheckIn":
     case "toggleMemberPresence":
     case "recordCheckpointScan":
@@ -338,6 +344,7 @@ export function canVolunteerPerformWorkspaceAction(
       return perms.has("certificates") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit generating or revoking certificates." };
+    case "createMentorTicket":
     case "claimMentorTicket":
     case "resolveMentorTicket":
       return perms.has("mentor_queue") || perms.has("manage_events")
@@ -352,9 +359,13 @@ export function canVolunteerPerformWorkspaceAction(
       return perms.has("sponsor_portal") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your role does not permit broadcasting event alerts." };
+    case "respondJoinRequest":
+      return perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Your role does not permit answering squad requests." };
     case "syncWorkspace":
       return { allowed: true };
     default:
-      return { allowed: true };
+      return { allowed: false, error: "Your volunteer role does not permit this action." };
   }
 }

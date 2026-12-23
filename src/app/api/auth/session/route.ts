@@ -1,193 +1,133 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  ensureServerWorkspaceHydrated,
-  flushServerWorkspaceToRemote,
+  errorResponse,
+  NO_STORE,
+  readSessions,
+  resolveActor,
+  type RequestSessions,
+} from "@/lib/apiSession";
+import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
+import { getGoogleUser } from "@/lib/supabase/googleUser";
+import {
   getOrganizerWorkspaceSnapshot,
   getParticipantWorkspaceSnapshot,
-  getServerOrganizerByIdentity,
-  getServerWorkspace,
+  readWorkspace,
+  runWorkspaceTransaction,
   upsertOAuthServerOrganizer,
   upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
 import { verifySameOrigin } from "@/lib/security";
 import {
-  getSessionCookieOptions,
-  readVerifiedCookieSession,
+  PARTICIPANT_COOKIE_NAME,
+  ROLE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
-  signSessionToken,
+  readCookieValue,
+  setSessionCookies,
 } from "@/lib/serverSecurity";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const queryRole = searchParams.get("role");
-  const cookieStore = cookies();
-  const cookieRole = cookieStore.get("festra_auth_role")?.value;
-  const cookieSession = readVerifiedCookieSession();
+type Role = "organizer" | "participant";
 
-  const supabase = createSupabaseServerClient();
-  let sbUser: {
-    id: string;
-    email?: string;
-    user_metadata?: Record<string, string | undefined>;
-    app_metadata?: Record<string, string | undefined>;
-  } | null = null;
+function toRole(value: string | null | undefined): Role | null {
+  return value === "organizer" || value === "participant" ? value : null;
+}
 
-  if (supabase) {
-    const { data, error } = await supabase.auth.getUser();
-    if (!error && data.user?.email) {
-      sbUser = {
-        id: data.user.id,
-        email: data.user.email,
-        user_metadata: (data.user.user_metadata || {}) as Record<string, string | undefined>,
-        app_metadata: (data.user.app_metadata || {}) as Record<string, string | undefined>,
-      };
-    }
-  }
-
-  // Fallback to verified HMAC session cookie when Supabase SSR cookie is absent (e.g. direct email login)
-  if (!sbUser?.email && cookieSession) {
-    await ensureServerWorkspaceHydrated();
-    const role = cookieSession.role;
-    if (role === "participant") {
-      const part = getServerWorkspace().participants.find(
-        (p) =>
-          p.id === cookieSession.userId ||
-          p.email.toLowerCase() === cookieSession.email.toLowerCase()
-      );
-      if (part) {
-        const { password, ...safePart } = part;
-        const ws = getParticipantWorkspaceSnapshot(part.id, part.email);
-        return NextResponse.json(
-          {
-            mode: supabase ? "supabase" : "local-first",
-            authenticated: true,
-            role: "participant",
-            user: { id: part.id, email: part.email, name: part.name },
-            participant: {
-              ...safePart,
-              passwordConfigured: Boolean(part.passwordConfigured ?? password),
-            },
-            teams: ws.teams,
-            submissions: ws.submissions,
-          },
-          { headers: { "Cache-Control": "no-store, max-age=0" } }
-        );
-      }
-    } else {
-      const organizer = getServerOrganizerByIdentity({
-        organizerId: cookieSession.userId,
-        email: cookieSession.email,
-      });
-      if (organizer && !(organizer.accountRole === "volunteer" && organizer.active === false)) {
-        return NextResponse.json(
-          {
-            mode: supabase ? "supabase" : "local-first",
-            authenticated: true,
-            role: "organizer",
-            user: { id: organizer.id, email: organizer.email, name: organizer.name },
-            organizer,
-            organizerWorkspace: getOrganizerWorkspaceSnapshot(organizer.id),
-          },
-          { headers: { "Cache-Control": "no-store, max-age=0" } }
-        );
-      }
-    }
-  }
-
-  if (!supabase && !sbUser) {
-    return NextResponse.json(
-      { mode: "local-first", authenticated: false, user: null },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
-    );
-  }
-
-  if (!sbUser?.email) {
-    return NextResponse.json(
-      { mode: "supabase", authenticated: false, user: null },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
-    );
-  }
-
-  const meta = sbUser.user_metadata || {};
-  const role: "organizer" | "participant" =
-    queryRole === "participant" ||
-    (!queryRole && cookieRole === "participant") ||
-    (!queryRole && !cookieRole && meta.festra_role === "participant")
-      ? "participant"
-      : "organizer";
-
-  await ensureServerWorkspaceHydrated();
-  const displayName = meta.full_name || meta.name || sbUser.email.split("@")[0];
-
-  if (role === "participant") {
-    const ws = upsertOAuthServerParticipant({
-      email: sbUser.email,
-      name: displayName,
-      college: meta.institution || meta.college,
-      supabaseUserId: sbUser.id,
-    });
-    await flushServerWorkspaceToRemote();
-
-    const response = NextResponse.json(
-      {
-        mode: "supabase",
-        authenticated: true,
-        role: "participant",
-        user: { id: sbUser.id, email: sbUser.email, name: displayName },
-        participant: ws.participant,
-        teams: ws.teams,
-        submissions: ws.submissions,
-      },
-      { headers: { "Cache-Control": "no-store, max-age=0" } }
-    );
-    response.cookies.set(
-      SESSION_COOKIE_NAME,
-      signSessionToken({
-        userId: ws.participant.id,
-        email: ws.participant.email,
-        role: "participant",
-      }),
-      getSessionCookieOptions()
-    );
-    return response;
-  }
-
-  const organizer = upsertOAuthServerOrganizer({
-    email: sbUser.email,
-    name: displayName,
-    institution: meta.institution,
-    supabaseUserId: sbUser.id,
-    authProvider:
-      sbUser.app_metadata?.provider === "google" ? "google" : "email",
-  });
-  await flushServerWorkspaceToRemote();
-  const organizerWorkspace = getOrganizerWorkspaceSnapshot(organizer.id);
-
-  const response = NextResponse.json(
-    {
-      mode: "supabase",
-      authenticated: true,
-      role: "organizer",
-      user: { id: sbUser.id, email: sbUser.email, name: displayName },
+/** The account behind a session cookie, with the data that role may see. */
+function describeSession(role: Role, sessions: RequestSessions) {
+  const { organizer, participant } = resolveActor(sessions);
+  if (role === "organizer" && organizer) {
+    return {
+      role,
+      user: { id: organizer.id, email: organizer.email, name: organizer.name },
       organizer,
-      organizerWorkspace,
-    },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
-  );
-  response.cookies.set(
-    SESSION_COOKIE_NAME,
-    signSessionToken({
-      userId: organizer.id,
-      email: organizer.email,
-      role: "organizer",
-    }),
-    getSessionCookieOptions()
-  );
-  return response;
+      organizerWorkspace: getOrganizerWorkspaceSnapshot(organizer.id),
+    };
+  }
+  if (role === "participant" && participant) {
+    return {
+      role,
+      user: { id: participant.id, email: participant.email, name: participant.name },
+      participant,
+      ...getParticipantWorkspaceSnapshot(participant.id, participant.email),
+    };
+  }
+  return null;
+}
+
+export async function GET(request: Request) {
+  try {
+    const requested = toRole(new URL(request.url).searchParams.get("role"));
+    const preferred = requested || toRole(readCookieValue(ROLE_COOKIE_NAME, request));
+    const sessions = readSessions(request);
+    const mode = isSupabaseServerConfigured() ? "supabase" : "local-first";
+
+    const order: Role[] = requested
+      ? [requested]
+      : preferred === "participant"
+      ? ["participant", "organizer"]
+      : ["organizer", "participant"];
+    if (order.some((role) => sessions[role])) {
+      const found = await readWorkspace(() => {
+        for (const role of order) {
+          const session = describeSession(role, sessions);
+          if (session) return session;
+        }
+        return null;
+      });
+      if (found) {
+        return NextResponse.json({ mode, authenticated: true, ...found }, { headers: NO_STORE });
+      }
+    }
+
+    const google = await getGoogleUser();
+    if (!google) {
+      return NextResponse.json({ mode, authenticated: false, user: null }, { headers: NO_STORE });
+    }
+
+    const meta = google.metadata;
+    const role = preferred || toRole(meta.festra_role) || "organizer";
+    const name = meta.full_name || meta.name || google.email.split("@")[0];
+    const session = await runWorkspaceTransaction(() => {
+      const account =
+        role === "participant"
+          ? upsertOAuthServerParticipant({
+              email: google.email,
+              name,
+              college: meta.institution || meta.college,
+              supabaseUserId: google.id,
+            }).participant
+          : upsertOAuthServerOrganizer({
+              email: google.email,
+              name,
+              institution: meta.institution,
+              supabaseUserId: google.id,
+              authProvider: "google",
+            });
+      const token = { userId: account.id, email: account.email, role, iat: 0, exp: 0 };
+      return describeSession(role, {
+        organizer: role === "organizer" ? token : null,
+        participant: role === "participant" ? token : null,
+      });
+    });
+    if (!session) {
+      // A volunteer account that the organizer has paused.
+      return NextResponse.json({ mode, authenticated: false, user: null }, { headers: NO_STORE });
+    }
+    const response = NextResponse.json(
+      { mode, authenticated: true, ...session },
+      { headers: NO_STORE }
+    );
+    setSessionCookies(response, {
+      userId: session.user.id,
+      email: session.user.email,
+      role,
+    });
+    return response;
+  } catch (error) {
+    return errorResponse(error, "Invalid request.");
+  }
 }
 
 export async function DELETE(request: Request) {
@@ -197,26 +137,19 @@ export async function DELETE(request: Request) {
       { status: 403 }
     );
   }
-  const supabase = createSupabaseServerClient();
-  if (supabase) {
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore signOut failures when clearing cookies
-    }
-  }
-  const response = NextResponse.json(
-    { ok: true },
-    { headers: { "Cache-Control": "no-store, max-age=0" } }
-  );
-  response.cookies.delete(SESSION_COOKIE_NAME);
-  response.cookies.delete("festra_auth_role");
   try {
-    const cookieStore = cookies();
-    for (const c of cookieStore.getAll()) {
-      if (c.name.startsWith("sb-")) {
-        response.cookies.delete(c.name);
-      }
+    const supabase = await createSupabaseServerClient();
+    await supabase?.auth.signOut();
+  } catch {
+    // The cookies are cleared below either way.
+  }
+  const response = NextResponse.json({ ok: true }, { headers: NO_STORE });
+  for (const name of [SESSION_COOKIE_NAME, PARTICIPANT_COOKIE_NAME, ROLE_COOKIE_NAME]) {
+    response.cookies.delete(name);
+  }
+  try {
+    for (const c of (await cookies()).getAll()) {
+      if (c.name.startsWith("sb-")) response.cookies.delete(c.name);
     }
   } catch {
     // Non-cookie test context

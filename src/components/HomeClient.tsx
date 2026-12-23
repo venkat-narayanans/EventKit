@@ -7,6 +7,7 @@ import {
   pushWorkspaceToServer,
   fetchPortalEventsFromServer,
   fetchOrganizerWorkspaceFromServer,
+  canSyncWithServer,
 } from "@/lib/store";
 import { parseAppLocation, pushAppUrl } from "@/lib/navigation";
 import { loadLocalStationState } from "@/lib/stationMode";
@@ -18,6 +19,7 @@ import {
 import { initNativeShellListeners } from "@/lib/mobileNative";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
+import { SyncNoticeBanner } from "@/components/SyncNoticeBanner";
 import { OrganizerSideNav } from "@/components/organizer/OrganizerSideNav";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { CreateEventModal } from "@/components/organizer/CreateEventModal";
@@ -132,8 +134,17 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     };
     window.addEventListener("popstate", applyBrowserUrl);
     window.addEventListener("online", handleOnlineFlush);
+    // "online" does not fire when the app opens with a connection, or after a server
+    // problem, so saved changes are also sent now and then.
+    const flushTimer = canSyncWithServer()
+      ? window.setInterval(() => {
+          if (navigator.onLine !== false) handleOnlineFlush();
+        }, 20_000)
+      : undefined;
+    if (canSyncWithServer() && navigator.onLine !== false) handleOnlineFlush();
     return () => {
       cleanupNative();
+      window.clearInterval(flushTimer);
       window.removeEventListener("popstate", applyBrowserUrl);
       window.removeEventListener("online", handleOnlineFlush);
     };
@@ -197,8 +208,17 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         // Non-fatal in offline mode
       }
     })();
-  }, [currentUser, currentParticipant, setOrganizerSession, setParticipantSession, setViewMode]);
+  }, [
+    currentUser,
+    currentParticipant,
+    initialView,
+    initialEventId,
+    setOrganizerSession,
+    setParticipantSession,
+    setViewMode,
+  ]);
 
+  const currentUserId = currentUser?.id;
   // Keep events, registrations, judging & attendance synchronized live across concurrent devices
   useEffect(() => {
     if (viewMode === "portal") {
@@ -206,27 +226,27 @@ export const HomeClient: React.FC<HomeClientProps> = ({
       return;
     }
 
-    if (viewMode === "dashboard" && currentUser) {
+    if (viewMode === "dashboard" && currentUserId) {
       let active = true;
-      const syncNow = async (includePush: boolean) => {
-        if (includePush) {
-          await pushWorkspaceToServer();
-        }
+      let offered = false;
+      const syncNow = async () => {
+        // Retried until it works once, for example after opening the app offline.
+        if (!offered) offered = await pushWorkspaceToServer();
         if (active) {
-          await fetchOrganizerWorkspaceFromServer(currentUser.id);
+          await fetchOrganizerWorkspaceFromServer(currentUserId);
         }
       };
 
-      void syncNow(true);
+      void syncNow();
 
       const handleFocusOrVisible = () => {
         if (document.visibilityState === "visible") {
-          void syncNow(false);
+          void syncNow();
         }
       };
       const intervalId = window.setInterval(() => {
         if (document.visibilityState === "visible") {
-          void syncNow(false);
+          void syncNow();
         }
       }, 8000);
 
@@ -239,7 +259,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
         document.removeEventListener("visibilitychange", handleFocusOrVisible);
       };
     }
-  }, [viewMode, currentUser?.id]);
+  }, [viewMode, currentUserId]);
 
   // Enforce per-device Station Mode AND Volunteer RBAC allowed sections
   useEffect(() => {
@@ -309,6 +329,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
     return (
       <>
         <LandingPage />
+        <SyncNoticeBanner />
         {isQrModalOpen && (
           <EventRegistrationQrModal
             isOpen={isQrModalOpen}
@@ -373,6 +394,8 @@ export const HomeClient: React.FC<HomeClientProps> = ({
           </div>
         )}
       </main>
+
+      <SyncNoticeBanner />
 
       {isEventModalOpen && (
         <CreateEventModal

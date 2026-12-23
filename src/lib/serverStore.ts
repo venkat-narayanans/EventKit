@@ -1,7 +1,6 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   CertificateVerificationRecord,
   CheckpointScan,
@@ -13,6 +12,7 @@ import {
   MatchmakingProfile,
   MentorTicket,
   MilestoneSubmission,
+  OpenTeamSummary,
   OrganizerAccount,
   ParticipantAccount,
   PushSubscriptionRecord,
@@ -20,6 +20,7 @@ import {
   RegisteredTeam,
   RubricDimension,
   SponsorBounty,
+  StandingRow,
   TeamJoinRequest,
   TeamMember,
   VolunteerPermission,
@@ -42,15 +43,34 @@ import {
   needsPasswordRehash,
   validatePasswordStrength,
 } from "./serverSecurity";
+import { newId, newTicketId } from "./ids";
+import { buildEventStandings } from "./standings";
+import { judgeScoreKey, submissionKey } from "./workspaceRecords";
+import {
+  getSupabaseAdminClient,
+  runInWorkspace,
+  WorkspaceConflictError,
+  type WorkspaceBinding,
+} from "./workspaceDb";
+
+/** Remembers deletions, so a device with old data cannot bring a record back. */
+export interface DeletedRecord {
+  collection: string;
+  id: string;
+  at: string;
+}
 
 export interface ServerWorkspaceState {
   events: Event[];
   deletedEventIds: string[];
+  deletedRecords: DeletedRecord[];
   teams: RegisteredTeam[];
   submissions: MilestoneSubmission[];
   rubrics: RubricDimension[];
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
+  /** Standings as they were when the organizer locked the leaderboard. */
+  frozenLeaderboards: Record<string, StandingRow[]>;
   organizers: OrganizerAccount[];
   participants: ParticipantAccount[];
   certificateIndex: CertificateVerificationRecord[];
@@ -69,11 +89,13 @@ export interface ServerWorkspaceState {
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
   events: [],
   deletedEventIds: [],
+  deletedRecords: [],
   teams: [],
   submissions: [],
   rubrics: [],
   judgeScores: [],
   finalizedLeaderboards: {},
+  frozenLeaderboards: {},
   organizers: [],
   participants: [],
   certificateIndex: [],
@@ -91,20 +113,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
 
 const globalForWorkspace = globalThis as typeof globalThis & {
   __festraServerWorkspace?: ServerWorkspaceState;
-  __festraRemoteHydrated?: boolean;
-  __festraRemoteHydratePromise?: Promise<void> | null;
-  __festraRemoteFlushPromise?: Promise<void> | null;
 };
-
-function getSupabaseAdminClient(): SupabaseClient | null {
-  if (typeof process !== "undefined" && process.env?.VITEST) return null;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 function normalizeWorkspacePayload(
   parsed: Partial<ServerWorkspaceState> | null | undefined
@@ -114,6 +123,9 @@ function normalizeWorkspacePayload(
     deletedEventIds: Array.isArray(parsed?.deletedEventIds)
       ? parsed.deletedEventIds
       : [],
+    deletedRecords: Array.isArray(parsed?.deletedRecords)
+      ? parsed.deletedRecords
+      : [],
     teams: Array.isArray(parsed?.teams) ? parsed.teams : [],
     submissions: Array.isArray(parsed?.submissions) ? parsed.submissions : [],
     rubrics: Array.isArray(parsed?.rubrics) ? parsed.rubrics : [],
@@ -122,6 +134,10 @@ function normalizeWorkspacePayload(
       parsed?.finalizedLeaderboards &&
       typeof parsed.finalizedLeaderboards === "object"
         ? parsed.finalizedLeaderboards
+        : {},
+    frozenLeaderboards:
+      parsed?.frozenLeaderboards && typeof parsed.frozenLeaderboards === "object"
+        ? parsed.frozenLeaderboards
         : {},
     organizers: Array.isArray(parsed?.organizers) ? parsed.organizers : [],
     participants: Array.isArray(parsed?.participants) ? parsed.participants : [],
@@ -174,18 +190,7 @@ function resolveStoreFilePath(): string {
 function readFromDisk(): ServerWorkspaceState {
   const filePath = resolveStoreFilePath();
   try {
-    if (!fs.existsSync(filePath)) {
-      return {
-        ...EMPTY_WORKSPACE,
-        events: [],
-        deletedEventIds: [],
-        teams: [],
-        submissions: [],
-        rubrics: [],
-        judgeScores: [],
-        finalizedLeaderboards: {},
-      };
-    }
+    if (!fs.existsSync(filePath)) return normalizeWorkspacePayload(null);
     const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<ServerWorkspaceState>;
     return normalizeWorkspacePayload(parsed);
@@ -203,133 +208,84 @@ function writeToDisk(state: ServerWorkspaceState): void {
   }
 }
 
-export async function ensureServerWorkspaceHydrated(): Promise<void> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) return;
-
-  if (globalForWorkspace.__festraRemoteHydratePromise) {
-    return globalForWorkspace.__festraRemoteHydratePromise;
-  }
-
-  globalForWorkspace.__festraRemoteHydratePromise = (async () => {
-    try {
-      const { data, error } = await supabase
-        .from("app_workspace_state")
-        .select("id, payload")
-        .in("id", ["default", "auth_accounts"]);
-
-      if (!error && Array.isArray(data)) {
-        const defaultRow = data.find((r) => r.id === "default");
-        const authRow = data.find((r) => r.id === "auth_accounts");
-        const basePayload =
-          (defaultRow?.payload as Partial<ServerWorkspaceState> | undefined) || {};
-        const authPayload =
-          (authRow?.payload as Partial<ServerWorkspaceState> | undefined) || {};
-
-        globalForWorkspace.__festraServerWorkspace = normalizeWorkspacePayload({
-          ...basePayload,
-          organizers: Array.isArray(authPayload.organizers)
-            ? authPayload.organizers
-            : basePayload.organizers,
-          participants: Array.isArray(authPayload.participants)
-            ? authPayload.participants
-            : basePayload.participants,
-        });
-        globalForWorkspace.__festraRemoteHydrated = true;
-      }
-    } catch {
-      // Fall back safely to in-memory / disk state if table isn't initialized yet
-    } finally {
-      globalForWorkspace.__festraRemoteHydratePromise = null;
-    }
-  })();
-
-  return globalForWorkspace.__festraRemoteHydratePromise;
-}
-
-type PersistScope = "workspace" | "auth" | "both";
-
-function enqueueRemotePersist(
-  next: ServerWorkspaceState,
-  scope: PersistScope = "workspace"
-): void {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) return;
-
-  const prev = globalForWorkspace.__festraRemoteFlushPromise || Promise.resolve();
-  const nextPromise = prev
-    .catch(() => {})
-    .then(async () => {
-      try {
-        const now = new Date().toISOString();
-        const rows: Array<{
-          id: string;
-          payload: Record<string, unknown>;
-          updated_at: string;
-        }> = [];
-
-        if (scope === "workspace" || scope === "both") {
-          rows.push({
-            id: "default",
-            payload: {
-              events: next.events,
-              deletedEventIds: next.deletedEventIds,
-              teams: next.teams,
-              submissions: next.submissions,
-              rubrics: next.rubrics,
-              judgeScores: next.judgeScores,
-              finalizedLeaderboards: next.finalizedLeaderboards,
-              certificateIndex: next.certificateIndex,
-            },
-            updated_at: now,
-          });
-        }
-
-        if (scope === "auth" || scope === "both") {
-          rows.push({
-            id: "auth_accounts",
-            payload: {
-              organizers: next.organizers,
-              participants: next.participants,
-            },
-            updated_at: now,
-          });
-        }
-
-        if (rows.length > 0) {
-          await supabase
-            .from("app_workspace_state")
-            .upsert(rows, { onConflict: "id" });
-        }
-      } catch {
-        // Non-fatal fallback; memory + tmp state stay live
-      }
-    });
-
-  globalForWorkspace.__festraRemoteFlushPromise = nextPromise;
-}
-
-export async function flushServerWorkspaceToRemote(): Promise<void> {
-  if (globalForWorkspace.__festraRemoteFlushPromise) {
-    await globalForWorkspace.__festraRemoteFlushPromise;
-  }
-}
-
 export function getServerWorkspace(): ServerWorkspaceState {
   if (!globalForWorkspace.__festraServerWorkspace) {
-    globalForWorkspace.__festraServerWorkspace = readFromDisk();
+    // With a database configured, memory starts empty and is filled by the first read.
+    globalForWorkspace.__festraServerWorkspace = getSupabaseAdminClient()
+      ? normalizeWorkspacePayload(null)
+      : readFromDisk();
   }
   return globalForWorkspace.__festraServerWorkspace;
 }
 
-function saveState(
-  next: ServerWorkspaceState,
-  scope: PersistScope = "workspace"
-): ServerWorkspaceState {
-  globalForWorkspace.__festraServerWorkspace = next;
-  writeToDisk(next);
-  enqueueRemotePersist(next, scope);
+function setMemory(state: ServerWorkspaceState): void {
+  globalForWorkspace.__festraServerWorkspace = state;
+}
+
+function saveState(next: ServerWorkspaceState): ServerWorkspaceState {
+  setMemory(next);
+  if (!getSupabaseAdminClient()) writeToDisk(next);
   return next;
+}
+
+const dbBinding: WorkspaceBinding = {
+  getState: getServerWorkspace,
+  setState: setMemory,
+  normalize: normalizeWorkspacePayload,
+};
+
+/**
+ * Every API route reads and changes the workspace through this function.
+ *
+ * It loads the latest data, runs `run`, and saves what changed. The promise
+ * resolves only after the database accepted the save, and rejects with
+ * WorkspaceStorageError when it did not. `run` must not be async, and it may run
+ * again after a conflict, so it must not send emails or have other side effects.
+ */
+export async function runWorkspaceTransaction<T>(
+  run: () => T,
+  maxAgeMs = 0
+): Promise<T> {
+  const client = getSupabaseAdminClient();
+  if (!client) return run();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await runInWorkspace(client, dbBinding, run, maxAgeMs);
+    } catch (err) {
+      if (!(err instanceof WorkspaceConflictError) || attempt >= 4) throw err;
+    }
+  }
+}
+
+/** Reads accept data up to two seconds old, so polling screens stay cheap. */
+export function readWorkspace<T>(run: () => T): Promise<T> {
+  return runWorkspaceTransaction(run, 2000);
+}
+
+function rememberDeleted(
+  current: ServerWorkspaceState,
+  collection: string,
+  id: string
+): DeletedRecord[] {
+  return [
+    ...current.deletedRecords.filter(
+      (r) => !(r.collection === collection && r.id === id)
+    ),
+    { collection, id, at: new Date().toISOString() },
+  ];
+}
+
+/** True when the record was deleted after this copy of it was made. */
+export function wasDeleted(
+  state: ServerWorkspaceState,
+  collection: string,
+  id: string,
+  createdAt?: string
+): boolean {
+  const record = state.deletedRecords.find(
+    (r) => r.collection === collection && r.id === id
+  );
+  return Boolean(record && (!createdAt || createdAt <= record.at));
 }
 
 function normalizeMembers(team: RegisteredTeam): TeamMember[] {
@@ -365,146 +321,195 @@ function recalculateEventTeamCounts(
   }
   return events.map((ev) => ({
     ...ev,
-    currentTeamsCount: counts.get(ev.id) ?? ev.currentTeamsCount ?? 0,
+    currentTeamsCount: counts.get(ev.id) ?? 0,
   }));
 }
 
 export function getPortalEventsSnapshot(): Event[] {
   const state = getServerWorkspace();
-  return recalculateEventTeamCounts(state.events, state.teams);
+  return recalculateEventTeamCounts(state.events, state.teams).map(
+    ({ ownerId: _ownerId, ...publicEvent }) => publicEvent
+  );
 }
 
-export function getOrganizerWorkspaceSnapshot(organizerId?: string): {
+export interface OrganizerWorkspaceSnapshot {
   events: Event[];
   teams: RegisteredTeam[];
   submissions: MilestoneSubmission[];
   rubrics: RubricDimension[];
   judgeScores: JudgeScore[];
   finalizedLeaderboards: Record<string, boolean>;
+  frozenLeaderboards: Record<string, StandingRow[]>;
   checkpoints: EventCheckpoint[];
   checkpointScans: CheckpointScan[];
   judgeAssignments: JudgeAssignment[];
   coiEnabledByEvent: Record<string, boolean>;
   mentorTickets: MentorTicket[];
+  matchmakingProfiles: MatchmakingProfile[];
+  teamJoinRequests: TeamJoinRequest[];
   sponsorBounties: SponsorBounty[];
   eventAlerts: EventAlert[];
   volunteers?: Array<Omit<OrganizerAccount, "password">>;
-} {
+}
+
+/** Everything one signed-in organizer or volunteer may see, and nothing else. */
+export function getOrganizerWorkspaceSnapshot(
+  organizerId: string
+): OrganizerWorkspaceSnapshot {
   const state = getServerWorkspace();
-  const eventsWithCounts = recalculateEventTeamCounts(state.events, state.teams);
-  const caller = organizerId
-    ? state.organizers.find((o) => o.id === organizerId)
-    : undefined;
+  const caller = state.organizers.find((o) => o.id === organizerId);
+  const isVolunteer = caller?.accountRole === "volunteer";
+  const canSee = Boolean(caller) && !(isVolunteer && caller?.active === false);
+  const ownerId = caller ? getWorkspaceOwnerId(caller) : undefined;
+  const assigned =
+    isVolunteer && caller?.assignedEventIds?.length
+      ? new Set(caller.assignedEventIds)
+      : null;
 
-  if (caller?.accountRole === "volunteer" && caller.active === false) {
-    return {
-      events: [],
-      teams: [],
-      submissions: [],
-      rubrics: [],
-      judgeScores: [],
-      finalizedLeaderboards: {},
-      checkpoints: [],
-      checkpointScans: [],
-      judgeAssignments: [],
-      coiEnabledByEvent: {},
-      mentorTickets: [],
-      sponsorBounties: [],
-      eventAlerts: [],
-    };
-  }
+  const events = canSee
+    ? recalculateEventTeamCounts(state.events, state.teams).filter(
+        (e) => e.ownerId === ownerId && (!assigned || assigned.has(e.id))
+      )
+    : [];
+  const eventIds = new Set(events.map((e) => e.id));
+  const inScope = <T extends { eventId: string }>(items: T[]): T[] =>
+    items.filter((item) => eventIds.has(item.eventId));
+  const flagsInScope = <T>(flags: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(flags).filter(([id]) => eventIds.has(id)));
 
-  const effectiveOwnerId = caller ? getWorkspaceOwnerId(caller) : organizerId;
-  let scopedEvents = effectiveOwnerId
-    ? eventsWithCounts.filter((e) => e.ownerId === effectiveOwnerId)
-    : eventsWithCounts;
+  const perms = getEffectivePermissions(caller);
+  const may = (...list: VolunteerPermission[]) =>
+    !isVolunteer || list.some((p) => perms.has(p));
 
-  if (
-    caller?.accountRole === "volunteer" &&
-    caller.assignedEventIds &&
-    caller.assignedEventIds.length > 0
-  ) {
-    const allowedEvSet = new Set(caller.assignedEventIds);
-    scopedEvents = scopedEvents.filter((e) => allowedEvSet.has(e.id));
-  }
-
-  const scopedEventIds = new Set(scopedEvents.map((e) => e.id));
-  const perms = getEffectivePermissions(caller || (organizerId ? { id: organizerId } : null));
-
-  const canReadTeams =
-    !caller ||
-    caller.accountRole !== "volunteer" ||
-    perms.has("gate_scanner") ||
-    perms.has("on_spot_register") ||
-    perms.has("name_list") ||
-    perms.has("manage_events") ||
-    perms.has("submissions") ||
-    perms.has("judging") ||
-    perms.has("leaderboard") ||
-    perms.has("certificates") ||
-    perms.has("naac_dossier");
-
-  const canReadSubmissions =
-    !caller ||
-    caller.accountRole !== "volunteer" ||
-    perms.has("submissions") ||
-    perms.has("judging") ||
-    perms.has("leaderboard") ||
-    perms.has("manage_events");
-
-  const canReadJudging =
-    !caller ||
-    caller.accountRole !== "volunteer" ||
-    perms.has("judging") ||
-    perms.has("leaderboard") ||
-    perms.has("certificates") ||
-    perms.has("naac_dossier") ||
-    perms.has("manage_events");
-
-  const finalizedLeaderboards: Record<string, boolean> = {};
-  if (canReadJudging) {
-    for (const [evId, val] of Object.entries(state.finalizedLeaderboards)) {
-      if (scopedEventIds.has(evId)) {
-        finalizedLeaderboards[evId] = val;
-      }
-    }
-  }
-
-  const volunteers =
-    caller && caller.accountRole !== "volunteer"
-      ? state.organizers
-          .filter(
-            (o) =>
-              o.accountRole === "volunteer" && o.parentOrganizerId === caller.id
-          )
-          .map(sanitizeOrganizer)
-      : undefined;
+  const canReadTeams = may(
+    "gate_scanner",
+    "on_spot_register",
+    "name_list",
+    "manage_events",
+    "submissions",
+    "judging",
+    "leaderboard",
+    "certificates",
+    "naac_dossier"
+  );
+  const canReadSubmissions = may(
+    "submissions",
+    "judging",
+    "leaderboard",
+    "certificates",
+    "naac_dossier",
+    "manage_events"
+  );
+  const canReadJudging = may(
+    "judging",
+    "leaderboard",
+    "certificates",
+    "naac_dossier",
+    "manage_events"
+  );
+  const canReadCommunity = may("manage_events");
 
   return {
-    events: scopedEvents,
-    teams: canReadTeams
-      ? state.teams.filter((t) => scopedEventIds.has(t.eventId))
+    events,
+    teams: canReadTeams ? inScope(state.teams) : [],
+    submissions: canReadSubmissions ? inScope(state.submissions) : [],
+    rubrics: canReadJudging ? inScope(state.rubrics) : [],
+    judgeScores: canReadJudging ? inScope(state.judgeScores) : [],
+    finalizedLeaderboards: canReadJudging
+      ? flagsInScope(state.finalizedLeaderboards)
+      : {},
+    frozenLeaderboards: canReadJudging ? flagsInScope(state.frozenLeaderboards) : {},
+    checkpoints: inScope(state.checkpoints),
+    checkpointScans: canReadTeams ? inScope(state.checkpointScans) : [],
+    judgeAssignments: canReadJudging ? inScope(state.judgeAssignments) : [],
+    coiEnabledByEvent: flagsInScope(state.coiEnabledByEvent),
+    mentorTickets: may("mentor_queue", "manage_events") ? inScope(state.mentorTickets) : [],
+    matchmakingProfiles: canReadCommunity ? inScope(state.matchmakingProfiles) : [],
+    teamJoinRequests: canReadCommunity ? inScope(state.teamJoinRequests) : [],
+    sponsorBounties: inScope(state.sponsorBounties),
+    eventAlerts: inScope(state.eventAlerts),
+    ...(caller && !isVolunteer ? { volunteers: listServerVolunteers(caller.id) } : {}),
+  };
+}
+
+export function participantOwnsTeam(
+  team: RegisteredTeam,
+  participant: { id: string; email: string } | null
+): boolean {
+  if (!participant) return false;
+  const email = participant.email.trim().toLowerCase();
+  return (
+    team.participantId === participant.id ||
+    team.leaderEmail.trim().toLowerCase() === email ||
+    (team.members || []).some((m) => (m.email || "").trim().toLowerCase() === email)
+  );
+}
+
+/**
+ * A long random pass number proves that someone holds the pass. The old
+ * four-digit numbers can be guessed, so they do not count as proof.
+ */
+export function ticketProvesTeam(team: RegisteredTeam, ticketId?: string): boolean {
+  const given = (ticketId || "").trim().toUpperCase();
+  return given.length >= 15 && given === team.ticketId.toUpperCase();
+}
+
+export interface StudentWorkspaceSnapshot {
+  teams: RegisteredTeam[];
+  submissions: MilestoneSubmission[];
+  mentorTickets: MentorTicket[];
+  matchmakingProfiles: MatchmakingProfile[];
+  teamJoinRequests: TeamJoinRequest[];
+  openTeams: OpenTeamSummary[];
+}
+
+/** What one student may see: their own squads, plus the public matchmaking board. */
+export function getStudentWorkspaceSnapshot(
+  participant: { id: string; email: string } | null,
+  passes: Array<{ teamId?: string; ticketId?: string }> = []
+): StudentWorkspaceSnapshot {
+  const state = getServerWorkspace();
+  const proof = new Map(passes.map((p) => [p.teamId, p.ticketId]));
+  const teams = state.teams.filter(
+    (t) => participantOwnsTeam(t, participant) || ticketProvesTeam(t, proof.get(t.id))
+  );
+  const teamIds = new Set(teams.map((t) => t.id));
+  const email = participant?.email.trim().toLowerCase();
+  const known = Boolean(participant) || teams.length > 0;
+  const events = new Map(state.events.map((e) => [e.id, e]));
+
+  return {
+    teams,
+    submissions: state.submissions.filter((s) => teamIds.has(s.teamId)),
+    mentorTickets: state.mentorTickets.filter((t) => teamIds.has(t.teamId)),
+    matchmakingProfiles: known
+      ? state.matchmakingProfiles
+          .filter((p) => p.lookingForTeam || p.email.toLowerCase() === email)
+          .map((p) =>
+            p.email.toLowerCase() === email
+              ? p
+              : { ...p, email: "", participantId: undefined }
+          )
       : [],
-    submissions: canReadSubmissions
-      ? state.submissions.filter((s) => scopedEventIds.has(s.eventId))
+    teamJoinRequests: state.teamJoinRequests.filter(
+      (r) => teamIds.has(r.teamId) || r.applicantEmail.toLowerCase() === email
+    ),
+    openTeams: known
+      ? state.teams.flatMap((t) => {
+          const event = events.get(t.eventId);
+          const memberCount = Math.max(1, t.members?.length || 0);
+          if (!event || memberCount >= Math.max(1, event.teamSizeMax || 4)) return [];
+          return [
+            {
+              id: t.id,
+              eventId: t.eventId,
+              teamName: t.teamName,
+              collegeName: t.collegeName,
+              memberCount,
+            },
+          ];
+        })
       : [],
-    rubrics: canReadJudging
-      ? state.rubrics.filter((r) => scopedEventIds.has(r.eventId))
-      : [],
-    judgeScores: canReadJudging
-      ? state.judgeScores.filter((j) => scopedEventIds.has(j.eventId))
-      : [],
-    finalizedLeaderboards,
-    checkpoints: state.checkpoints.filter((c) => scopedEventIds.has(c.eventId)),
-    checkpointScans: state.checkpointScans.filter((s) => scopedEventIds.has(s.eventId)),
-    judgeAssignments: canReadJudging
-      ? state.judgeAssignments.filter((a) => scopedEventIds.has(a.eventId))
-      : [],
-    coiEnabledByEvent: state.coiEnabledByEvent,
-    mentorTickets: state.mentorTickets.filter((t) => scopedEventIds.has(t.eventId)),
-    sponsorBounties: state.sponsorBounties.filter((b) => scopedEventIds.has(b.eventId)),
-    eventAlerts: state.eventAlerts.filter((a) => scopedEventIds.has(a.eventId)),
-    ...(volunteers ? { volunteers } : {}),
   };
 }
 
@@ -515,11 +520,7 @@ export function upsertServerEvent(event: Event): ServerWorkspaceState {
     ? current.events.map((e) => (e.id === event.id ? { ...e, ...event } : e))
     : [event, ...current.events];
 
-  return saveState({
-    ...current,
-    events: recalculateEventTeamCounts(nextEvents, current.teams),
-    deletedEventIds: current.deletedEventIds.filter((id) => id !== event.id),
-  });
+  return saveState({ ...current, events: nextEvents });
 }
 
 export function deleteServerEvent(eventId: string): ServerWorkspaceState {
@@ -535,19 +536,32 @@ export function deleteServerEvent(eventId: string): ServerWorkspaceState {
 
 export function registerServerTeam(team: RegisteredTeam): ServerWorkspaceState {
   const current = getServerWorkspace();
-  const exists = current.teams.some(
-    (t) => t.id === team.id || t.ticketId === team.ticketId
-  );
-  const nextTeams = exists
-    ? current.teams.map((t) =>
-        t.id === team.id || t.ticketId === team.ticketId ? { ...t, ...team } : t
-      )
-    : [team, ...current.teams];
-
+  const exists = current.teams.some((t) => t.id === team.id);
   return saveState({
     ...current,
-    teams: nextTeams,
-    events: recalculateEventTeamCounts(current.events, nextTeams),
+    teams: exists
+      ? current.teams.map((t) => (t.id === team.id ? { ...t, ...team } : t))
+      : [team, ...current.teams],
+  });
+}
+
+export function removeServerTeam(teamId: string): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    teams: current.teams.filter((t) => t.id !== teamId),
+    deletedRecords: rememberDeleted(current, "teams", teamId),
+  });
+}
+
+export function setServerPaymentStatus(
+  teamId: string,
+  paymentStatus: "pending" | "verified"
+): ServerWorkspaceState {
+  const current = getServerWorkspace();
+  return saveState({
+    ...current,
+    teams: current.teams.map((t) => (t.id === teamId ? { ...t, paymentStatus } : t)),
   });
 }
 
@@ -582,80 +596,36 @@ export function checkInServerTeamMembers(
   });
 }
 
-export function toggleServerCheckIn(teamId: string): ServerWorkspaceState {
-  const current = getServerWorkspace();
-  const now = new Date().toISOString();
-  const nextTeams = current.teams.map((t) => {
-    if (t.id !== teamId) return t;
-    const nextCheckedIn = !t.checkedIn;
-    const members = normalizeMembers(t).map((m) => ({
-      ...m,
-      present: nextCheckedIn,
-      checkedInAt: nextCheckedIn ? m.checkedInAt || now : undefined,
-    }));
-    return {
-      ...t,
-      checkedIn: nextCheckedIn,
-      checkedInAt: nextCheckedIn ? now : undefined,
-      members,
-    };
-  });
-
-  return saveState({
-    ...current,
-    teams: nextTeams,
-  });
+/** Sets presence to an exact value, so sending the same request twice is harmless. */
+export function setServerMemberPresence(
+  teamId: string,
+  memberId: string,
+  present: boolean
+): ServerWorkspaceState {
+  const team = getServerWorkspace().teams.find((t) => t.id === teamId);
+  if (!team) return getServerWorkspace();
+  const ids = new Set(
+    normalizeMembers(team)
+      .filter((m) => m.present)
+      .map((m) => m.id)
+  );
+  if (present) ids.add(memberId);
+  else ids.delete(memberId);
+  return checkInServerTeamMembers(teamId, Array.from(ids));
 }
 
-export function toggleServerMemberPresence(
-  teamId: string,
-  memberId: string
-): ServerWorkspaceState {
-  const current = getServerWorkspace();
-  const now = new Date().toISOString();
-  const nextTeams = current.teams.map((t) => {
-    if (t.id !== teamId) return t;
-    const members = normalizeMembers(t).map((m) => {
-      if (m.id !== memberId) return m;
-      const nextPresent = !m.present;
-      return {
-        ...m,
-        present: nextPresent,
-        checkedInAt: nextPresent ? now : undefined,
-      };
-    });
-    const anyPresent = members.some((m) => m.present);
-    return {
-      ...t,
-      checkedIn: anyPresent,
-      checkedInAt: anyPresent ? t.checkedInAt || now : undefined,
-      members,
-    };
-  });
-
-  return saveState({
-    ...current,
-    teams: nextTeams,
-  });
+export function isServerMemberPresent(team: RegisteredTeam, memberId: string): boolean {
+  return Boolean(normalizeMembers(team).find((m) => m.id === memberId)?.present);
 }
 
 export function submitServerMilestone(
   sub: MilestoneSubmission
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
-  const nextSubmissions = [
-    sub,
-    ...current.submissions.filter((s) => {
-      if (s.teamId !== sub.teamId) return true;
-      if (sub.phaseId && s.phaseId) {
-        return s.phaseId !== sub.phaseId;
-      }
-      return s.phase !== sub.phase;
-    }),
-  ];
+  const key = submissionKey(sub);
   return saveState({
     ...current,
-    submissions: nextSubmissions,
+    submissions: [sub, ...current.submissions.filter((s) => submissionKey(s) !== key)],
   });
 }
 
@@ -675,170 +645,212 @@ export function deleteServerRubric(rubricId: string): ServerWorkspaceState {
   const current = getServerWorkspace();
   return saveState({
     ...current,
+    deletedRecords: rememberDeleted(current, "rubrics", rubricId),
     rubrics: current.rubrics.filter((r) => r.id !== rubricId),
   });
 }
 
 export function submitServerJudgeScore(score: JudgeScore): ServerWorkspaceState {
   const current = getServerWorkspace();
-  const nextScores = [
-    score,
-    ...current.judgeScores.filter(
-      (s) =>
-        !(
-          s.eventId === score.eventId &&
-          s.teamId === score.teamId &&
-          s.judgeName === score.judgeName
-        ) && s.id !== score.id
-    ),
-  ];
+  const key = judgeScoreKey(score);
   return saveState({
     ...current,
-    judgeScores: nextScores,
+    judgeScores: [score, ...current.judgeScores.filter((s) => judgeScoreKey(s) !== key)],
   });
 }
 
+/** Locks or unlocks the results. Locking stores the standings for every device. */
 export function setServerLeaderboardFinalized(
   eventId: string,
   finalized: boolean
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
+  const frozen = { ...current.frozenLeaderboards };
+  if (!finalized) {
+    delete frozen[eventId];
+  } else if (!frozen[eventId]) {
+    const standings = buildEventStandings(eventId, current);
+    if (standings.length > 0) frozen[eventId] = standings;
+  }
   return saveState({
     ...current,
-    finalizedLeaderboards: {
-      ...current.finalizedLeaderboards,
-      [eventId]: finalized,
-    },
+    finalizedLeaderboards: { ...current.finalizedLeaderboards, [eventId]: finalized },
+    frozenLeaderboards: frozen,
   });
 }
 
-export function mergeClientWorkspace(payload: {
+export interface ClientWorkspacePayload {
   events?: Event[];
   teams?: RegisteredTeam[];
   submissions?: MilestoneSubmission[];
   rubrics?: RubricDimension[];
   judgeScores?: JudgeScore[];
   finalizedLeaderboards?: Record<string, boolean>;
-}): ServerWorkspaceState {
+  checkpoints?: EventCheckpoint[];
+  checkpointScans?: CheckpointScan[];
+  judgeAssignments?: JudgeAssignment[];
+  coiEnabledByEvent?: Record<string, boolean>;
+  mentorTickets?: MentorTicket[];
+  sponsorBounties?: SponsorBounty[];
+  eventAlerts?: EventAlert[];
+}
+
+/**
+ * Adds records that only a device has, for example after working offline or
+ * from before the server stored them. It never changes or restores a record that
+ * the server knows about, except for a newer edit of an event.
+ */
+export function mergeClientWorkspace(
+  payload: ClientWorkspacePayload,
+  ownerId: string,
+  allowedEventIds?: string[]
+): ServerWorkspaceState {
   const current = getServerWorkspace();
-  const deletedSet = new Set(current.deletedEventIds);
+  const deletedEvents = new Set(current.deletedEventIds);
+  const allowed = allowedEventIds?.length ? new Set(allowedEventIds) : null;
 
-  const eventMap = new Map<string, Event>();
-  for (const ev of current.events) {
-    eventMap.set(ev.id, ev);
-  }
-  for (const ev of payload.events || []) {
-    if (!ev?.id || deletedSet.has(ev.id)) continue;
-    const existing = eventMap.get(ev.id);
-    if (!existing) {
-      eventMap.set(ev.id, ev);
+  const events = [...current.events];
+  for (const incoming of payload.events || []) {
+    if (!incoming?.id || !incoming.title || deletedEvents.has(incoming.id)) continue;
+    if (allowed && !allowed.has(incoming.id)) continue;
+    const index = events.findIndex((e) => e.id === incoming.id);
+    if (index === -1) {
+      if (!allowed) events.unshift({ ...incoming, ownerId });
     } else if (
-      ev.updatedAt &&
-      (!existing.updatedAt || ev.updatedAt > existing.updatedAt)
+      events[index].ownerId === ownerId &&
+      incoming.updatedAt &&
+      incoming.updatedAt > (events[index].updatedAt || "")
     ) {
-      eventMap.set(ev.id, { ...existing, ...ev });
+      events[index] = { ...events[index], ...incoming, ownerId };
     }
   }
 
-  const teamMap = new Map<string, RegisteredTeam>();
-  for (const t of current.teams) {
-    teamMap.set(t.id, t);
-  }
-  for (const t of payload.teams || []) {
-    if (!t?.id) continue;
-    if (!teamMap.has(t.id)) {
-      teamMap.set(t.id, t);
-    }
-  }
-
-  const subMap = new Map<string, MilestoneSubmission>();
-  for (const s of current.submissions) {
-    subMap.set(s.id, s);
-  }
-  for (const s of payload.submissions || []) {
-    if (!s?.id) continue;
-    if (!subMap.has(s.id)) {
-      subMap.set(s.id, s);
-    }
-  }
-
-  const rubricMap = new Map<string, RubricDimension>();
-  for (const r of current.rubrics) {
-    rubricMap.set(r.id, r);
-  }
-  for (const r of payload.rubrics || []) {
-    if (!r?.id) continue;
-    if (!rubricMap.has(r.id)) {
-      rubricMap.set(r.id, r);
-    }
-  }
-
-  const scoreMap = new Map<string, JudgeScore>();
-  for (const j of current.judgeScores) {
-    scoreMap.set(j.id, j);
-  }
-  for (const j of payload.judgeScores || []) {
-    if (!j?.id) continue;
-    if (!scoreMap.has(j.id)) {
-      scoreMap.set(j.id, j);
-    }
-  }
-
-  const nextTeams = Array.from(teamMap.values());
-  const nextEvents = recalculateEventTeamCounts(
-    Array.from(eventMap.values()),
-    nextTeams
+  const mine = new Set(
+    events
+      .filter((e) => e.ownerId === ownerId && (!allowed || allowed.has(e.id)))
+      .map((e) => e.id)
   );
+  const addMissing = <T extends { eventId: string }>(
+    collection: string,
+    existing: T[],
+    incoming: T[] | undefined,
+    key: (item: T) => string,
+    createdAt?: (item: T) => string | undefined
+  ): T[] => {
+    const known = new Set(existing.map(key));
+    const added = (incoming || []).filter((item) => {
+      if (!item || !mine.has(item.eventId) || !key(item) || known.has(key(item))) return false;
+      if (wasDeleted(current, collection, key(item), createdAt?.(item))) return false;
+      known.add(key(item));
+      return true;
+    });
+    return added.length > 0 ? [...added, ...existing] : existing;
+  };
+  const addFlags = (
+    existing: Record<string, boolean>,
+    incoming?: Record<string, boolean>
+  ): Record<string, boolean> => {
+    const added = Object.entries(incoming || {}).filter(
+      ([id, value]) => mine.has(id) && !(id in existing) && typeof value === "boolean"
+    );
+    return added.length > 0 ? { ...existing, ...Object.fromEntries(added) } : existing;
+  };
+
+  const usedTickets = new Set(current.teams.map((t) => t.ticketId.toUpperCase()));
+  const newTeams = (payload.teams || []).map((t) => {
+    if (!t?.id || !t.ticketId || current.teams.some((own) => own.id === t.id)) return t;
+    const ticketId = usedTickets.has(t.ticketId.toUpperCase()) ? newTicketId() : t.ticketId;
+    usedTickets.add(ticketId.toUpperCase());
+    return { ...t, ticketId };
+  });
+  const teams = addMissing("teams", current.teams, newTeams, (t) => t.id);
+  const teamEvent = new Map(teams.map((t) => [t.id, t.eventId]));
+  const ofKnownTeam = <T extends { teamId: string; eventId: string }>(items?: T[]) =>
+    (items || []).filter((i) => i && teamEvent.get(i.teamId) === i.eventId);
 
   return saveState({
     ...current,
-    events: nextEvents,
-    teams: nextTeams,
-    submissions: Array.from(subMap.values()),
-    rubrics: Array.from(rubricMap.values()),
-    judgeScores: Array.from(scoreMap.values()),
-    finalizedLeaderboards: {
-      ...(payload.finalizedLeaderboards || {}),
-      ...current.finalizedLeaderboards,
-    },
+    events,
+    teams,
+    submissions: addMissing(
+      "submissions",
+      current.submissions,
+      ofKnownTeam(payload.submissions),
+      submissionKey
+    ),
+    rubrics: addMissing("rubrics", current.rubrics, payload.rubrics, (r) => r.id),
+    judgeScores: addMissing(
+      "judgeScores",
+      current.judgeScores,
+      ofKnownTeam(payload.judgeScores),
+      judgeScoreKey
+    ),
+    finalizedLeaderboards: addFlags(
+      current.finalizedLeaderboards,
+      payload.finalizedLeaderboards
+    ),
+    checkpoints: addMissing(
+      "checkpoints",
+      current.checkpoints,
+      payload.checkpoints,
+      (c) => c.id,
+      (c) => c.createdAt
+    ),
+    checkpointScans: deduplicateAndMergeCheckpointScans(
+      current.checkpointScans,
+      ofKnownTeam(payload.checkpointScans),
+      current.checkpoints
+    ).merged,
+    judgeAssignments: addMissing(
+      "judgeAssignments",
+      current.judgeAssignments,
+      ofKnownTeam(payload.judgeAssignments).filter(
+        (a) => !current.judgeAssignments.some((own) => own.eventId === a.eventId)
+      ),
+      (a) => a.id
+    ),
+    coiEnabledByEvent: addFlags(current.coiEnabledByEvent, payload.coiEnabledByEvent),
+    mentorTickets: addMissing(
+      "mentorTickets",
+      current.mentorTickets,
+      ofKnownTeam(payload.mentorTickets),
+      (t) => t.id
+    ),
+    sponsorBounties: addMissing(
+      "sponsorBounties",
+      current.sponsorBounties,
+      payload.sponsorBounties,
+      (b) => b.id,
+      (b) => b.createdAt
+    ),
+    eventAlerts: addMissing(
+      "eventAlerts",
+      current.eventAlerts,
+      payload.eventAlerts,
+      (a) => a.id
+    ),
   });
 }
 
 export function getParticipantWorkspaceSnapshot(
-  participantId?: string,
-  email?: string
-): {
-  teams: RegisteredTeam[];
-  submissions: MilestoneSubmission[];
-} {
-  const current = getServerWorkspace();
-  const normalizedEmail = (email || "").trim().toLowerCase();
+  participantId: string,
+  email: string
+): { teams: RegisteredTeam[]; submissions: MilestoneSubmission[] } {
+  const { teams, submissions } = getStudentWorkspaceSnapshot({ id: participantId, email });
+  return { teams, submissions };
+}
 
-  const myTeams = current.teams.filter((t) => {
-    if (participantId && t.participantId === participantId) return true;
-    if (normalizedEmail && t.leaderEmail.toLowerCase() === normalizedEmail) {
-      return true;
-    }
-    if (
-      normalizedEmail &&
-      t.members?.some((m) => m.email?.toLowerCase() === normalizedEmail)
-    ) {
-      return true;
-    }
-    return false;
-  });
-
-  const teamIds = new Set(myTeams.map((t) => t.id));
-  const mySubmissions = current.submissions.filter(
-    (s) =>
-      (participantId && s.participantId === participantId) ||
-      teamIds.has(s.teamId)
+export function getServerParticipantByIdentity(identity: {
+  participantId: string;
+  email: string;
+}): Omit<ParticipantAccount, "password"> | null {
+  const email = identity.email.trim().toLowerCase();
+  const match = getServerWorkspace().participants.find(
+    (p) => p.email.toLowerCase() === email
   );
-
-  return {
-    teams: myTeams,
-    submissions: mySubmissions,
-  };
+  if (!match) return null;
+  const { password, ...safe } = match;
+  return { ...safe, passwordConfigured: Boolean(match.passwordConfigured ?? password) };
 }
 
 export function registerServerParticipant(data: {
@@ -880,7 +892,7 @@ export function registerServerParticipant(data: {
   }
 
   const account: ParticipantAccount = {
-    id: `part-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: newId("part"),
     email: normalizedEmail,
     password: hashServerPassword(data.password),
     name: cleanName,
@@ -894,8 +906,7 @@ export function registerServerParticipant(data: {
     {
       ...current,
       participants: [...current.participants, account],
-    },
-    "auth"
+    }
   );
 
   const { password: _pw, ...safeParticipant } = account;
@@ -952,8 +963,7 @@ export function loginServerParticipant(
         participants: current.participants.map((p) =>
           p.id === match.id ? effectiveMatch : p
         ),
-      },
-      "auth"
+      }
     );
   }
 
@@ -1008,27 +1018,37 @@ function sanitizeOrganizer(
   };
 }
 
+/**
+ * When an id and an email are both given, they must belong to the same account.
+ * An id alone never outranks the email of the signed-in person.
+ */
+function findOrganizer(
+  state: ServerWorkspaceState,
+  organizerId?: string,
+  email?: string
+): OrganizerAccount | undefined {
+  if (!email) {
+    return organizerId ? state.organizers.find((a) => a.id === organizerId) : undefined;
+  }
+  const sameEmail = state.organizers.filter((a) => a.email.toLowerCase() === email);
+  return sameEmail.find((a) => a.id === organizerId) || sameEmail[0];
+}
+
 export function getServerOrganizerByIdentity(identity: {
   organizerId?: string;
   email?: string;
 }): Omit<OrganizerAccount, "password"> | null {
   const current = getServerWorkspace();
   const normalizedEmail = (identity.email || "").trim().toLowerCase();
-  const match = current.organizers.find(
-    (a) =>
-      (identity.organizerId && a.id === identity.organizerId) ||
-      (normalizedEmail && a.email.toLowerCase() === normalizedEmail)
-  );
+  const match = findOrganizer(current, identity.organizerId, normalizedEmail);
   return match ? sanitizeOrganizer(match) : null;
 }
 
 export function registerServerOrganizer(data: {
-  id?: string;
   email: string;
   password: string;
   name: string;
   institution: string;
-  plan?: "single" | "pro" | "enterprise";
 }):
   | {
       ok: true;
@@ -1061,12 +1081,12 @@ export function registerServerOrganizer(data: {
   }
 
   const account: OrganizerAccount = {
-    id: data.id?.trim() || `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: newId("acc"),
     email: normalizedEmail,
     password: hashServerPassword(data.password),
     name: cleanName,
     institution: cleanInstitution,
-    plan: data.plan || "pro",
+    plan: "pro",
     subscriptionStatus: "verified",
     authProvider: "email",
     passwordConfigured: true,
@@ -1077,8 +1097,7 @@ export function registerServerOrganizer(data: {
     {
       ...current,
       organizers: [...current.organizers, account],
-    },
-    "auth"
+    }
   );
 
   return { ok: true, organizer: sanitizeOrganizer(account) };
@@ -1136,8 +1155,7 @@ export function loginServerOrganizer(
         organizers: current.organizers.map((a) =>
           a.id === match.id ? effectiveMatch : a
         ),
-      },
-      "auth"
+      }
     );
   }
 
@@ -1160,7 +1178,6 @@ export function listServerVolunteers(
 }
 
 export function createServerVolunteer(data: {
-  id?: string;
   ownerId: string;
   email: string;
   password: string;
@@ -1214,7 +1231,7 @@ export function createServerVolunteer(data: {
     : undefined;
 
   const volunteer: OrganizerAccount = {
-    id: data.id?.trim() || `vol-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: newId("vol"),
     email: normalizedEmail,
     password: hashServerPassword(data.password),
     name: cleanName,
@@ -1238,8 +1255,7 @@ export function createServerVolunteer(data: {
     {
       ...current,
       organizers: [...current.organizers, volunteer],
-    },
-    "auth"
+    }
   );
 
   return { ok: true, volunteer: sanitizeOrganizer(volunteer) };
@@ -1308,8 +1324,7 @@ export function updateServerVolunteer(data: {
       organizers: current.organizers.map((o) =>
         o.id === updated.id ? updated : o
       ),
-    },
-    "auth"
+    }
   );
 
   return { ok: true, volunteer: sanitizeOrganizer(updated) };
@@ -1334,8 +1349,7 @@ export function deleteServerVolunteer(data: {
     {
       ...current,
       organizers: current.organizers.filter((o) => o.id !== data.volunteerId),
-    },
-    "auth"
+    }
   );
 
   return { ok: true };
@@ -1347,7 +1361,6 @@ export function completeServerOrganizerSetup(payload: {
   name: string;
   institution: string;
   password: string;
-  plan?: "single" | "pro" | "enterprise";
 }):
   | { ok: true; organizer: Omit<OrganizerAccount, "password"> }
   | { ok: false; error: string } {
@@ -1363,11 +1376,7 @@ export function completeServerOrganizerSetup(payload: {
   }
 
   const current = getServerWorkspace();
-  const match = current.organizers.find(
-    (a) =>
-      (payload.organizerId && a.id === payload.organizerId) ||
-      a.email.toLowerCase() === normalizedEmail
-  );
+  const match = findOrganizer(current, payload.organizerId, normalizedEmail);
   if (!match) {
     return { ok: false, error: "Organizer account not found." };
   }
@@ -1376,7 +1385,6 @@ export function completeServerOrganizerSetup(payload: {
     ...match,
     name: cleanName,
     institution: cleanInstitution,
-    plan: payload.plan || match.plan,
     password: hashServerPassword(payload.password),
     passwordConfigured: true,
   };
@@ -1385,8 +1393,7 @@ export function completeServerOrganizerSetup(payload: {
     {
       ...current,
       organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
-    },
-    "auth"
+    }
   );
 
   return { ok: true, organizer: sanitizeOrganizer(updated) };
@@ -1402,11 +1409,7 @@ export function verifyServerOrganizerSubscription(payload: {
 }): Omit<OrganizerAccount, "password"> | null {
   const current = getServerWorkspace();
   const normalizedEmail = (payload.email || "").trim().toLowerCase();
-  const match = current.organizers.find(
-    (a) =>
-      (payload.organizerId && a.id === payload.organizerId) ||
-      (normalizedEmail && a.email.toLowerCase() === normalizedEmail)
-  );
+  const match = findOrganizer(current, payload.organizerId, normalizedEmail);
   if (!match) return null;
 
   const updated: OrganizerAccount = {
@@ -1422,38 +1425,7 @@ export function verifyServerOrganizerSubscription(payload: {
     {
       ...current,
       organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
-    },
-    "auth"
-  );
-
-  return sanitizeOrganizer(updated);
-}
-
-export function updateServerOrganizerPlan(payload: {
-  organizerId?: string;
-  email?: string;
-  plan: "single" | "pro" | "enterprise";
-}): Omit<OrganizerAccount, "password"> | null {
-  const current = getServerWorkspace();
-  const normalizedEmail = (payload.email || "").trim().toLowerCase();
-  const match = current.organizers.find(
-    (a) =>
-      (payload.organizerId && a.id === payload.organizerId) ||
-      (normalizedEmail && a.email.toLowerCase() === normalizedEmail)
-  );
-  if (!match) return null;
-
-  const updated: OrganizerAccount = {
-    ...match,
-    plan: payload.plan,
-  };
-
-  saveState(
-    {
-      ...current,
-      organizers: current.organizers.map((a) => (a.id === match.id ? updated : a)),
-    },
-    "auth"
+    }
   );
 
   return sanitizeOrganizer(updated);
@@ -1463,7 +1435,6 @@ export function upsertOAuthServerOrganizer(data: {
   email: string;
   name?: string;
   institution?: string;
-  plan?: "single" | "pro" | "enterprise";
   supabaseUserId?: string;
   authProvider?: "email" | "google";
 }): Omit<OrganizerAccount, "password"> {
@@ -1492,8 +1463,7 @@ export function upsertOAuthServerOrganizer(data: {
           organizers: current.organizers.map((a) =>
             a.id === existing.id ? updated : a
           ),
-        },
-        "auth"
+        }
       );
     }
     return sanitizeOrganizer(updated);
@@ -1508,13 +1478,13 @@ export function upsertOAuthServerOrganizer(data: {
 
   const created: OrganizerAccount = {
     id: data.supabaseUserId
-      ? `acc-${data.supabaseUserId.slice(0, 12)}`
-      : `acc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ? `acc-${data.supabaseUserId}`
+      : newId("acc"),
     email: normalizedEmail,
     password: "",
     name: fallbackName,
     institution: cleanInstitution,
-    plan: data.plan || "pro",
+    plan: "pro",
     subscriptionStatus: "verified",
     authProvider: data.authProvider || "google",
     passwordConfigured: false,
@@ -1525,8 +1495,7 @@ export function upsertOAuthServerOrganizer(data: {
     {
       ...current,
       organizers: [...current.organizers, created],
-    },
-    "auth"
+    }
   );
 
   return sanitizeOrganizer(created);
@@ -1570,8 +1539,8 @@ export function upsertOAuthServerParticipant(data: {
 
   const created: ParticipantAccount = {
     id: data.supabaseUserId
-      ? `part-${data.supabaseUserId.slice(0, 12)}`
-      : `part-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ? `part-${data.supabaseUserId}`
+      : newId("part"),
     email: normalizedEmail,
     password: "",
     name: fallbackName,
@@ -1585,8 +1554,7 @@ export function upsertOAuthServerParticipant(data: {
     {
       ...current,
       participants: [...current.participants, created],
-    },
-    "auth"
+    }
   );
 
   const { password: _pw, ...safeCreated } = created;
@@ -1635,6 +1603,7 @@ export function deleteServerCheckpoint(checkpointId: string): ServerWorkspaceSta
   const current = getServerWorkspace();
   return saveState({
     ...current,
+    deletedRecords: rememberDeleted(current, "checkpoints", checkpointId),
     checkpoints: current.checkpoints.filter((c) => c.id !== checkpointId),
   });
 }
@@ -1757,7 +1726,17 @@ export function respondServerJoinRequest(
     );
     return {
       ok: true,
-      state: saveState({ ...current, teams: nextTeams, teamJoinRequests: nextReqs }),
+      state: saveState({
+        ...current,
+        teams: nextTeams,
+        teamJoinRequests: nextReqs,
+        matchmakingProfiles: current.matchmakingProfiles.map((p) =>
+          p.eventId === target.eventId &&
+          p.email.toLowerCase() === target.applicantEmail.toLowerCase()
+            ? { ...p, lookingForTeam: false }
+            : p
+        ),
+      }),
     };
   }
 
@@ -1780,16 +1759,22 @@ export function deleteServerSponsorBounty(bountyId: string): ServerWorkspaceStat
   const current = getServerWorkspace();
   return saveState({
     ...current,
+    deletedRecords: rememberDeleted(current, "sponsorBounties", bountyId),
     sponsorBounties: current.sponsorBounties.filter((b) => b.id !== bountyId),
   });
 }
 
 export function addServerEventAlert(alert: EventAlert): ServerWorkspaceState {
   const current = getServerWorkspace();
-  const filtered = current.eventAlerts.filter((a) => a.id !== alert.id);
+  const others = current.eventAlerts.filter((a) => a.id !== alert.id);
+  const sameEvent = others.filter((a) => a.eventId === alert.eventId).slice(0, 99);
+  const keep = new Set(sameEvent.map((a) => a.id));
   return saveState({
     ...current,
-    eventAlerts: [alert, ...filtered].slice(0, 100),
+    eventAlerts: [
+      alert,
+      ...others.filter((a) => a.eventId !== alert.eventId || keep.has(a.id)),
+    ],
   });
 }
 
@@ -1808,7 +1793,7 @@ export function upsertServerPushSubscription(
   const filtered = existing.filter((s) => s.endpoint !== sub.endpoint);
   return saveState({
     ...current,
-    pushSubscriptions: [sub, ...filtered].slice(0, 500),
+    pushSubscriptions: [sub, ...filtered].slice(0, 20_000),
   });
 }
 
@@ -1826,5 +1811,5 @@ export function removeServerPushSubscriptions(endpoints: string[]): void {
 }
 
 export function resetServerWorkspace(): void {
-  saveState(EMPTY_WORKSPACE, "both");
+  saveState(EMPTY_WORKSPACE);
 }

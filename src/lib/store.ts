@@ -25,6 +25,8 @@ import {
   TeamJoinRequest,
   SponsorBounty,
   EventAlert,
+  OpenTeamSummary,
+  StandingRow,
   CertificateConfig,
   CanvasElement,
   CertificateRecipient,
@@ -64,12 +66,23 @@ import {
   isValidEmail,
 } from "./security";
 import { createSupabaseBrowserClient } from "./supabase/client";
+import { newId, newTicketId } from "./ids";
+import { buildEventStandings } from "./standings";
+import { judgeScoreKey, submissionKey } from "./workspaceRecords";
+import {
+  classifyResponse,
+  collectPendingIds,
+  combineWithServer,
+  type QueuedChange,
+  type SyncNotice,
+  type SyncOutcome,
+} from "./syncQueue";
 
 const INITIAL_EVENTS: Event[] = [];
 
 const INITIAL_RUBRICS: RubricDimension[] = [];
 
-function canSyncWithServer(): boolean {
+export function canSyncWithServer(): boolean {
   return (
     typeof window !== "undefined" &&
     typeof fetch === "function" &&
@@ -77,50 +90,159 @@ function canSyncWithServer(): boolean {
   );
 }
 
-function syncToServer(payload: Record<string, unknown>): void {
-  if (!canSyncWithServer()) return;
-  const enqueue = () => {
-    try {
-      useStore.getState().enqueueOfflineWorkspaceOp(payload);
-    } catch {
-      // Ignore during initial store creation
-    }
-  };
+const waiters = new Map<string, (outcome: SyncOutcome) => void>();
+const registrations = new Map<string, Promise<SyncOutcome>>();
+let draining: Promise<number> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    enqueue();
-    return;
-  }
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
-  try {
-    void fetch("/api/workspace", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    })
-      .then((res) => {
-        if (!res.ok && res.status >= 500) {
-          enqueue();
-        }
-      })
-      .catch(() => {
-        enqueue();
-      });
-  } catch {
-    enqueue();
-  }
+/** Saves the change on this device first, then sends it. Nothing is dropped silently. */
+function syncToServer(payload: Record<string, unknown>, asStudent = false): Promise<SyncOutcome> {
+  if (!canSyncWithServer()) return Promise.resolve({ status: "saved" });
+  const op = newId("op");
+  const by = asStudent ? undefined : useStore.getState().currentUser?.id;
+  useStore.getState().enqueueOfflineWorkspaceOp({
+    ...payload,
+    _op: op,
+    ...(by ? { _by: by } : {}),
+  });
+  if (isOffline()) return Promise.resolve({ status: "queued" });
+  const outcome = new Promise<SyncOutcome>((resolve) => waiters.set(op, resolve));
+  void useStore.getState().syncOfflineWorkspaceOps();
+  return outcome;
 }
 
-function syncOrganizerAuth(payload: Record<string, unknown>): void {
-  if (!canSyncWithServer()) return;
-  try {
-    void fetch("/api/auth/organizer", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
-  } catch {
-    // Non-fatal
+function settle(change: QueuedChange, outcome: SyncOutcome): void {
+  const op = change._op || "";
+  waiters.get(op)?.(outcome);
+  waiters.delete(op);
+}
+
+/** The server's answer to a registration made on this device. */
+export function waitForRegistration(teamId: string): Promise<SyncOutcome> {
+  return registrations.get(teamId) || Promise.resolve({ status: "saved" });
+}
+
+function notify(kind: SyncNotice["kind"], message: string): void {
+  useStore.setState({ syncNotice: { id: newId("notice"), kind, message } });
+}
+
+/** Undoes the local copy of a registration or request that the server refused. */
+function undoRefusedChange(change: QueuedChange): void {
+  const teamId = (change.team as RegisteredTeam | undefined)?.id;
+  const requestId = (change.joinRequest as TeamJoinRequest | undefined)?.id;
+  const profileId = (change.profile as MatchmakingProfile | undefined)?.id;
+  const ticketId = (change.ticket as MentorTicket | undefined)?.id;
+  useStore.setState((state) => ({
+    ...(change.action === "registerTeam"
+      ? {
+          teams: state.teams.filter((t) => t.id !== teamId),
+          studentTeamIds: state.studentTeamIds.filter((id) => id !== teamId),
+        }
+      : {}),
+    ...(change.action === "createJoinRequest"
+      ? { teamJoinRequests: state.teamJoinRequests.filter((r) => r.id !== requestId) }
+      : {}),
+    ...(change.action === "upsertMatchmakingProfile"
+      ? { matchmakingProfiles: state.matchmakingProfiles.filter((p) => p.id !== profileId) }
+      : {}),
+    ...(change.action === "createMentorTicket"
+      ? { mentorTickets: state.mentorTickets.filter((t) => t.id !== ticketId) }
+      : {}),
+  }));
+}
+
+function refreshAfterRefusal(change: QueuedChange): void {
+  const user = useStore.getState().currentUser;
+  if (change._by && user) void fetchOrganizerWorkspaceFromServer(user.id);
+  else void fetchStudentWorkspaceFromServer();
+}
+
+async function drainQueue(): Promise<number> {
+  let saved = 0;
+  const skipped = new Set<string>();
+  for (;;) {
+    const { offlineWorkspaceOps, currentUser } = useStore.getState();
+    const change = (offlineWorkspaceOps as QueuedChange[]).find((c) => {
+      if (skipped.has(c._op || "")) return false;
+      // Changes by another organizer on this device wait until they sign in again.
+      return !c._by || c._by === currentUser?.id;
+    });
+    if (!change || isOffline()) return saved;
+
+    const { _op, _by, _tries = 0, ...payload } = change;
+    const remove = () =>
+      useStore.setState((state) => ({
+        offlineWorkspaceOps: state.offlineWorkspaceOps.filter((c) => c._op !== _op),
+      }));
+
+    let status = 503;
+    let body: Record<string, unknown> = {};
+    try {
+      const res = await fetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      status = res.status;
+      body = ((await res.json().catch(() => null)) as Record<string, unknown>) || {};
+    } catch {
+      // Treated like a server that cannot be reached: keep the change and retry.
+    }
+
+    const error = typeof body.error === "string" ? body.error : undefined;
+    const verdict = classifyResponse(status, Boolean(_by), _tries + 1);
+    if (verdict === "saved") {
+      saved++;
+      remove();
+      // The connection is back, so the warning about it is no longer true.
+      if (useStore.getState().syncNotice?.kind === "unsaved") {
+        useStore.setState({ syncNotice: null });
+      }
+      settle(change, { status: "saved", body });
+      continue;
+    }
+    if (verdict === "refused") {
+      remove();
+      undoRefusedChange(change);
+      settle(change, { status: "refused", error });
+      // The registration form shows its own message.
+      if (_by || change.action !== "registerTeam") {
+        notify("refused", error || "The server did not accept your last change.");
+      }
+      refreshAfterRefusal(change);
+      continue;
+    }
+
+    settle(change, { status: "queued", error });
+    if (verdict === "signed_out") {
+      notify(
+        "signed_out",
+        "Your session has ended. Sign in again to save the changes waiting on this device."
+      );
+      if (_by) {
+        useStore
+          .getState()
+          .offlineWorkspaceOps.forEach((c) => c._by === _by && skipped.add(String(c._op)));
+      }
+      continue;
+    }
+    useStore.setState((state) => ({
+      offlineWorkspaceOps: state.offlineWorkspaceOps.map((c) =>
+        c._op === _op ? { ...c, _tries: _tries + 1 } : c
+      ),
+    }));
+    if (_tries + 1 >= 2) {
+      notify("unsaved", "The server cannot be reached. Changes are kept here and will be sent.");
+    }
+    if (!retryTimer) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void useStore.getState().syncOfflineWorkspaceOps();
+      }, Math.min(60_000, 3000 * 2 ** Math.min(_tries, 5)));
+    }
+    return saved;
   }
 }
 
@@ -140,39 +262,103 @@ function signOutSupabaseSession(): void {
   }
 }
 
-export async function pushWorkspaceToServer(): Promise<void> {
-  if (!canSyncWithServer()) return;
-  const s = useStore.getState();
-  const isVol = s.currentUser?.accountRole === "volunteer";
+type ServerWorkspaceData = Parameters<FestraStore["mergeServerWorkspace"]>[0];
+
+/** The organizer whose device-only records were already offered to the server. */
+let reconciledFor: string | null = null;
+
+type OrganizerFetch = { data: ServerWorkspaceData | null; status: number };
+
+async function requestOrganizerWorkspace(): Promise<OrganizerFetch> {
   try {
-    await fetch("/api/workspace", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "syncWorkspace",
-        workspace: {
-          ...(!isVol || hasPermission(s.currentUser, "manage_events") ? { events: s.events } : {}),
-          ...(!isVol ||
-          hasPermission(s.currentUser, "gate_scanner") ||
-          hasPermission(s.currentUser, "on_spot_register") ||
-          hasPermission(s.currentUser, "name_list")
-            ? { teams: s.teams }
-            : {}),
-          ...(!isVol || hasPermission(s.currentUser, "submissions")
-            ? { submissions: s.submissions }
-            : {}),
-          ...(!isVol || hasPermission(s.currentUser, "judging")
-            ? { rubrics: s.rubrics, judgeScores: s.judgeScores }
-            : {}),
-          ...(!isVol || hasPermission(s.currentUser, "leaderboard")
-            ? { finalizedLeaderboards: s.finalizedLeaderboards }
-            : {}),
-        },
-      }),
-    });
+    const res = await fetch("/api/workspace?scope=organizer", { cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    return { data: res.ok && data?.ok ? data : null, status: res.status };
   } catch {
-    // Ignore transient network errors
+    return { data: null, status: 0 };
   }
+}
+
+/** Records in the signed-in organizer's events that only this device has. */
+export function findDeviceOnlyRecords(
+  state: FestraStore,
+  server: ServerWorkspaceData
+): Record<string, unknown> {
+  const owned = new Set(getOrganizerEvents(state.events, state.currentUser).map((e) => e.id));
+  const pending = collectPendingIds(state.offlineWorkspaceOps as QueuedChange[]);
+  const missing = <T extends { eventId: string }>(
+    local: T[],
+    remote: T[] | undefined,
+    key: (item: T) => string
+  ): T[] | undefined => {
+    const known = new Set((remote || []).map(key));
+    const found = local.filter(
+      (item) => owned.has(item.eventId) && !known.has(key(item)) && !pending.has(key(item))
+    );
+    return found.length > 0 ? found : undefined;
+  };
+  const byId = (item: { id: string }) => item.id;
+  const serverEvents = new Map((server.events || []).map((e) => [e.id, e]));
+  const events = state.events.filter((e) => {
+    if (!owned.has(e.id) || pending.has(e.id)) return false;
+    const remote = serverEvents.get(e.id);
+    return !remote || Boolean(e.updatedAt && e.updatedAt > (remote.updatedAt || ""));
+  });
+  const flags = (local: Record<string, boolean>, remote?: Record<string, boolean>) => {
+    const entries = Object.entries(local).filter(([id]) => owned.has(id) && !(id in (remote || {})));
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+  };
+  const found = {
+    events: events.length > 0 ? events : undefined,
+    teams: missing(state.teams, server.teams, byId),
+    submissions: missing(state.submissions, server.submissions, submissionKey),
+    rubrics: missing(state.rubrics, server.rubrics, byId),
+    judgeScores: missing(state.judgeScores, server.judgeScores, judgeScoreKey),
+    checkpoints: missing(state.checkpoints, server.checkpoints, byId),
+    checkpointScans: missing(state.checkpointScans, server.checkpointScans, (s) => s.clientScanId),
+    judgeAssignments: missing(state.judgeAssignments, server.judgeAssignments, byId),
+    mentorTickets: missing(state.mentorTickets, server.mentorTickets, byId),
+    sponsorBounties: missing(state.sponsorBounties, server.sponsorBounties, byId),
+    eventAlerts: missing(state.eventAlerts, server.eventAlerts, byId),
+    finalizedLeaderboards: flags(state.finalizedLeaderboards, server.finalizedLeaderboards),
+    coiEnabledByEvent: flags(state.coiEnabledByEvent, server.coiEnabledByEvent),
+  };
+  return Object.fromEntries(Object.entries(found).filter(([, v]) => v !== undefined));
+}
+
+/**
+ * Sends records that only this device has, in parts small enough for the server.
+ * Until this has worked once, a refresh does not remove anything on the device.
+ */
+export async function pushWorkspaceToServer(): Promise<boolean> {
+  if (!canSyncWithServer()) return false;
+  const user = useStore.getState().currentUser;
+  if (!user) return false;
+  await useStore.getState().syncOfflineWorkspaceOps();
+  const { data } = await requestOrganizerWorkspace();
+  if (!data) return false;
+
+  const extra = findDeviceOnlyRecords(useStore.getState(), data);
+  const parts: Record<string, unknown>[] = [];
+  for (const [name, value] of Object.entries(extra)) {
+    if (!Array.isArray(value)) parts.push({ [name]: value });
+    else for (let i = 0; i < value.length; i += 300) parts.push({ [name]: value.slice(i, i + 300) });
+  }
+  for (const workspace of parts) {
+    try {
+      const res = await fetch("/api/workspace", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "syncWorkspace", workspace }),
+      });
+      if (!res.ok) return false;
+    } catch {
+      return false;
+    }
+  }
+  if (useStore.getState().currentUser?.id !== user.id) return false;
+  reconciledFor = user.id;
+  return true;
 }
 
 export async function fetchPortalEventsFromServer(): Promise<boolean> {
@@ -208,28 +394,58 @@ export async function fetchPortalEventsFromServer(): Promise<boolean> {
 export async function fetchOrganizerWorkspaceFromServer(
   organizerId?: string
 ): Promise<boolean> {
-  if (!canSyncWithServer() || !organizerId) return false;
-  try {
-    const res = await fetch(
-      `/api/workspace?scope=organizer&organizerId=${encodeURIComponent(organizerId)}`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) return false;
-    const data = (await res.json()) as {
-      ok?: boolean;
-      events?: Event[];
-      teams?: RegisteredTeam[];
-      submissions?: MilestoneSubmission[];
-      rubrics?: RubricDimension[];
-      judgeScores?: JudgeScore[];
-      finalizedLeaderboards?: Record<string, boolean>;
-      volunteers?: Array<Omit<OrganizerAccount, "password">>;
-    };
-    if (data?.ok) {
-      useStore.getState().mergeServerWorkspace(data, "organizer");
-      return true;
+  if (!canSyncWithServer() || !organizerId || isOffline()) return false;
+  const { data, status } = await requestOrganizerWorkspace();
+  const state = useStore.getState();
+  if (state.currentUser?.id !== organizerId) return false;
+  if (!data) {
+    if (status === 401 && state.syncNotice?.kind !== "signed_out") {
+      notify("signed_out", "Your session has ended. Sign in again to see live data and save changes.");
     }
     return false;
+  }
+  state.mergeServerWorkspace(data, "organizer");
+  return true;
+}
+
+/** Squads this student may see: registered on this device, or listing their account. */
+export function getMyTeams(
+  state: Pick<FestraStore, "teams" | "studentTeamIds" | "currentParticipant">
+): RegisteredTeam[] {
+  const mine = new Set(state.studentTeamIds);
+  const me = state.currentParticipant;
+  const email = me?.email.trim().toLowerCase();
+  return state.teams.filter(
+    (t) =>
+      mine.has(t.id) ||
+      (me &&
+        (t.participantId === me.id ||
+          t.leaderEmail.trim().toLowerCase() === email ||
+          t.members?.some((m) => m.email?.trim().toLowerCase() === email)))
+  );
+}
+
+/** Loads the student's own squads, tickets and requests, and the matchmaking board. */
+export async function fetchStudentWorkspaceFromServer(): Promise<boolean> {
+  if (!canSyncWithServer() || isOffline()) return false;
+  const { currentParticipant } = useStore.getState();
+  const passes = getMyTeams(useStore.getState())
+    .slice(0, 50)
+    .map((t) => ({ teamId: t.id, ticketId: t.ticketId }));
+  if (!currentParticipant && passes.length === 0) return false;
+  try {
+    const res = await fetch("/api/participants", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "sync", passes }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) return false;
+    if (currentParticipant && !data.participant) {
+      notify("signed_out", "Your session has ended. Sign in again to see your squads.");
+    }
+    useStore.getState().mergeStudentWorkspace(data);
+    return true;
   } catch {
     return false;
   }
@@ -364,7 +580,6 @@ interface FestraStore {
     active?: boolean;
   }) => { ok: boolean; error?: string; volunteer?: Omit<OrganizerAccount, "password"> };
   deleteVolunteerAccount: (volunteerId: string) => void;
-  updateAccountPlan: (plan: "single" | "pro" | "enterprise") => void;
   verifyAccountSubscription: (payload: {
     plan?: "single" | "pro" | "enterprise";
     orderId: string;
@@ -418,7 +633,9 @@ interface FestraStore {
 
   // Milestone Submissions
   submissions: MilestoneSubmission[];
-  submitMilestone: (sub: Omit<MilestoneSubmission, "id" | "submittedAt">) => void;
+  submitMilestone: (
+    sub: Omit<MilestoneSubmission, "id" | "submittedAt">
+  ) => Promise<SyncOutcome>;
 
   // Rubrics & Judging
   rubrics: RubricDimension[];
@@ -487,21 +704,7 @@ interface FestraStore {
   // Priority 2: Judge Assignments, Conflict-of-Interest & Leaderboard Freeze
   judgeAssignments: JudgeAssignment[];
   coiEnabledByEvent: Record<string, boolean>;
-  frozenLeaderboardSnapshots: Record<
-    string,
-    Array<{
-      teamId: string;
-      teamName: string;
-      projectTitle: string;
-      memberCount: number;
-      collegeName: string;
-      judgeCount: number;
-      avgRaw: number;
-      normalized: number;
-      feedback: string;
-      rank: number;
-    }>
-  >;
+  frozenLeaderboardSnapshots: Record<string, StandingRow[]>;
   setEventJudgeAssignments: (
     eventId: string,
     assignments: JudgeAssignment[],
@@ -547,6 +750,15 @@ interface FestraStore {
     alert: Omit<EventAlert, "id" | "createdAt">
   ) => EventAlert;
 
+  // Students: squads registered on this device, and squads with free places
+  studentTeamIds: string[];
+  openTeams: OpenTeamSummary[];
+  setPaymentStatus: (teamId: string, status: "pending" | "verified") => void;
+
+  // Saving problems, shown as a banner
+  syncNotice: SyncNotice | null;
+  dismissSyncNotice: () => void;
+
   // Reset to initial clean state
   resetAll: () => void;
 
@@ -561,14 +773,26 @@ interface FestraStore {
       finalizedLeaderboards?: Record<string, boolean>;
       checkpoints?: EventCheckpoint[];
       checkpointScans?: CheckpointScan[];
+      frozenLeaderboards?: Record<string, StandingRow[]>;
       judgeAssignments?: JudgeAssignment[];
       coiEnabledByEvent?: Record<string, boolean>;
       mentorTickets?: MentorTicket[];
+      matchmakingProfiles?: MatchmakingProfile[];
+      teamJoinRequests?: TeamJoinRequest[];
       sponsorBounties?: SponsorBounty[];
       eventAlerts?: EventAlert[];
+      volunteers?: Array<Omit<OrganizerAccount, "password">>;
     },
     mode: "portal" | "organizer"
   ) => void;
+  mergeStudentWorkspace: (data: {
+    teams?: RegisteredTeam[];
+    submissions?: MilestoneSubmission[];
+    mentorTickets?: MentorTicket[];
+    matchmakingProfiles?: MatchmakingProfile[];
+    teamJoinRequests?: TeamJoinRequest[];
+    openTeams?: OpenTeamSummary[];
+  }) => void;
 }
 
 export const useStore = create<FestraStore>()(
@@ -670,6 +894,24 @@ export const useStore = create<FestraStore>()(
         return { ok: true };
       },
       setOrganizerSession: (organizer, workspace, navigateToDashboard = true) => {
+        // An account first created on this device gets a new id from the server.
+        const localId = get().accounts.find(
+          (a) => a.email.toLowerCase() === organizer.email.toLowerCase()
+        )?.id;
+        if (localId && localId !== organizer.id && organizer.accountRole !== "volunteer") {
+          set((state) => ({
+            events: state.events.map((e) =>
+              e.ownerId === localId ? { ...e, ownerId: organizer.id } : e
+            ),
+            offlineWorkspaceOps: state.offlineWorkspaceOps.map((c) =>
+              c._by === localId ? { ...c, _by: organizer.id } : c
+            ),
+          }));
+        }
+        set((state) => ({
+          currentUser: organizer,
+          syncNotice: state.syncNotice?.kind === "signed_out" ? null : state.syncNotice,
+        }));
         if (workspace) {
           get().mergeServerWorkspace(workspace, "organizer");
         }
@@ -821,22 +1063,6 @@ export const useStore = create<FestraStore>()(
           accounts: state.accounts.filter((a) => a.id !== volunteerId),
         }));
       },
-      updateAccountPlan: (plan) => {
-        const user = get().currentUser;
-        if (!user) return;
-        set((state) => ({
-          currentUser: { ...user, plan },
-          accounts: state.accounts.map((a) =>
-            a.id === user.id ? { ...a, plan } : a
-          ),
-        }));
-        syncOrganizerAuth({
-          action: "updatePlan",
-          organizerId: user.id,
-          email: user.email,
-          plan,
-        });
-      },
       verifyAccountSubscription: ({ plan, orderId, paymentId, paidAt }) => {
         const user = get().currentUser;
         if (!user) return;
@@ -866,33 +1092,61 @@ export const useStore = create<FestraStore>()(
         }));
       },
       logout: () => {
-        set({ currentUser: null, viewMode: "landing", selectedEventId: "" });
+        const user = get().currentUser;
+        const isSaved = Boolean(user) && reconciledFor === user?.id && !isOffline();
+        reconciledFor = null;
+        set((state) => {
+          const next = { currentUser: null, viewMode: "landing" as const, selectedEventId: "" };
+          // Once everything is on the server, do not leave participants' details on a
+          // shared device. Unsent changes and the student's own squads stay.
+          if (!isSaved) return next;
+          const pending = collectPendingIds(state.offlineWorkspaceOps as QueuedChange[]);
+          const owned = new Set(getOrganizerEvents(state.events, user).map((e) => e.id));
+          const mine = new Set(getMyTeams(state).map((t) => t.id));
+          const keep = <T extends { id: string; eventId: string }>(items: T[]): T[] =>
+            items.filter((i) => !owned.has(i.eventId) || pending.has(i.id));
+          const keepOwn = <T extends { id: string; eventId: string; teamId: string }>(
+            items: T[]
+          ): T[] =>
+            items.filter(
+              (i) => !owned.has(i.eventId) || pending.has(i.id) || mine.has(i.teamId)
+            );
+          return {
+            ...next,
+            volunteers: [],
+            teams: state.teams.filter(
+              (t) => !owned.has(t.eventId) || pending.has(t.id) || mine.has(t.id)
+            ),
+            submissions: keepOwn(state.submissions),
+            mentorTickets: keepOwn(state.mentorTickets),
+            teamJoinRequests: keepOwn(state.teamJoinRequests),
+            judgeScores: keep(state.judgeScores),
+          };
+        });
         signOutSupabaseSession();
       },
 
       currentParticipant: null,
       setParticipantSession: (participant, serverTeams, serverSubmissions) => {
-        set((state) => {
-          const mergeById = <T extends { id: string }>(
-            incoming: T[] | undefined,
-            existing: T[]
-          ): T[] => {
-            if (!incoming || incoming.length === 0) return existing;
-            const map = new Map<string, T>();
-            for (const item of existing) map.set(item.id, item);
-            for (const item of incoming) map.set(item.id, item);
-            return Array.from(map.values());
-          };
-
-          return {
-            currentParticipant: participant,
-            teams: mergeById(serverTeams, state.teams),
-            submissions: mergeById(serverSubmissions, state.submissions),
-          };
-        });
+        set((state) => ({
+          currentParticipant: participant,
+          syncNotice: state.syncNotice?.kind === "signed_out" ? null : state.syncNotice,
+        }));
+        get().mergeStudentWorkspace({ teams: serverTeams, submissions: serverSubmissions });
       },
       logoutParticipant: () => {
-        set({ currentParticipant: null });
+        // The next person on this device must not see these squads.
+        set((state) => {
+          const mine = new Set(state.studentTeamIds);
+          const pending = collectPendingIds(state.offlineWorkspaceOps as QueuedChange[]);
+          return {
+            currentParticipant: null,
+            studentTeamIds: [],
+            openTeams: [],
+            teams: state.teams.filter((t) => !mine.has(t.id) || pending.has(t.id)),
+            submissions: state.submissions.filter((x) => !mine.has(x.teamId)),
+          };
+        });
         signOutSupabaseSession();
       },
 
@@ -913,19 +1167,20 @@ export const useStore = create<FestraStore>()(
         ) {
           return;
         }
-        const newId = `evt-${Date.now()}`;
+        const eventId = newId("evt");
         const newEvent: Event = {
           ...eventData,
-          id: newId,
+          id: eventId,
+          timezoneOffsetMinutes: new Date().getTimezoneOffset(),
           ownerId: getWorkspaceOwnerId(get().currentUser),
           currentTeamsCount: 0,
           updatedAt: new Date().toISOString(),
         };
-        const defaultCheckpoints = buildDefaultCheckpointsForEvent(newId);
+        const defaultCheckpoints = buildDefaultCheckpointsForEvent(eventId);
         set((state) => ({
           events: [newEvent, ...state.events],
           checkpoints: [...state.checkpoints, ...defaultCheckpoints],
-          selectedEventId: newId,
+          selectedEventId: eventId,
           activeSection: "events",
         }));
         syncToServer({ action: "upsertEvent", event: newEvent });
@@ -945,7 +1200,12 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           events: state.events.map((e) => {
             if (e.id !== id) return e;
-            updatedEvent = { ...e, ...updates, updatedAt: now };
+            updatedEvent = {
+              ...e,
+              ...updates,
+              timezoneOffsetMinutes: new Date().getTimezoneOffset(),
+              updatedAt: now,
+            };
             return updatedEvent;
           }),
         }));
@@ -962,7 +1222,7 @@ export const useStore = create<FestraStore>()(
         }
         const normalizedPhases: EventPhase[] = phases.map((p, idx) => ({
           ...p,
-          id: p.id || `phase-${Date.now()}-${idx + 1}`,
+          id: p.id || newId("phase"),
           order: idx + 1,
         }));
         let updatedEvent: Event | undefined;
@@ -970,7 +1230,12 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           events: state.events.map((e) => {
             if (e.id !== eventId) return e;
-            updatedEvent = { ...e, phases: normalizedPhases, updatedAt: now };
+            updatedEvent = {
+              ...e,
+              phases: normalizedPhases,
+              timezoneOffsetMinutes: new Date().getTimezoneOffset(),
+              updatedAt: now,
+            };
             return updatedEvent;
           }),
         }));
@@ -998,8 +1263,9 @@ export const useStore = create<FestraStore>()(
 
       teams: [],
       registerTeam: (teamData) => {
-        const ticketId = `CF-TKT-${Math.floor(1000 + Math.random() * 9000)}`;
-        const teamId = `tm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const ticketId = newTicketId();
+        const teamId = newId("tm");
+        const isStudent = teamData.registrationSource !== "on_spot";
         const seededMembers: TeamMember[] =
           teamData.members && teamData.members.length > 0
             ? teamData.members.map((m, idx) => ({
@@ -1032,7 +1298,23 @@ export const useStore = create<FestraStore>()(
             e.id === teamData.eventId ? { ...e, currentTeamsCount: e.currentTeamsCount + 1 } : e
           ),
         }));
-        syncToServer({ action: "registerTeam", team: newTeam });
+        if (isStudent) {
+          set((state) => ({ studentTeamIds: [teamId, ...state.studentTeamIds] }));
+        }
+        const outcome = syncToServer({ action: "registerTeam", team: newTeam }, isStudent);
+        registrations.set(teamId, outcome);
+        void outcome.then(({ body }) => {
+          // The server decides the pass number and the payment status.
+          const saved = body?.team as RegisteredTeam | undefined;
+          if (!saved) return;
+          set((state) => ({
+            teams: state.teams.map((t) =>
+              t.id === teamId
+                ? { ...t, ticketId: saved.ticketId, paymentStatus: saved.paymentStatus }
+                : t
+            ),
+          }));
+        });
         return newTeam;
       },
       toggleCheckIn: (teamId) => {
@@ -1054,7 +1336,9 @@ export const useStore = create<FestraStore>()(
             };
           }),
         }));
-        syncToServer({ action: "toggleCheckIn", teamId });
+        const team = get().teams.find((t) => t.id === teamId);
+        // The wanted state, not "toggle": sending it twice must not undo it.
+        if (team) syncToServer({ action: "setCheckIn", teamId, checkedIn: team.checkedIn });
       },
       checkInTeamMembers: (teamId, presentMemberIds) => {
         const now = new Date().toISOString();
@@ -1103,14 +1387,29 @@ export const useStore = create<FestraStore>()(
             };
           }),
         }));
-        syncToServer({ action: "toggleMemberPresence", teamId, memberId });
+        const team = get().teams.find((t) => t.id === teamId);
+        const member = team && getNormalizedTeamMembers(team).find((m) => m.id === memberId);
+        if (member) {
+          syncToServer({
+            action: "setMemberPresence",
+            teamId,
+            memberId,
+            present: Boolean(member.present),
+          });
+        }
+      },
+      setPaymentStatus: (teamId, paymentStatus) => {
+        set((state) => ({
+          teams: state.teams.map((t) => (t.id === teamId ? { ...t, paymentStatus } : t)),
+        }));
+        syncToServer({ action: "setPaymentStatus", teamId, paymentStatus });
       },
 
       submissions: [],
       submitMilestone: (subData) => {
         const newSub: MilestoneSubmission = {
           ...subData,
-          id: `sub-${Date.now()}`,
+          id: newId("sub"),
           submittedAt: new Date().toISOString(),
         };
         set((state) => ({
@@ -1125,12 +1424,19 @@ export const useStore = create<FestraStore>()(
             }),
           ],
         }));
-        syncToServer({ action: "submitMilestone", submission: newSub });
+        return syncToServer(
+          {
+            action: "submitMilestone",
+            submission: newSub,
+            ticketId: get().teams.find((t) => t.id === newSub.teamId)?.ticketId,
+          },
+          true
+        );
       },
 
       rubrics: INITIAL_RUBRICS,
       addRubric: (rubricData) => {
-        const created: RubricDimension = { ...rubricData, id: `r-${Date.now()}` };
+        const created: RubricDimension = { ...rubricData, id: newId("r") };
         set((state) => ({
           rubrics: [...state.rubrics, created],
         }));
@@ -1182,7 +1488,7 @@ export const useStore = create<FestraStore>()(
               );
         const newScore: JudgeScore = {
           ...scoreData,
-          id: `sc-${Date.now()}`,
+          id: newId("sc"),
           totalRaw: Math.min(100, Math.max(0, weightedTotal)),
           normalizedScore: Math.min(100, Math.max(0, weightedTotal)),
           evaluatedAt: new Date().toISOString(),
@@ -1191,9 +1497,7 @@ export const useStore = create<FestraStore>()(
           judgeScores: [
             newScore,
             ...prev.judgeScores.filter(
-              (s) =>
-                s.teamId !== scoreData.teamId ||
-                s.judgeName !== scoreData.judgeName
+              (s) => judgeScoreKey(s) !== judgeScoreKey(scoreData)
             ),
           ],
         }));
@@ -1207,6 +1511,9 @@ export const useStore = create<FestraStore>()(
           const nextFrozen = { ...state.frozenLeaderboardSnapshots };
           if (!finalized) {
             delete nextFrozen[eventId];
+          } else if (!nextFrozen[eventId]) {
+            const standings = buildEventStandings(eventId, state);
+            if (standings.length > 0) nextFrozen[eventId] = standings;
           }
           return {
             finalizedLeaderboards: {
@@ -1372,11 +1679,17 @@ export const useStore = create<FestraStore>()(
       },
       generateWinnerCertificatesFromLeaderboard: (eventId) => {
         const state = get();
-        const event = state.events.find((e) => e.id === eventId) || state.events[0];
-        const eventTitle = event?.title || "HackCampus 2026";
+        const event = state.events.find((e) => e.id === eventId);
+        const eventTitle = event?.title || "Campus Event";
+        // Lock first, so the certificates match the results everyone sees.
+        if (!state.finalizedLeaderboards[eventId]) {
+          get().toggleFinalizeLeaderboard(eventId, true);
+        }
+        const standings =
+          get().frozenLeaderboardSnapshots[eventId] || buildEventStandings(eventId, state);
         const winners = buildWinnerRecipientsFromLeaderboard(
           state.teams,
-          state.judgeScores,
+          standings,
           state.submissions,
           event,
           3
@@ -1392,10 +1705,6 @@ export const useStore = create<FestraStore>()(
           "winner"
         );
         set((prev) => ({
-          finalizedLeaderboards: {
-            ...prev.finalizedLeaderboards,
-            [eventId]: true,
-          },
           generatedCertificates: [
             // Keep participation certificates untouched when generating winner certificates!
             ...prev.generatedCertificates.filter(
@@ -1478,7 +1787,7 @@ export const useStore = create<FestraStore>()(
           ? get().checkpoints.find((c) => c.id === data.id)
           : undefined;
         const cp: EventCheckpoint = {
-          id: existing?.id || `cp-${data.eventId}-${Date.now()}`,
+          id: existing?.id || newId("cp"),
           eventId: data.eventId,
           name: data.name.trim(),
           type: data.type,
@@ -1594,38 +1903,31 @@ export const useStore = create<FestraStore>()(
       },
       offlineWorkspaceOps: [],
       enqueueOfflineWorkspaceOp: (payload) => {
-        set((state) => ({
-          offlineWorkspaceOps: [...state.offlineWorkspaceOps.slice(-199), payload],
-        }));
+        const change = payload._op ? payload : { ...payload, _op: newId("op") };
+        set((state) => ({ offlineWorkspaceOps: [...state.offlineWorkspaceOps, change] }));
       },
-      syncOfflineWorkspaceOps: async () => {
-        const pending = [...get().offlineWorkspaceOps];
-        if (pending.length === 0 || !canSyncWithServer()) return 0;
-        if (typeof navigator !== "undefined" && navigator.onLine === false) return 0;
-
-        let synced = 0;
-        const remaining: Record<string, unknown>[] = [];
-        for (let i = 0; i < pending.length; i++) {
-          try {
-            const res = await fetch("/api/workspace", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(pending[i]),
-            });
-            if (res.ok || res.status < 500) {
-              synced++;
-            } else {
-              remaining.push(...pending.slice(i));
-              break;
-            }
-          } catch {
-            remaining.push(...pending.slice(i));
-            break;
-          }
+      syncOfflineWorkspaceOps: () => {
+        if (!canSyncWithServer() || isOffline()) return Promise.resolve(0);
+        // Changes queued by an older app version have no id yet.
+        if (get().offlineWorkspaceOps.some((c) => !c._op)) {
+          set((state) => ({
+            offlineWorkspaceOps: state.offlineWorkspaceOps.map((c) =>
+              c._op ? c : { ...c, _op: newId("op") }
+            ),
+          }));
         }
-        set({ offlineWorkspaceOps: remaining });
-        return synced;
+        if (!draining) {
+          draining = drainQueue().finally(() => {
+            draining = null;
+          });
+        }
+        return draining;
       },
+
+      syncNotice: null,
+      dismissSyncNotice: () => set({ syncNotice: null }),
+      studentTeamIds: [],
+      openTeams: [],
 
       judgeAssignments: [],
       coiEnabledByEvent: {},
@@ -1670,7 +1972,7 @@ export const useStore = create<FestraStore>()(
       mentorTickets: [],
       createMentorTicket: ({ eventId, teamId, teamName, tableLocation, topicTag, description }) => {
         const ticket: MentorTicket = {
-          id: `mt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: newId("mt"),
           eventId,
           teamId,
           teamName,
@@ -1683,7 +1985,14 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           mentorTickets: [ticket, ...state.mentorTickets],
         }));
-        syncToServer({ action: "createMentorTicket", ticket });
+        syncToServer(
+          {
+            action: "createMentorTicket",
+            ticket,
+            ticketId: get().teams.find((t) => t.id === teamId)?.ticketId,
+          },
+          true
+        );
         return ticket;
       },
       claimMentorTicket: (ticketId, mentorId, mentorName) => {
@@ -1733,7 +2042,7 @@ export const useStore = create<FestraStore>()(
             p.email.toLowerCase() === data.email.trim().toLowerCase()
         );
         const profile: MatchmakingProfile = {
-          id: existing?.id || data.id || `mm-${Date.now()}`,
+          id: existing?.id || data.id || newId("mm"),
           eventId: data.eventId,
           participantId: data.participantId,
           name: data.name.trim(),
@@ -1749,13 +2058,13 @@ export const useStore = create<FestraStore>()(
             ? state.matchmakingProfiles.map((p) => (p.id === existing.id ? profile : p))
             : [profile, ...state.matchmakingProfiles],
         }));
-        syncToServer({ action: "upsertMatchmakingProfile", profile });
+        syncToServer({ action: "upsertMatchmakingProfile", profile }, true);
         return profile;
       },
       sendTeamJoinRequest: (reqData) => {
         const req: TeamJoinRequest = {
           ...reqData,
-          id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: newId("req"),
           status: "PENDING",
           createdAt: new Date().toISOString(),
         };
@@ -1771,7 +2080,7 @@ export const useStore = create<FestraStore>()(
             ),
           ],
         }));
-        syncToServer({ action: "createJoinRequest", joinRequest: req });
+        syncToServer({ action: "createJoinRequest", joinRequest: req }, true);
         return req;
       },
       respondTeamJoinRequest: (requestId, status) => {
@@ -1818,7 +2127,16 @@ export const useStore = create<FestraStore>()(
           }));
         }
 
-        syncToServer({ action: "respondJoinRequest", requestId, requestStatus: status });
+        syncToServer(
+          {
+            action: "respondJoinRequest",
+            requestId,
+            requestStatus: status,
+            teamId: target.teamId,
+            ticketId: state.teams.find((t) => t.id === target.teamId)?.ticketId,
+          },
+          true
+        );
         return { ok: true };
       },
 
@@ -1829,7 +2147,7 @@ export const useStore = create<FestraStore>()(
           ? get().sponsorBounties.find((b) => b.id === data.id)
           : undefined;
         const bounty: SponsorBounty = {
-          id: existing?.id || `bounty-${Date.now()}`,
+          id: existing?.id || newId("bounty"),
           eventId: data.eventId,
           sponsorName: data.sponsorName.trim(),
           bountyTitle: data.bountyTitle.trim(),
@@ -1856,13 +2174,17 @@ export const useStore = create<FestraStore>()(
       broadcastEventAlert: (data) => {
         const alert: EventAlert = {
           ...data,
-          id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: newId("alert"),
           createdAt: new Date().toISOString(),
         };
         set((state) => ({
           eventAlerts: [alert, ...state.eventAlerts],
         }));
-        void dispatchEventAlert(alert);
+        void dispatchEventAlert(alert).then((result) => {
+          if (result.ok) return;
+          set((state) => ({ eventAlerts: state.eventAlerts.filter((a) => a.id !== alert.id) }));
+          notify("refused", result.note || "The alert was not sent. Please try again.");
+        });
         return alert;
       },
 
@@ -1884,6 +2206,9 @@ export const useStore = create<FestraStore>()(
           mentorTickets: [],
           matchmakingProfiles: [],
           teamJoinRequests: [],
+          studentTeamIds: [],
+          openTeams: [],
+          syncNotice: null,
           sponsorBounties: [],
           eventAlerts: [],
           selectedEventId: "",
@@ -1897,9 +2222,29 @@ export const useStore = create<FestraStore>()(
       },
       mergeServerWorkspace: (data, mode) => {
         set((state) => {
+          const pending = collectPendingIds(state.offlineWorkspaceOps as QueuedChange[]);
+          const isPending = (key: string) => pending.has(key);
+          const byId = (item: { id: string }) => item.id;
+
           if (mode === "portal") {
+            // The public list has no owner. Keep what this device knows about its own events.
+            const local = new Map(state.events.map((e) => [e.id, e]));
+            const incoming = (data.events || []).map((e) => ({
+              ...e,
+              ownerId: local.get(e.id)?.ownerId,
+            }));
             return {
-              events: Array.isArray(data.events) ? data.events : state.events,
+              ...(Array.isArray(data.events)
+                ? {
+                    events: combineWithServer(
+                      incoming,
+                      state.events,
+                      byId,
+                      () => false,
+                      isPending
+                    ),
+                  }
+                : {}),
               ...(Array.isArray(data.sponsorBounties)
                 ? { sponsorBounties: data.sponsorBounties }
                 : {}),
@@ -1907,71 +2252,151 @@ export const useStore = create<FestraStore>()(
             };
           }
 
-          const mergeById = <T extends { id: string }>(
-            serverItems: T[] | undefined,
-            localItems: T[]
-          ): T[] => {
-            const map = new Map<string, T>();
-            for (const item of localItems) map.set(item.id, item);
-            for (const item of serverItems || []) map.set(item.id, item);
-            return Array.from(map.values());
+          const user = state.currentUser;
+          const mayRemove = Boolean(user) && reconciledFor === user?.id;
+          const owned = new Set(getOrganizerEvents(state.events, user).map((e) => e.id));
+          for (const e of data.events || []) owned.add(e.id);
+
+          // Until this device has offered its own records, or for events of someone
+          // else, a record missing on the server stays.
+          const combine = <T extends { eventId: string }>(
+            server: T[] | undefined,
+            local: T[],
+            key: (item: T) => string
+          ): T[] =>
+            server
+              ? combineWithServer(
+                  server,
+                  local,
+                  key,
+                  (item) => !mayRemove || !owned.has(item.eventId),
+                  isPending
+                )
+              : local;
+
+          const localEvents = new Map(state.events.map((e) => [e.id, e]));
+          const serverEvents = (data.events || []).map((srv) => {
+            const loc = localEvents.get(srv.id);
+            const localIsNewer =
+              !mayRemove && loc?.updatedAt && loc.updatedAt > (srv.updatedAt || "");
+            return localIsNewer ? loc : srv;
+          });
+          const events = data.events
+            ? combineWithServer(
+                serverEvents,
+                state.events,
+                byId,
+                (e) => !mayRemove || !owned.has(e.id),
+                isPending
+              )
+            : state.events;
+
+          const flags = <T,>(
+            server: Record<string, T> | undefined,
+            local: Record<string, T>,
+            action: string
+          ): Record<string, T> => {
+            if (!server) return local;
+            const next: Record<string, T> = {};
+            for (const [id, value] of Object.entries(local)) {
+              if (!mayRemove || !owned.has(id) || isPending(`${action}:${id}`)) next[id] = value;
+            }
+            for (const [id, value] of Object.entries(server)) {
+              if (!isPending(`${action}:${id}`)) next[id] = value;
+            }
+            return next;
           };
 
-          const eventMap = new Map<string, Event>();
-          for (const item of state.events) eventMap.set(item.id, item);
-          for (const srv of data.events || []) {
-            const loc = eventMap.get(srv.id);
-            if (
-              !loc ||
-              !loc.updatedAt ||
-              (srv.updatedAt && srv.updatedAt >= loc.updatedAt)
-            ) {
-              eventMap.set(srv.id, srv);
-            }
-          }
-          const mergedEvents = Array.from(eventMap.values());
-          const mergedTeams = mergeById(data.teams, state.teams);
-          const mergedSubs = mergeById(data.submissions, state.submissions);
-          const mergedRubrics = mergeById(data.rubrics, state.rubrics);
-          const mergedScores = mergeById(data.judgeScores, state.judgeScores);
-
+          const checkpoints = combine(data.checkpoints, state.checkpoints, byId);
+          const pendingAssignments = (a: JudgeAssignment) =>
+            isPending(`upsertJudgeAssignment:${a.eventId}`);
           return {
-            events: mergedEvents,
-            teams: mergedTeams,
-            submissions: mergedSubs,
-            rubrics: mergedRubrics,
-            judgeScores: mergedScores,
-            checkpoints: mergeById(data.checkpoints, state.checkpoints),
-            checkpointScans: deduplicateAndMergeCheckpointScans(
+            events,
+            teams: combine(data.teams, state.teams, byId),
+            submissions: combine(data.submissions, state.submissions, byId),
+            rubrics: combine(data.rubrics, state.rubrics, byId),
+            judgeScores: combine(data.judgeScores, state.judgeScores, byId),
+            checkpoints,
+            checkpointScans: combine(
+              data.checkpointScans,
               state.checkpointScans,
-              data.checkpointScans || [],
-              mergeById(data.checkpoints, state.checkpoints)
-            ).merged,
-            judgeAssignments: mergeById(data.judgeAssignments, state.judgeAssignments),
-            ...(data.coiEnabledByEvent
-              ? {
-                  coiEnabledByEvent: {
-                    ...state.coiEnabledByEvent,
-                    ...data.coiEnabledByEvent,
-                  },
-                }
-              : {}),
-            mentorTickets: mergeById(data.mentorTickets, state.mentorTickets),
-            sponsorBounties: mergeById(data.sponsorBounties, state.sponsorBounties),
-            eventAlerts: mergeById(data.eventAlerts, state.eventAlerts),
-            ...(data.finalizedLeaderboards
-              ? {
-                  finalizedLeaderboards: {
-                    ...state.finalizedLeaderboards,
-                    ...data.finalizedLeaderboards,
-                  },
-                }
-              : {}),
-            ...(Array.isArray((data as { volunteers?: Array<Omit<OrganizerAccount, "password">> }).volunteers)
-              ? {
-                  volunteers: (data as { volunteers: Array<Omit<OrganizerAccount, "password">> }).volunteers,
-                }
-              : {}),
+              (s) => s.clientScanId
+            ).concat(
+              state.checkpointScans.filter(
+                (s) =>
+                  mayRemove &&
+                  state.offlineScanQueue.some((q) => q.clientScanId === s.clientScanId) &&
+                  !data.checkpointScans?.some((d) => d.clientScanId === s.clientScanId)
+              )
+            ),
+            judgeAssignments: data.judgeAssignments
+              ? [
+                  ...state.judgeAssignments.filter(pendingAssignments),
+                  ...combine(
+                    data.judgeAssignments.filter((a) => !pendingAssignments(a)),
+                    state.judgeAssignments.filter((a) => !pendingAssignments(a)),
+                    byId
+                  ),
+                ]
+              : state.judgeAssignments,
+            coiEnabledByEvent: flags(
+              data.coiEnabledByEvent,
+              state.coiEnabledByEvent,
+              "upsertJudgeAssignment"
+            ),
+            mentorTickets: combine(data.mentorTickets, state.mentorTickets, byId),
+            matchmakingProfiles: combine(
+              data.matchmakingProfiles,
+              state.matchmakingProfiles,
+              byId
+            ),
+            teamJoinRequests: combine(data.teamJoinRequests, state.teamJoinRequests, byId),
+            sponsorBounties: combine(data.sponsorBounties, state.sponsorBounties, byId),
+            eventAlerts: combine(data.eventAlerts, state.eventAlerts, byId),
+            finalizedLeaderboards: flags(
+              data.finalizedLeaderboards,
+              state.finalizedLeaderboards,
+              "finalizeLeaderboard"
+            ),
+            frozenLeaderboardSnapshots: flags(
+              data.frozenLeaderboards,
+              state.frozenLeaderboardSnapshots,
+              "finalizeLeaderboard"
+            ),
+            ...(Array.isArray(data.volunteers) ? { volunteers: data.volunteers } : {}),
+          };
+        });
+      },
+      mergeStudentWorkspace: (data) => {
+        set((state) => {
+          const pending = collectPendingIds(state.offlineWorkspaceOps as QueuedChange[]);
+          const isPending = (key: string) => pending.has(key);
+          const mine = new Set((data.teams || []).map((t) => t.id));
+          const byId = (item: { id: string }) => item.id;
+          // Records of the student's squads follow the server. Everything else stays.
+          const ofSquads = <T extends { id: string; teamId: string }>(
+            server: T[] | undefined,
+            local: T[]
+          ): T[] =>
+            server
+              ? combineWithServer(server, local, byId, (i) => !mine.has(i.teamId), isPending)
+              : local;
+          return {
+            teams: combineWithServer(data.teams || [], state.teams, byId, () => true, isPending),
+            studentTeamIds: Array.from(new Set([...state.studentTeamIds, ...Array.from(mine)])),
+            submissions: ofSquads(data.submissions, state.submissions),
+            mentorTickets: ofSquads(data.mentorTickets, state.mentorTickets),
+            teamJoinRequests: ofSquads(data.teamJoinRequests, state.teamJoinRequests),
+            matchmakingProfiles: data.matchmakingProfiles
+              ? combineWithServer(
+                  data.matchmakingProfiles,
+                  state.matchmakingProfiles,
+                  byId,
+                  () => false,
+                  isPending
+                )
+              : state.matchmakingProfiles,
+            openTeams: data.openTeams || state.openTeams,
           };
         });
       },
@@ -2000,6 +2425,7 @@ export const useStore = create<FestraStore>()(
           checkpointScans: state.checkpointScans,
           offlineScanQueue: state.offlineScanQueue,
           offlineWorkspaceOps: state.offlineWorkspaceOps,
+          studentTeamIds: state.studentTeamIds,
           judgeAssignments: state.judgeAssignments,
           coiEnabledByEvent: state.coiEnabledByEvent,
           mentorTickets: state.mentorTickets,
@@ -2027,9 +2453,19 @@ export const useStore = create<FestraStore>()(
             )
           : persisted.generatedCertificates || currentState.generatedCertificates;
 
+        // Data saved by an older version: squads registered by a student on this device.
+        const studentTeamIds =
+          persisted.studentTeamIds ||
+          (persisted.currentUser
+            ? []
+            : (persisted.teams || [])
+                .filter((t) => t.registrationSource === "portal")
+                .map((t) => t.id));
+
         return {
           ...currentState,
           ...persisted,
+          studentTeamIds,
           viewMode: currentState.viewMode,
           activeSection: currentState.activeSection,
           certConfig: mergedCertConfig,

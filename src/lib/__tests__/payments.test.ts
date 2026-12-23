@@ -9,9 +9,13 @@ import {
 } from "../payments";
 import { POST as checkoutPost } from "@/app/api/payments/checkout/route";
 import { POST as verifyPost } from "@/app/api/payments/verify/route";
+import { resetServerWorkspace } from "../serverStore";
+import { makeOrganizer } from "./support/api";
 
 describe("Razorpay Billing & Signature Verification", () => {
   afterEach(() => {
+    resetServerWorkspace();
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
@@ -58,7 +62,18 @@ describe("Razorpay Billing & Signature Verification", () => {
   });
 
   it("verifies valid Razorpay signatures in /api/payments/verify and rejects tampered ones", async () => {
+    vi.stubEnv("RAZORPAY_KEY_ID", "key_for_unit_test");
     vi.stubEnv("RAZORPAY_KEY_SECRET", "live_secret_for_unit_test");
+    const organizer = await makeOrganizer("buyer@nitt.edu");
+    const headers = { "Content-Type": "application/json", cookie: organizer.cookie };
+    // What Razorpay says about the order: a paid "pro" plan for this organizer.
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        id: "order_RzpLive1001",
+        amount: PLAN_CATALOG.pro.amountPaise,
+        notes: { plan: "pro", organizerId: organizer.id },
+      })
+    );
 
     const orderId = "order_RzpLive1001";
     const paymentId = "pay_RzpLive9001";
@@ -69,7 +84,7 @@ describe("Razorpay Billing & Signature Verification", () => {
 
     const goodReq = new Request("http://localhost:3001/api/payments/verify", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         plan: "pro",
         razorpayOrderId: orderId,
@@ -86,7 +101,7 @@ describe("Razorpay Billing & Signature Verification", () => {
 
     const badReq = new Request("http://localhost:3001/api/payments/verify", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         plan: "pro",
         razorpayOrderId: orderId,
@@ -97,6 +112,25 @@ describe("Razorpay Billing & Signature Verification", () => {
 
     const badRes = await verifyPost(badReq);
     expect(badRes.status).toBe(401);
+
+    // A real payment for a cheaper plan, or by someone else, does not unlock this plan.
+    const claim = (plan: string, cookie: string) =>
+      verifyPost(
+        new Request("http://localhost:3001/api/payments/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie },
+          body: JSON.stringify({
+            plan,
+            razorpayOrderId: orderId,
+            razorpayPaymentId: paymentId,
+            razorpaySignature: validSig,
+          }),
+        })
+      );
+    const other = await makeOrganizer("other@nitt.edu");
+    expect((await claim("enterprise", organizer.cookie)).status).toBe(403);
+    expect((await claim("pro", other.cookie)).status).toBe(403);
+    expect((await claim("pro", "none=1")).status).toBe(401);
   });
 
   it("fails closed in production checkout/verify when Razorpay keys are not configured", async () => {
@@ -122,6 +156,9 @@ describe("Razorpay Billing & Signature Verification", () => {
   });
 
   it("allows sandbox test checkout in production only when FESTRA_ALLOW_TEST_CHECKOUT=true", async () => {
+    vi.stubEnv("FESTRA_SIGNING_SECRET", "signing_secret_for_unit_test");
+    const organizer = await makeOrganizer("buyer@nitt.edu");
+    const headers = { "Content-Type": "application/json", cookie: organizer.cookie };
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("RAZORPAY_KEY_ID", "");
     vi.stubEnv("RAZORPAY_KEY_SECRET", "");
@@ -129,7 +166,7 @@ describe("Razorpay Billing & Signature Verification", () => {
 
     const checkoutReq = new Request("http://localhost:3001/api/payments/checkout", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ plan: "pro" }),
     });
     const checkoutRes = await checkoutPost(checkoutReq);
@@ -141,7 +178,7 @@ describe("Razorpay Billing & Signature Verification", () => {
 
     const verifyReq = new Request("http://localhost:3001/api/payments/verify", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         plan: "pro",
         razorpayOrderId: checkoutData.orderId,

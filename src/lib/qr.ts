@@ -5,8 +5,9 @@ const TICKET_SIGNING_SALT =
   process.env.NEXT_PUBLIC_QR_SIGNING_SECRET || "festra-offline-gate-v1-2026";
 
 /**
- * Computes a compact 8-character deterministic offline signature for QR payloads.
- * Note: For production server-backed deployments, pair with server-side Ed25519/HMAC-SHA256 secrets.
+ * An 8-character check code that catches damaged or mistyped QR codes offline.
+ * It is not proof: browsers know the salt. The proof is the random pass number,
+ * which gate devices compare with the roster they downloaded.
  */
 export function signOfflinePayload(input: string, salt: string = TICKET_SIGNING_SALT): string {
   let h1 = 0x811c9dc5;
@@ -161,8 +162,9 @@ export function evaluateGateScan(
 
   const matchedTeam = teams.find(
     (t) =>
-      (parsed.teamId && t.id === parsed.teamId) ||
-      (parsed.ticketId && t.ticketId.toUpperCase() === parsed.ticketId.toUpperCase())
+      // The pass number is the secret, so it must always match. The team id alone is not proof.
+      t.ticketId.toUpperCase() === (parsed.ticketId || "").toUpperCase() &&
+      (!parsed.teamId || t.id === parsed.teamId)
   );
 
   if (!matchedTeam) {

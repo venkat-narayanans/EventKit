@@ -5,6 +5,7 @@ import type {
   QueuedOfflineScan,
   RegisteredTeam,
 } from "@/types";
+import { newId } from "./ids";
 import { verifyTicketQrPayload } from "./qr";
 
 export const CHECKPOINT_TYPE_LABELS: Record<CheckpointType, string> = {
@@ -107,7 +108,7 @@ export function evaluateCheckpointScan(params: {
 
   const matched = teams.find((team) => {
     if (team.eventId !== checkpoint.eventId) return false;
-    if (parsed.teamId && team.id === parsed.teamId) return true;
+    if (parsed.teamId && team.id !== parsed.teamId) return false;
     return team.ticketId.toUpperCase() === (parsed.ticketId || "").toUpperCase();
   });
 
@@ -152,7 +153,7 @@ export function evaluateCheckpointScan(params: {
   }
 
   const scanRecord: CheckpointScan = {
-    id: `cscan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: newId("cscan"),
     checkpointId: checkpoint.id,
     eventId: checkpoint.eventId,
     teamId: matched.id,

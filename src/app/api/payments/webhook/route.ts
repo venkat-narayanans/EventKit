@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
-import { PlanTier, verifyRazorpaySignature } from "@/lib/payments";
-import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
+import { errorResponse } from "@/lib/apiSession";
 import {
-  ensureServerWorkspaceHydrated,
-  flushServerWorkspaceToRemote,
+  fetchRazorpayOrder,
+  readPaidOrder,
+  verifyRazorpaySignature,
+  type RazorpayOrder,
+} from "@/lib/payments";
+import { auditSecurityEvent } from "@/lib/serverSecurity";
+import {
+  runWorkspaceTransaction,
   verifyServerOrganizerSubscription,
 } from "@/lib/serverStore";
 
@@ -40,17 +45,13 @@ export async function POST(request: Request) {
     const event = JSON.parse(rawBody) as {
       event?: string;
       payload?: {
+        order?: { entity?: RazorpayOrder };
         payment?: {
           entity?: {
             id?: string;
             order_id?: string;
             amount?: number;
             status?: string;
-            notes?: {
-              email?: string;
-              plan?: PlanTier;
-              organizerId?: string;
-            };
           };
         };
       };
@@ -60,21 +61,30 @@ export async function POST(request: Request) {
     const isPaidEvent =
       event.event === "payment.captured" || event.event === "order.paid";
     if (isPaidEvent && paymentEntity?.id && paymentEntity?.order_id) {
-      const notes = paymentEntity.notes || {};
-      if (notes.email || notes.organizerId) {
-        await ensureServerWorkspaceHydrated();
-        verifyServerOrganizerSubscription({
-          organizerId: notes.organizerId,
-          email: notes.email,
-          plan: notes.plan,
-          orderId: paymentEntity.order_id,
-          paymentId: paymentEntity.id,
-        });
-        await flushServerWorkspaceToRemote();
+      // Notes on the payment can be set in the buyer's browser. Notes on the order cannot.
+      const order =
+        event.payload?.order?.entity || (await fetchRazorpayOrder(paymentEntity.order_id));
+      const paid = readPaidOrder(order);
+      if (!order) {
+        // Razorpay sends the event again later when the answer is an error.
+        return NextResponse.json({ ok: false, error: "Order lookup failed" }, { status: 503 });
+      }
+      if (paid && order.id === paymentEntity.order_id) {
+        const { id: paymentId, order_id: orderId } = paymentEntity;
+        const saved = await runWorkspaceTransaction(() =>
+          verifyServerOrganizerSubscription({
+            organizerId: paid.organizerId,
+            plan: paid.plan,
+            orderId,
+            paymentId,
+          })
+        );
         auditSecurityEvent("webhook_payment_captured", {
-          email: maskEmail(notes.email),
-          event: event.event,
+          organizerId: paid.organizerId,
+          saved: Boolean(saved),
         });
+      } else {
+        auditSecurityEvent("webhook_payment_unmatched", { orderId: paymentEntity.order_id });
       }
     }
 
@@ -83,10 +93,7 @@ export async function POST(request: Request) {
       receivedEvent: event.event || "unknown",
       paymentId: paymentEntity?.id || null,
     });
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "Malformed webhook JSON" },
-      { status: 400 }
-    );
+  } catch (error) {
+    return errorResponse(error, "Malformed webhook JSON");
   }
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { useStore, getNormalizedTeamMembers } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { MATCHMAKING_SKILL_TAGS, MENTOR_TOPIC_TAGS } from "@/lib/matchmaking";
-import type { Event, RegisteredTeam } from "@/types";
+import type { Event, OpenTeamSummary, RegisteredTeam } from "@/types";
 import {
   Bell,
   Building2,
@@ -18,6 +18,8 @@ import {
 interface StudentCommunityHubProps {
   event: Event;
   enrolledTeams: RegisteredTeam[];
+  isSignedIn: boolean;
+  onSignIn: () => void;
   defaultName?: string;
   defaultEmail?: string;
   defaultCollege?: string;
@@ -26,12 +28,14 @@ interface StudentCommunityHubProps {
 export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
   event,
   enrolledTeams,
+  isSignedIn,
+  onSignIn,
   defaultName = "",
   defaultEmail = "",
   defaultCollege = "",
 }) => {
   const {
-    teams,
+    openTeams,
     mentorTickets,
     createMentorTicket,
     matchmakingProfiles,
@@ -66,7 +70,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
   const eventTickets = useMemo(() => {
     const teamIds = new Set(enrolledTeams.map((t) => t.id));
     return mentorTickets.filter(
-      (t) => t.eventId === event.id && (enrolledTeams.length === 0 || teamIds.has(t.teamId))
+      (t) => t.eventId === event.id && teamIds.has(t.teamId)
     );
   }, [mentorTickets, event.id, enrolledTeams]);
 
@@ -78,15 +82,10 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
     [matchmakingProfiles, event.id]
   );
 
-  const teamsWithOpenSlots = useMemo(
-    () =>
-      teams.filter(
-        (t) =>
-          t.eventId === event.id &&
-          getNormalizedTeamMembers(t).length < Math.max(1, event.teamSizeMax || 4)
-      ),
-    [teams, event.id, event.teamSizeMax]
-  );
+  const teamsWithOpenSlots = useMemo(() => {
+    const myIds = new Set(enrolledTeams.map((t) => t.id));
+    return openTeams.filter((t) => t.eventId === event.id && !myIds.has(t.id));
+  }, [openTeams, event.id, enrolledTeams]);
 
   const incomingRequests = useMemo(() => {
     const myIds = new Set(enrolledTeams.map((t) => t.id));
@@ -122,6 +121,10 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSignedIn) {
+      onSignIn();
+      return;
+    }
     if (!soloName.trim() || !soloEmail.trim()) return;
     upsertMatchmakingProfile({
       eventId: event.id,
@@ -136,7 +139,11 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
     setTimeout(() => setRequestToast(null), 2500);
   };
 
-  const handleRequestJoin = (team: RegisteredTeam) => {
+  const handleRequestJoin = (team: OpenTeamSummary) => {
+    if (!isSignedIn) {
+      onSignIn();
+      return;
+    }
     if (!soloName.trim() || !soloEmail.trim()) {
       setJoinError("Enter your name & email above before sending a join request.");
       return;
@@ -437,7 +444,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               type="submit"
               className="rounded-xl bg-[#0B1120] px-4 py-2 font-bold text-white hover:bg-blue-700 transition shrink-0"
             >
-              Publish Card
+              {isSignedIn ? "Publish Card" : "Sign In to Publish"}
             </button>
           </div>
         </form>
@@ -449,16 +456,17 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               Squads With Open Slots ({teamsWithOpenSlots.length})
             </div>
             {teamsWithOpenSlots.length === 0 ? (
-              <p className="text-slate-400 italic">No open squads yet.</p>
+              <p className="text-slate-400 italic">
+                {isSignedIn ? "No open squads yet." : "Sign in to see squads with free places."}
+              </p>
             ) : (
               teamsWithOpenSlots.map((tm) => {
-                const count = getNormalizedTeamMembers(tm).length;
                 return (
                   <div key={tm.id} className="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 truncate">{tm.teamName}</div>
                       <div className="text-slate-500 tabular-nums">
-                        {count} / {event.teamSizeMax} members &middot; {tm.collegeName}
+                        {tm.memberCount} / {event.teamSizeMax} members &middot; {tm.collegeName}
                       </div>
                     </div>
                     <button

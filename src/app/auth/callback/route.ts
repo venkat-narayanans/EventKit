@@ -1,103 +1,70 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getGoogleUser } from "@/lib/supabase/googleUser";
 import {
-  ensureServerWorkspaceHydrated,
-  flushServerWorkspaceToRemote,
+  runWorkspaceTransaction,
   upsertOAuthServerOrganizer,
   upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
-import {
-  auditSecurityEvent,
-  getSessionCookieOptions,
-  maskEmail,
-  SESSION_COOKIE_NAME,
-  signSessionToken,
-} from "@/lib/serverSecurity";
+import { auditSecurityEvent, maskEmail, setSessionCookies } from "@/lib/serverSecurity";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const roleParam = searchParams.get("role") === "participant" ? "participant" : "organizer";
-  const planParam = searchParams.get("plan");
-  const plan: "single" | "pro" | "enterprise" =
-    planParam === "single" || planParam === "enterprise" ? planParam : "pro";
+  const role = searchParams.get("role") === "participant" ? "participant" : "organizer";
   const oauthError = searchParams.get("error_description") || searchParams.get("error");
 
-  if (oauthError) {
+  const fail = (message: string) => {
     const failUrl = new URL("/", origin);
-    failUrl.searchParams.set("auth_error", oauthError);
+    failUrl.searchParams.set("auth_error", message);
     return NextResponse.redirect(failUrl);
-  }
+  };
+  if (oauthError) return fail(oauthError);
 
-  const supabase = createSupabaseServerClient();
-  if (!supabase || !code) {
-    const failUrl = new URL("/", origin);
-    failUrl.searchParams.set("auth_error", "Missing authentication code or Supabase session.");
-    return NextResponse.redirect(failUrl);
-  }
+  const supabase = await createSupabaseServerClient();
+  if (!supabase || !code) return fail("Missing authentication code or Supabase session.");
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) {
-    const failUrl = new URL("/", origin);
-    failUrl.searchParams.set("auth_error", error.message || "Google authentication failed.");
-    return NextResponse.redirect(failUrl);
+  if (error) return fail(error.message || "Google authentication failed.");
+
+  const user = await getGoogleUser();
+  if (!user) return fail("Google did not confirm your email address. Please try again.");
+
+  const meta = user.metadata;
+  const name = meta.full_name || meta.name || user.email.split("@")[0];
+  let account: { id: string; email: string; active?: boolean };
+  try {
+    account = await runWorkspaceTransaction(() =>
+      role === "participant"
+        ? upsertOAuthServerParticipant({
+            email: user.email,
+            name,
+            college: meta.institution || meta.college,
+            supabaseUserId: user.id,
+          }).participant
+        : upsertOAuthServerOrganizer({
+            email: user.email,
+            name,
+            institution: meta.institution,
+            supabaseUserId: user.id,
+            authProvider: "google",
+          })
+    );
+  } catch {
+    return fail("We could not reach the database. Please try signing in again.");
   }
-
-  const { data: userRes } = await supabase.auth.getUser();
-  const user = userRes?.user;
-
-  let sessionToken: string | null = null;
-
-  if (user?.email) {
-    await ensureServerWorkspaceHydrated();
-    const meta = (user.user_metadata || {}) as Record<string, string | undefined>;
-    const fullName = meta.full_name || meta.name || user.email.split("@")[0];
-
-    if (roleParam === "participant") {
-      const ws = upsertOAuthServerParticipant({
-        email: user.email,
-        name: fullName,
-        college: meta.institution || meta.college,
-        supabaseUserId: user.id,
-      });
-      sessionToken = signSessionToken({
-        userId: ws.participant.id,
-        email: ws.participant.email,
-        role: "participant",
-      });
-    } else {
-      const org = upsertOAuthServerOrganizer({
-        email: user.email,
-        name: fullName,
-        institution: meta.institution,
-        plan,
-        supabaseUserId: user.id,
-        authProvider: "google",
-      });
-      sessionToken = signSessionToken({
-        userId: org.id,
-        email: org.email,
-        role: "organizer",
-      });
-    }
-    await flushServerWorkspaceToRemote();
-    auditSecurityEvent("google_oauth_callback", {
-      role: roleParam,
-      email: maskEmail(user.email),
-    });
+  if (account.active === false) {
+    return fail("This volunteer account has been deactivated by the organizer.");
   }
+  auditSecurityEvent("google_oauth_callback", { role, email: maskEmail(user.email) });
 
   const targetUrl = new URL("/", origin);
-  targetUrl.searchParams.set("view", roleParam === "participant" ? "portal" : "dashboard");
-  targetUrl.searchParams.set("oauth", roleParam);
-
+  targetUrl.searchParams.set("view", role === "participant" ? "portal" : "dashboard");
+  targetUrl.searchParams.set("oauth", role);
   const response = NextResponse.redirect(targetUrl);
   response.headers.set("Cache-Control", "no-store, max-age=0");
-  response.cookies.set("festra_auth_role", roleParam, getSessionCookieOptions());
-  if (sessionToken) {
-    response.cookies.set(SESSION_COOKIE_NAME, sessionToken, getSessionCookieOptions());
-  }
+  setSessionCookies(response, { userId: account.id, email: account.email, role });
   return response;
 }

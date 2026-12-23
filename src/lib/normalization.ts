@@ -118,7 +118,12 @@ export function aggregateTeamRankings(evaluations: JudgeEvaluation[]): Array<{
   }));
 
   // Sort descending by normalized score (or raw score if equal)
-  results.sort((a, b) => b.averageNormalizedScore - a.averageNormalizedScore);
+  results.sort(
+    (a, b) =>
+      b.averageNormalizedScore - a.averageNormalizedScore ||
+      b.averageRawScore - a.averageRawScore ||
+      a.teamName.localeCompare(b.teamName)
+  );
 
   // Assign ranks
   results.forEach((item, index) => {

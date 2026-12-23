@@ -10,15 +10,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomePage({
+export default async function HomePage({
   searchParams,
 }: {
-  searchParams?: { view?: string; event?: string };
+  searchParams?: Promise<{ view?: string; event?: string }>;
 }) {
+  const query = await searchParams;
   return (
     <HomeClient
-      initialView={searchParams?.view}
-      initialEventId={searchParams?.event}
+      initialView={query?.view}
+      initialEventId={query?.event}
     />
   );
 }

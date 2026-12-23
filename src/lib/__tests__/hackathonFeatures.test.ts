@@ -3,6 +3,7 @@ import { useStore } from "@/lib/store";
 import { resetServerWorkspace } from "@/lib/serverStore";
 import { POST as workspacePost } from "@/app/api/workspace/route";
 import { signSessionToken } from "@/lib/serverSecurity";
+import { makeEvent, makeOrganizer, send } from "./support/api";
 import {
   buildTicketQrPayload,
 } from "@/lib/qr";
@@ -464,12 +465,17 @@ describe("Hackathon Expansion Spec — Priorities 1 to 8", () => {
     const pastIso = new Date(Date.now() - 60_000).toISOString();
     expect(formatPhaseDeadlineCountdown(pastIso)?.isExpired).toBe(true);
 
+    resetServerWorkspace();
+    const organizer = await makeOrganizer("alerts@nitt.edu");
+    await send({ action: "upsertEvent", event: makeEvent("evt-1") }, organizer.cookie);
+
     const req = new Request("http://localhost:3000/api/alerts/dispatch", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         origin: "http://localhost:3000",
         host: "localhost:3000",
+        cookie: organizer.cookie,
       },
       body: JSON.stringify({
         alert: {

@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   useStore,
   fetchPortalEventsFromServer,
+  fetchStudentWorkspaceFromServer,
+  getMyTeams,
+  waitForRegistration,
   getEventPhases,
 } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
@@ -50,6 +53,8 @@ import {
 import { Phone, Notification, Badge } from "@/kit";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
+import { hasPassed } from "@/lib/eventTime";
+import { isValidEmail } from "@/lib/security";
 import { formatPhaseDeadlineCountdown } from "@/lib/appInstallAndAlerts";
 import { ParticipantAuthModal } from "./ParticipantAuthModal";
 import { PortalAppAndAlertsBar } from "./PortalAppAndAlertsBar";
@@ -58,15 +63,21 @@ import { StudentCommunityHub } from "./StudentCommunityHub";
 export const StudentPortal: React.FC = () => {
   const {
     events,
-    teams,
+    teams: allTeams,
+    studentTeamIds,
     submissions,
     eventAlerts,
     registerTeam,
     submitMilestone,
     currentParticipant,
-    setParticipantSession,
     logoutParticipant,
+    offlineWorkspaceOps,
   } = useStore();
+  // Never the whole roster: an organizer's data may be on this device too.
+  const teams = useMemo(
+    () => getMyTeams({ teams: allTeams, studentTeamIds, currentParticipant }),
+    [allTeams, studentTeamIds, currentParticipant]
+  );
 
   // State: selectedEventId is null when student is browsing the Events Catalog
   // When an event is clicked, selectedEventId is set to that event's id
@@ -88,13 +99,11 @@ export const StudentPortal: React.FC = () => {
     { id: "m2", name: "", email: "" },
   ]);
   const [utrNumber, setUtrNumber] = useState("");
-  const [issuedTicket, setIssuedTicket] = useState<{
-    id: string;
-    ticketId: string;
-    teamName: string;
-    leaderName: string;
-    collegeName: string;
-  } | null>(null);
+  const [issuedTeamId, setIssuedTeamId] = useState<string | null>(null);
+  // Read from the store, so the pass follows the server's number and payment status.
+  const issuedTicket = teams.find((t) => t.id === issuedTeamId) || null;
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [registerError, setRegisterError] = useState<string | null>(null);
   const [passModalData, setPassModalData] = useState<{
     team: RegisteredTeam;
     event?: Event;
@@ -108,7 +117,7 @@ export const StudentPortal: React.FC = () => {
   const handleRefreshEvents = useCallback(async (silent = false) => {
     if (!silent) setIsSyncingEvents(true);
     try {
-      await fetchPortalEventsFromServer();
+      await Promise.all([fetchPortalEventsFromServer(), fetchStudentWorkspaceFromServer()]);
     } finally {
       if (!silent) setIsSyncingEvents(false);
     }
@@ -171,7 +180,7 @@ export const StudentPortal: React.FC = () => {
   const [authModalTab, setAuthModalTab] = useState<"signup" | "login">("signup");
   const [activePhaseId, setActivePhaseId] = useState<string>("");
   const [selectedSubmitTeamId, setSelectedSubmitTeamId] = useState<string>("");
-  const [subTeamName, setSubTeamName] = useState("");
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [subGithub, setSubGithub] = useState("");
   const [subDemo, setSubDemo] = useState("");
   const [subDeck, setSubDeck] = useState("");
@@ -186,36 +195,8 @@ export const StudentPortal: React.FC = () => {
     setLeaderEmail((prev) => prev || currentParticipant.email);
     setCollegeName((prev) => prev || currentParticipant.college);
 
-    if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
-      return;
-    }
-
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch(
-          `/api/participants?participantId=${encodeURIComponent(
-            currentParticipant.id
-          )}&email=${encodeURIComponent(currentParticipant.email)}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok || cancelled) return;
-        const data = await res.json();
-        if (data?.ok && !cancelled) {
-          setParticipantSession(
-            currentParticipant,
-            data.teams || [],
-            data.submissions || []
-          );
-        }
-      } catch {
-        // Non-fatal
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [currentParticipant, setParticipantSession]);
+    void fetchStudentWorkspaceFromServer();
+  }, [currentParticipant]);
 
   // URL Query Sync + Browser Back/Forward Support (?view=portal&event=...&pass=...)
   const syncFromUrl = useCallback(() => {
@@ -223,7 +204,8 @@ export const StudentPortal: React.FC = () => {
     const p = new URLSearchParams(window.location.search);
     const eventParam = p.get("event");
     const passParam = p.get("pass");
-    const { events: storeEvents, teams: storeTeams } = useStore.getState();
+    const { events: storeEvents } = useStore.getState();
+    const storeTeams = getMyTeams(useStore.getState());
 
     if (eventParam && storeEvents.some((e) => e.id === eventParam)) {
       setSelectedEventId((prev) => (prev === eventParam ? prev : eventParam));
@@ -231,27 +213,15 @@ export const StudentPortal: React.FC = () => {
         const matched = storeTeams.find(
           (t) =>
             t.eventId === eventParam &&
-            t.ticketId.toUpperCase() === passParam.toUpperCase()
+            (t.id === passParam || t.ticketId.toUpperCase() === passParam.toUpperCase())
         );
-        if (matched) {
-          setIssuedTicket((prev) =>
-            prev?.ticketId === matched.ticketId
-              ? prev
-              : {
-                  id: matched.id,
-                  ticketId: matched.ticketId,
-                  teamName: matched.teamName,
-                  leaderName: matched.leaderName,
-                  collegeName: matched.collegeName,
-                }
-          );
-        }
+        if (matched) setIssuedTeamId(matched.id);
       } else {
-        setIssuedTicket((prev) => (prev === null ? prev : null));
+        setIssuedTeamId(null);
       }
     } else if (!eventParam) {
       setSelectedEventId((prev) => (prev === null ? prev : null));
-      setIssuedTicket((prev) => (prev === null ? prev : null));
+      setIssuedTeamId(null);
     }
   }, []);
 
@@ -298,14 +268,14 @@ export const StudentPortal: React.FC = () => {
 
   const handleSelectEvent = (eventId: string) => {
     setSelectedEventId(eventId);
-    setIssuedTicket(null);
+    setIssuedTeamId(null);
     pushAppUrl({ view: "portal", eventId });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleBackToCatalog = () => {
     setSelectedEventId(null);
-    setIssuedTicket(null);
+    setIssuedTeamId(null);
     pushAppUrl({ view: "portal" });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -351,9 +321,16 @@ export const StudentPortal: React.FC = () => {
     setTeammates(updated);
   };
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentEvent || !teamName.trim() || !leaderEmail.trim()) return;
+    if (!currentEvent || isRegistering || !teamName.trim() || !leaderEmail.trim()) return;
+    const named = teammates.filter((tm) => tm.name.trim());
+    if (named.some((tm) => tm.email.trim() && !isValidEmail(tm.email.trim()))) {
+      setRegisterError("One of the teammate emails is not valid.");
+      return;
+    }
+    setRegisterError(null);
+    setIsRegistering(true);
 
     const members: TeamMember[] = [
       {
@@ -370,7 +347,7 @@ export const StudentPortal: React.FC = () => {
         members.push({
           id: tm.id || `m${idx + 2}`,
           name: tm.name.trim(),
-          email: tm.email.trim() || `member${idx + 2}@college.edu`,
+          email: tm.email.trim(),
           college: collegeName.trim(),
           role: "member",
         });
@@ -386,21 +363,22 @@ export const StudentPortal: React.FC = () => {
       leaderEmail: leaderEmail.trim(),
       collegeName: collegeName.trim(),
       members,
-      paymentStatus: currentEvent.isPaid ? "verified" : "free",
+      paymentStatus: currentEvent.isPaid ? "pending" : "free",
       utrNumber: currentEvent.isPaid ? utrNumber.trim() : undefined,
     });
 
-    setIssuedTicket({
-      id: created.id,
-      ticketId: created.ticketId,
-      teamName: created.teamName,
-      leaderName: created.leaderName,
-      collegeName: created.collegeName,
-    });
+    const outcome = await waitForRegistration(created.id);
+    setIsRegistering(false);
+    if (outcome.status === "refused") {
+      setRegisterError(outcome.error || "The registration was not accepted. Please try again.");
+      return;
+    }
+    setIssuedTeamId(created.id);
     pushAppUrl({
       view: "portal",
       eventId: currentEvent.id,
-      passTicketId: created.ticketId,
+      // The squad id, not the pass number: that is a secret, and addresses get shared.
+      passTicketId: created.id,
     });
   };
 
@@ -409,33 +387,32 @@ export const StudentPortal: React.FC = () => {
     eventPhases.find((p) => p.id === activePhaseId) || eventPhases[0] || null;
 
   const myEnrolledEventTeams = currentEvent
-    ? teams.filter((t) => {
-        if (t.eventId !== currentEvent.id) return false;
-        if (!currentParticipant) return true;
-        const emailLower = currentParticipant.email.toLowerCase();
-        return (
-          t.participantId === currentParticipant.id ||
-          t.leaderEmail.toLowerCase() === emailLower ||
-          t.members?.some((m) => m.email?.toLowerCase() === emailLower)
-        );
-      })
+    ? teams.filter((t) => t.eventId === currentEvent.id)
     : [];
+  const submitTeam =
+    myEnrolledEventTeams.find((t) => t.id === selectedSubmitTeamId) || myEnrolledEventTeams[0];
+  const isWaiting = (action: string) => offlineWorkspaceOps.some((c) => c.action === action);
+  const isSubmissionWaiting = isWaiting("submitMilestone");
+  const isPhaseClosed = Boolean(
+    selectedPhaseObj && hasPassed(selectedPhaseObj.deadline, currentEvent?.timezoneOffsetMinutes)
+  );
+  const isRegistrationClosed = Boolean(
+    currentEvent &&
+      hasPassed(currentEvent.registrationDeadline, currentEvent.timezoneOffsetMinutes)
+  );
 
-  const handleSubmitMilestone = (e: React.FormEvent) => {
+  const handleSubmitMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentEvent) return;
 
-    const matchedTeam = myEnrolledEventTeams.find(
-      (t) => t.id === selectedSubmitTeamId
-    );
-    const resolvedTeamName = matchedTeam?.teamName || subTeamName.trim();
-    if (!resolvedTeamName) return;
+    if (!submitTeam || isPhaseClosed) return;
 
     if (!subGithub.trim() && !subDemo.trim() && !subDeck.trim()) return;
 
-    submitMilestone({
-      teamId: matchedTeam?.id || `tm-${resolvedTeamName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-      teamName: resolvedTeamName,
+    setSubmitMessage(null);
+    const outcome = await submitMilestone({
+      teamId: submitTeam.id,
+      teamName: submitTeam.teamName,
       participantId: currentParticipant?.id,
       eventId: currentEvent.id,
       phase: selectedPhaseObj ? selectedPhaseObj.order : 1,
@@ -450,6 +427,11 @@ export const StudentPortal: React.FC = () => {
       presentationDeckUrl: subDeck.trim() || undefined,
       commitsCount: 1,
     });
+    if (outcome.status === "queued") return;
+    if (outcome.status === "refused") {
+      setSubmitMessage(outcome.error || "The links were not accepted. Please try again.");
+      return;
+    }
 
     setIsSubSubmitted(true);
     setTimeout(() => setIsSubSubmitted(false), 5000);
@@ -465,6 +447,7 @@ export const StudentPortal: React.FC = () => {
       teamName: string;
       leaderName: string;
       collegeName: string;
+      paymentStatus?: RegisteredTeam["paymentStatus"];
     }
   ) => {
     const passEvent = overrideData?.event || currentEvent;
@@ -480,6 +463,8 @@ export const StudentPortal: React.FC = () => {
       collegeName.trim() ||
       "Participant Institution";
     const isVerified = Boolean(overrideData || issuedTicket);
+    const isPaymentPending =
+      (overrideData || issuedTicket)?.paymentStatus === "pending";
 
     return (
       <div
@@ -506,8 +491,14 @@ export const StudentPortal: React.FC = () => {
               FESTRA WALLET PASS
             </span>
           </div>
-          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold tracking-normal text-emerald-700">
-            {isVerified ? "Verified Admit" : "Preview"}
+          <span
+            className={`rounded-full border px-3 py-1 text-xs font-semibold tracking-normal ${
+              isPaymentPending
+                ? "bg-amber-50 border-amber-200 text-amber-800"
+                : "bg-emerald-50 border-emerald-200 text-emerald-700"
+            }`}
+          >
+            {isPaymentPending ? "Payment Pending" : isVerified ? "Verified Admit" : "Preview"}
           </span>
         </div>
 
@@ -645,7 +636,7 @@ export const StudentPortal: React.FC = () => {
                         collegeName: passCollegeName,
                         eventId: passEvent.id,
                         members: [],
-                        paymentStatus: passEvent.isPaid ? "verified" : "free",
+                        paymentStatus: passEvent.isPaid ? "pending" : "free",
                         checkedIn: false,
                         registeredAt: new Date().toISOString(),
                       } as RegisteredTeam);
@@ -744,7 +735,7 @@ export const StudentPortal: React.FC = () => {
             {selectedPhaseObj?.title || "Submission Deliverable"}
           </div>
           <div className="text-lg font-extrabold tracking-tight uppercase tracking-wide text-white leading-tight">
-            {subTeamName.trim() || teamName.trim() || "Your Squad Name"}
+            {submitTeam?.teamName || teamName.trim() || "Your Squad Name"}
           </div>
           <div className="text-xs text-zinc-300">
             {subProblem.trim() || "Project Deliverable Summary"}
@@ -1392,7 +1383,8 @@ export const StudentPortal: React.FC = () => {
                     <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm tabular-nums">
                       <span className="text-blue-600 font-bold">{currentEvent.upiId || "Contact organizer for UPI"}</span>
                       <button
-                        onClick={() => handleCopyUpi(currentEvent.upiId || "fest@okicici")}
+                        disabled={!currentEvent.upiId}
+                        onClick={() => handleCopyUpi(currentEvent.upiId || "")}
                         className="text-xs font-bold text-slate-600 hover:text-blue-600 transition flex items-center gap-1"
                       >
                         {copiedUpi ? (
@@ -1485,11 +1477,21 @@ export const StudentPortal: React.FC = () => {
                         <p className="text-sm text-slate-700 mt-1">
                           Team <span className="font-bold text-slate-900">{issuedTicket.teamName}</span> is registered for {currentEvent.title}. Your Admit Pass is ready below.
                         </p>
+                        {issuedTicket.paymentStatus === "pending" && (
+                          <p className="text-sm font-medium text-amber-800 mt-1">
+                            The organizer still has to confirm your payment. The pass works at the gate after that.
+                          </p>
+                        )}
+                        {isWaiting("registerTeam") && (
+                          <p className="text-sm font-medium text-amber-800 mt-1">
+                            Saved on this device. It is sent to the organizer when you are back online.
+                          </p>
+                        )}
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                         <button
                           onClick={() => {
-                            setIssuedTicket(null);
+                            setIssuedTeamId(null);
                             pushAppUrl({ view: "portal", eventId: currentEvent.id });
                           }}
                           className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 transition shadow-sm"
@@ -1589,13 +1591,20 @@ export const StudentPortal: React.FC = () => {
                         </div>
 
                         {teammates.map((tm, idx) => (
-                          <div key={tm.id} className="flex items-center gap-2">
+                          <div key={tm.id} className="flex flex-wrap items-center gap-2">
                             <input
                               type="text"
                               placeholder={`Teammate ${idx + 2} Name`}
                               value={tm.name}
                               onChange={(e) => handleUpdateTeammate(idx, "name", e.target.value)}
-                              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                              className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
+                            />
+                            <input
+                              type="email"
+                              placeholder={`Teammate ${idx + 2} Email`}
+                              value={tm.email}
+                              onChange={(e) => handleUpdateTeammate(idx, "email", e.target.value)}
+                              className="min-w-0 flex-1 basis-40 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-slate-900 placeholder-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none"
                             />
                             {teammates.length > 1 && (
                               <button
@@ -1625,6 +1634,8 @@ export const StudentPortal: React.FC = () => {
                           <label className="text-xs text-slate-700 font-medium">12-Digit Bank UTR / Reference ID</label>
                           <input
                             type="text"
+                            required
+                            minLength={6}
                             placeholder="e.g. 432190887123"
                             value={utrNumber}
                             onChange={(e) => setUtrNumber(e.target.value)}
@@ -1634,11 +1645,22 @@ export const StudentPortal: React.FC = () => {
                       </div>
                     )}
 
+                    {registerError && (
+                      <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+                        {registerError}
+                      </p>
+                    )}
+
                     <button
                       type="submit"
-                      className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
+                      disabled={isRegistering || isRegistrationClosed}
+                      className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Confirm Registration &amp; Issue Pass
+                      {isRegistrationClosed
+                        ? "Registration Is Closed"
+                        : isRegistering
+                        ? "Registering..."
+                        : "Confirm Registration & Issue Pass"}
                     </button>
                   </form>
                 )}
@@ -1833,14 +1855,8 @@ export const StudentPortal: React.FC = () => {
                               Select Your Registered Squad
                             </label>
                             <select
-                              value={selectedSubmitTeamId || myEnrolledEventTeams[0].id}
-                              onChange={(e) => {
-                                setSelectedSubmitTeamId(e.target.value);
-                                const found = myEnrolledEventTeams.find(
-                                  (t) => t.id === e.target.value
-                                );
-                                if (found) setSubTeamName(found.teamName);
-                              }}
+                              value={submitTeam?.id}
+                              onChange={(e) => setSelectedSubmitTeamId(e.target.value)}
                               className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                             >
                               {myEnrolledEventTeams.map((tm) => (
@@ -1851,17 +1867,9 @@ export const StudentPortal: React.FC = () => {
                             </select>
                           </div>
                         ) : (
-                          <div>
-                            <label className="text-slate-700 font-medium">Your Squad Name</label>
-                            <input
-                              type="text"
-                              required
-                              placeholder="e.g. Alpha Squad"
-                              value={subTeamName}
-                              onChange={(e) => setSubTeamName(e.target.value)}
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
-                            />
-                          </div>
+                          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            Register your squad for this event first, or sign in with an email that is on the squad.
+                          </p>
                         )}
 
                         <div>
@@ -1947,11 +1955,25 @@ export const StudentPortal: React.FC = () => {
                           />
                         </div>
 
+                        {isSubmissionWaiting && (
+                          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            You are offline or the server is busy. Your links are kept on this device and will be sent.
+                          </p>
+                        )}
+                        {submitMessage && (
+                          <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            {submitMessage}
+                          </p>
+                        )}
+
                         <button
                           type="submit"
-                          className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px]"
+                          disabled={!submitTeam || isPhaseClosed}
+                          className="w-full rounded-xl bg-blue-600 py-3.5 text-sm sm:text-base font-bold text-white hover:bg-blue-700 transition shadow-sm min-h-[44px] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          Submit Links for Phase {selectedPhaseObj.order}
+                          {isPhaseClosed
+                            ? "This Phase Is Closed"
+                            : `Submit Links for Phase ${selectedPhaseObj.order}`}
                         </button>
                       </form>
                     )}
@@ -1964,6 +1986,11 @@ export const StudentPortal: React.FC = () => {
               <StudentCommunityHub
                 event={currentEvent}
                 enrolledTeams={myEnrolledEventTeams}
+                isSignedIn={Boolean(currentParticipant)}
+                onSignIn={() => {
+                  setAuthModalTab("signup");
+                  setIsAuthModalOpen(true);
+                }}
                 defaultName={currentParticipant?.name || leaderName}
                 defaultEmail={currentParticipant?.email || leaderEmail}
                 defaultCollege={currentParticipant?.college || collegeName}

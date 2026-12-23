@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { EventPhasesEditor } from "./EventPhasesEditor";
@@ -34,9 +34,11 @@ export const SubmissionsManager: React.FC = () => {
   const myEvents = getOrganizerEvents(events, currentUser);
 
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
-  const eventTeams = currentEvent
-    ? teams.filter((t) => t.eventId === currentEvent.id)
-    : [];
+  const currentEventId = currentEvent?.id;
+  const eventTeams = useMemo(
+    () => teams.filter((t) => t.eventId === currentEventId),
+    [teams, currentEventId]
+  );
   const eventPhases = getEventPhases(currentEvent);
 
   const [teamId, setTeamId] = useState(eventTeams[0]?.id || "");

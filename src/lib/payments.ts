@@ -81,23 +81,67 @@ function getSandboxSigningSecret(): string {
   return globalForSandbox.__festraSandboxSecret;
 }
 
+/** What our own server wrote on the order, as Razorpay stored it. */
+export interface RazorpayOrder {
+  id: string;
+  amount: number;
+  status?: string;
+  notes?: { plan?: string; organizerId?: string };
+}
+
+export async function fetchRazorpayOrder(orderId: string): Promise<RazorpayOrder | null> {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) return null;
+  try {
+    const res = await fetch(
+      `https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}`,
+      {
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    return res.ok ? ((await res.json()) as RazorpayOrder) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Returns the plan and buyer only when the amount matches that plan's price. */
+export function readPaidOrder(
+  order: RazorpayOrder | null | undefined
+): { plan: PlanTier; organizerId: string } | null {
+  const plan = order?.notes?.plan;
+  const organizerId = order?.notes?.organizerId;
+  if (!plan || !organizerId || !Object.prototype.hasOwnProperty.call(PLAN_CATALOG, plan)) {
+    return null;
+  }
+  if (order.amount !== PLAN_CATALOG[plan as PlanTier].amountPaise) return null;
+  return { plan: plan as PlanTier, organizerId };
+}
+
 export function createSandboxCheckoutSignature(
   orderId: string,
-  plan: PlanTier
+  plan: PlanTier,
+  organizerId = ""
 ): string {
   return crypto
     .createHmac("sha256", getSandboxSigningSecret())
-    .update(`sandbox:${orderId}:${plan}`)
+    .update(`sandbox:${orderId}:${plan}:${organizerId}`)
     .digest("hex");
 }
 
 export function verifySandboxCheckoutSignature(
   orderId: string,
   plan: PlanTier,
-  token: string
+  token: string,
+  organizerId = ""
 ): boolean {
   if (!orderId || !plan || !token) return false;
-  const expected = createSandboxCheckoutSignature(orderId, plan);
+  const expected = createSandboxCheckoutSignature(orderId, plan, organizerId);
   const tokBuf = Buffer.from(token, "utf8");
   const expBuf = Buffer.from(expected, "utf8");
   if (tokBuf.length !== expBuf.length) return false;

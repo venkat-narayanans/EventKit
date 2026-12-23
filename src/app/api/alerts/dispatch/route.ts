@@ -1,24 +1,21 @@
 import { NextResponse } from "next/server";
 import * as webpush from "web-push";
+import { errorResponse, readSessions, resolveActor } from "@/lib/apiSession";
+import { sendEmails } from "@/lib/resend";
 import {
-  addServerEventAlert,
-  ensureServerWorkspaceHydrated,
-  flushServerWorkspaceToRemote,
-  getServerOrganizerByIdentity,
   getServerPushSubscriptions,
   getServerWorkspace,
   removeServerPushSubscriptions,
+  runWorkspaceTransaction,
 } from "@/lib/serverStore";
 import {
   checkRateLimit,
   escapeHtml,
   getClientIp,
   isValidEmail,
-  stripControlChars,
   verifySameOrigin,
 } from "@/lib/security";
-import { readVerifiedCookieSession } from "@/lib/serverSecurity";
-import { hasPermission } from "@/lib/permissions";
+import { performWorkspaceAction } from "@/lib/workspaceActions";
 import type { EventAlert } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -41,50 +38,32 @@ export async function POST(request: Request) {
   }
 
   try {
-    await ensureServerWorkspaceHydrated();
-
     const body = (await request.json()) as { alert?: EventAlert };
-    const rawAlert = body.alert;
-    if (!rawAlert?.id || !rawAlert?.eventId || !rawAlert?.title || !rawAlert?.message) {
-      return NextResponse.json(
-        { ok: false, error: "Invalid event alert payload." },
-        { status: 400 }
+    const sessions = readSessions(request);
+
+    // Checks sign-in, role and event ownership, then saves it for the Student Portal.
+    const saved = await runWorkspaceTransaction(() => {
+      const result = performWorkspaceAction(
+        { action: "broadcastEventAlert", alert: body.alert },
+        resolveActor(sessions)
       );
+      const alert = result.body.alert as EventAlert | undefined;
+      if (result.status !== 200 || !alert) return { result };
+      const ws = getServerWorkspace();
+      return {
+        result,
+        alert,
+        event: ws.events.find((e) => e.id === alert.eventId),
+        eventTeams: ws.teams.filter((t) => t.eventId === alert.eventId),
+        subscribers: getServerPushSubscriptions().filter(
+          (s) => !s.eventId || s.eventId === alert.eventId
+        ),
+      };
+    });
+    if (!saved.alert) {
+      return NextResponse.json(saved.result.body, { status: saved.result.status });
     }
-
-    const cookieSession = readVerifiedCookieSession();
-    const actingOrganizer =
-      cookieSession?.role === "organizer"
-        ? getServerOrganizerByIdentity({
-            organizerId: cookieSession.userId,
-            email: cookieSession.email,
-          })
-        : null;
-
-    if (
-      actingOrganizer?.accountRole === "volunteer" &&
-      !hasPermission(actingOrganizer, "sponsor_portal") &&
-      !hasPermission(actingOrganizer, "manage_events")
-    ) {
-      return NextResponse.json(
-        { ok: false, error: "Forbidden for current volunteer role." },
-        { status: 403 }
-      );
-    }
-
-    const cleanAlert: EventAlert = {
-      id: stripControlChars(rawAlert.id, 120),
-      eventId: stripControlChars(rawAlert.eventId, 120),
-      title: stripControlChars(rawAlert.title, 160),
-      message: stripControlChars(rawAlert.message, 1200),
-      category: rawAlert.category || "general",
-      channel: rawAlert.channel || "in_app",
-      createdAt: rawAlert.createdAt || new Date().toISOString(),
-      createdBy: stripControlChars(rawAlert.createdBy || "Organizer Desk", 120),
-    };
-
-    // Always persist so every Student Portal & Mobile App receives it immediately on sync
-    addServerEventAlert(cleanAlert);
+    const { alert: cleanAlert, event, eventTeams, subscribers } = saved;
 
     // Send true background Web Push notifications to all subscribed phones/browsers (Android & iOS PWA)
     const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -99,9 +78,6 @@ export async function POST(request: Request) {
       vapidPrivate &&
       !(typeof process !== "undefined" && Boolean(process.env?.VITEST))
     ) {
-      const subscribers = getServerPushSubscriptions().filter(
-        (s) => !s.eventId || s.eventId === cleanAlert.eventId
-      );
       if (subscribers.length > 0) {
         webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
         const pushPayload = JSON.stringify({
@@ -133,16 +109,13 @@ export async function POST(request: Request) {
         );
 
         if (expiredEndpoints.length > 0) {
-          removeServerPushSubscriptions(expiredEndpoints);
+          // Cleaning up is optional. The alert itself is already saved and sent.
+          await runWorkspaceTransaction(() =>
+            removeServerPushSubscriptions(expiredEndpoints)
+          ).catch(() => {});
         }
       }
     }
-
-    await flushServerWorkspaceToRemote();
-
-    const ws = getServerWorkspace();
-    const event = ws.events.find((e) => e.id === cleanAlert.eventId);
-    const eventTeams = ws.teams.filter((t) => t.eventId === cleanAlert.eventId);
 
     const uniqueEmails = Array.from(
       new Set(
@@ -177,37 +150,26 @@ export async function POST(request: Request) {
         const safeTitle = escapeHtml(cleanAlert.title);
         const safeMessage = escapeHtml(cleanAlert.message);
 
-        await Promise.all(
-          uniqueEmails.slice(0, 100).map(async (recipientEmail) => {
-            try {
-              const res = await fetch("https://api.resend.com/emails", {
-                method: "POST",
-                headers: {
-                  Authorization: `Bearer ${resendKey}`,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  from: fromAddr,
-                  to: [recipientEmail],
-                  subject: `[${event?.title || "FESTRA"}] ${cleanAlert.title}`,
-                  html: `
-                    <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
-                      <p style="font-size:12px;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin:0 0 8px">${safeEventTitle} &middot; Live Alert</p>
-                      <h2 style="margin:0 0 12px;color:#0b1120;font-size:20px">${safeTitle}</h2>
-                      <p style="color:#334155;font-size:14px;line-height:1.6">${safeMessage}</p>
-                      <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0"/>
-                      <p style="font-size:12px;color:#64748b">Open your FESTRA Student Portal or Mobile App to track schedules, passes, and submissions.</p>
-                    </div>
-                  `,
-                }),
-              });
-              if (res.ok) emailSent++;
-              else emailFailed++;
-            } catch {
-              emailFailed++;
-            }
-          })
+        const html = `
+          <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
+            <p style="font-size:12px;font-weight:700;color:#1d4ed8;text-transform:uppercase;margin:0 0 8px">${safeEventTitle} &middot; Live Alert</p>
+            <h2 style="margin:0 0 12px;color:#0b1120;font-size:20px">${safeTitle}</h2>
+            <p style="color:#334155;font-size:14px;line-height:1.6">${safeMessage}</p>
+            <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0"/>
+            <p style="font-size:12px;color:#64748b">Open your FESTRA Student Portal or Mobile App to track schedules, passes, and submissions.</p>
+          </div>
+        `;
+        const sent = await sendEmails(
+          resendKey,
+          fromAddr,
+          uniqueEmails.map((to) => ({
+            to,
+            subject: `[${event?.title || "FESTRA"}] ${cleanAlert.title}`,
+            html,
+          }))
         );
+        emailSent = sent.filter(Boolean).length;
+        emailFailed = sent.length - emailSent;
         detailNote = `Delivered to Student Portal & App + emailed ${emailSent} participant${
           emailSent === 1 ? "" : "s"
         }${emailFailed > 0 ? ` (${emailFailed} failed)` : ""}.`;
@@ -252,10 +214,7 @@ export async function POST(request: Request) {
       webhookSent,
       note: detailNote,
     });
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "Could not dispatch event alert." },
-      { status: 400 }
-    );
+  } catch (error) {
+    return errorResponse(error, "Invalid event alert payload.");
   }
 }

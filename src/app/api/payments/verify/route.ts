@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { errorResponse, readSessions, resolveActor } from "@/lib/apiSession";
 import {
+  fetchRazorpayOrder,
   PLAN_CATALOG,
   PlanTier,
+  readPaidOrder,
   verifyRazorpayCheckoutSignature,
   verifySandboxCheckoutSignature,
 } from "@/lib/payments";
@@ -14,14 +17,12 @@ import {
 import {
   auditSecurityEvent,
   maskEmail,
-  readVerifiedCookieSession,
 } from "@/lib/serverSecurity";
 import {
-  ensureServerWorkspaceHydrated,
-  flushServerWorkspaceToRemote,
+  runWorkspaceTransaction,
+  readWorkspace,
   verifyServerOrganizerSubscription,
 } from "@/lib/serverStore";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
@@ -49,11 +50,9 @@ export async function POST(request: Request) {
       razorpayPaymentId?: string;
       razorpaySignature?: string;
       sandboxToken?: string;
-      organizerId?: string;
-      email?: string;
     };
 
-    if (!body.plan || !(body.plan in PLAN_CATALOG)) {
+    if (!body.plan || !Object.prototype.hasOwnProperty.call(PLAN_CATALOG, body.plan)) {
       return NextResponse.json(
         { ok: false, error: "Invalid subscription plan tier." },
         { status: 400 }
@@ -77,6 +76,28 @@ export async function POST(request: Request) {
     let verifiedMode: "razorpay" | "sandbox" = "razorpay";
     let finalPaymentId = paymentId;
 
+    const allowTestSandbox =
+      process.env.NODE_ENV !== "production" ||
+      process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
+    if (!keySecret && !allowTestSandbox) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Payment verification secret (RAZORPAY_KEY_SECRET) is not configured.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const sessions = readSessions(request);
+    const { organizer } = await readWorkspace(() => resolveActor(sessions));
+    if (!organizer) {
+      return NextResponse.json(
+        { ok: false, error: "Please sign in as the organizer who paid." },
+        { status: 401 }
+      );
+    }
+
     if (keySecret) {
       if (!paymentId || !signature) {
         return NextResponse.json(
@@ -95,25 +116,20 @@ export async function POST(request: Request) {
           { status: 401 }
         );
       }
-      verifiedMode = "razorpay";
-    } else {
-      const allowTestSandbox =
-        process.env.NODE_ENV !== "production" ||
-        process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
-
-      if (!allowTestSandbox) {
+      // The signature proves a payment, not what it was for. The order says that.
+      const paid = readPaidOrder(await fetchRazorpayOrder(orderId));
+      if (!paid || paid.plan !== planKey || paid.organizerId !== organizer.id) {
+        auditSecurityEvent("payment_verify_order_mismatch", { ip, plan: planKey });
         return NextResponse.json(
-          {
-            ok: false,
-            error: "Payment verification secret (RAZORPAY_KEY_SECRET) is not configured.",
-          },
-          { status: 503 }
+          { ok: false, error: "This payment was made for a different plan or account." },
+          { status: 403 }
         );
       }
-
+      verifiedMode = "razorpay";
+    } else {
       if (
         !orderId.startsWith("order_sandbox_") ||
-        !verifySandboxCheckoutSignature(orderId, planKey, sandboxToken)
+        !verifySandboxCheckoutSignature(orderId, planKey, sandboxToken, organizer.id)
       ) {
         auditSecurityEvent("payment_verify_bad_sandbox_token", { ip, plan: planKey });
         return NextResponse.json(
@@ -127,44 +143,22 @@ export async function POST(request: Request) {
 
     const verifiedAt = new Date().toISOString();
 
-    // Persist verified status atomically on server Postgres BEFORE responding
-    const cookieSession = readVerifiedCookieSession();
-    let supabaseEmail: string | undefined;
-    try {
-      const sb = createSupabaseServerClient();
-      if (sb) {
-        const { data } = await sb.auth.getUser();
-        supabaseEmail = data?.user?.email || undefined;
-      }
-    } catch {
-      // Cookie context unavailable in unit tests
-    }
-
-    const targetOrganizerId =
-      cookieSession?.role === "organizer"
-        ? cookieSession.userId
-        : stripControlChars(body.organizerId, 128) || undefined;
-    const targetEmail =
-      (cookieSession?.role === "organizer" ? cookieSession.email : undefined) ||
-      supabaseEmail ||
-      stripControlChars(body.email, 160) ||
-      undefined;
-
-    await ensureServerWorkspaceHydrated();
-    const updatedOrganizer = verifyServerOrganizerSubscription({
-      organizerId: targetOrganizerId,
-      email: targetEmail,
-      plan: planKey,
-      orderId,
-      paymentId: finalPaymentId,
-      paidAt: verifiedAt,
-    });
-    await flushServerWorkspaceToRemote();
+    // Saved before responding, so a paid plan is never lost.
+    const updatedOrganizer = await runWorkspaceTransaction(() =>
+      verifyServerOrganizerSubscription({
+        organizerId: organizer.id,
+        email: organizer.email,
+        plan: planKey,
+        orderId,
+        paymentId: finalPaymentId,
+        paidAt: verifiedAt,
+      })
+    );
 
     auditSecurityEvent("payment_verified", {
       mode: verifiedMode,
       plan: planKey,
-      email: maskEmail(targetEmail),
+      email: maskEmail(organizer.email),
       persisted: Boolean(updatedOrganizer),
     });
 
@@ -178,10 +172,7 @@ export async function POST(request: Request) {
       verifiedAt,
       organizer: updatedOrganizer,
     });
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "Invalid verification request payload." },
-      { status: 400 }
-    );
+  } catch (error) {
+    return errorResponse(error, "Invalid verification request payload.");
   }
 }

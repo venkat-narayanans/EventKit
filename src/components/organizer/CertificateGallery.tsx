@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CertificateBatchType, GeneratedCertificate, RegisteredTeam } from "@/types";
 import { useStore } from "@/lib/store";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
+import { buildCertificateVerifyUrl } from "@/lib/qr";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   buildMailtoLink,
@@ -136,7 +137,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   }, [lightboxIndex, filtered.length]);
 
   const openBulkEmailModal = () => {
-    const sampleTitle = activeList[0]?.eventTitle || "HackCampus 2026";
+    const sampleTitle = activeList[0]?.eventTitle || "Campus Event";
     setEmailSubject(
       activeTab === "winner"
         ? `🏆 Congratulations! Your Official Winner Certificate — ${sampleTitle}`
@@ -144,6 +145,49 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     );
     setSendProgress(0);
     setIsEmailModalOpen(true);
+  };
+
+  /** Sends the request and marks only what the email service really accepted. */
+  const dispatch = async (payload: Record<string, unknown>) => {
+    setIsSendingEmails(true);
+    setSendProgress(25);
+    try {
+      const response = await fetch("/api/certificates/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = (await response.json()) as {
+        ok?: boolean;
+        mode?: string;
+        error?: string;
+        readyCount?: number;
+        failedCount?: number;
+        sentIds?: string[];
+      };
+      const sentIds = result.sentIds || [];
+      if (sentIds.length > 0) onMarkEmailsSent(sentIds);
+      if (!response.ok || !result.ok) {
+        showToast(result.error || "The certificates were not sent. Please try again.");
+      } else if (result.mode === "not-configured") {
+        showToast(
+          `Nothing was sent: email is not set up yet. ${
+            result.readyCount ?? 0
+          } certificate(s) are ready. Use the Mail App button until then.`
+        );
+      } else {
+        setSendProgress(100);
+        showToast(
+          `Sent ${sentIds.length} certificate(s) by email.${
+            result.failedCount ? ` ${result.failedCount} could not be sent.` : ""
+          }`
+        );
+      }
+    } catch {
+      showToast("The server cannot be reached. No certificates were sent.");
+    } finally {
+      setIsSendingEmails(false);
+    }
   };
 
   const handleSendAllToTeamLeads = async () => {
@@ -154,63 +198,28 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       return;
     }
 
-    setIsSendingEmails(true);
-    setSendProgress(25);
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://festra.app";
 
-    try {
-      const response = await fetch("/api/certificates/dispatch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          dispatchMode: "team_leads",
-          origin,
-          teamBatches: validBatches.map((batch) => ({
-            teamName: batch.teamName,
-            leaderName: batch.leaderName,
-            leaderEmail: batch.leaderEmail,
-            eventTitle: batch.eventTitle,
-            batchType: batch.batchType,
-            certificates: batch.memberCerts.map((c) => ({
-              id: c.id,
-              recipientName: c.recipient.name,
-              certificateCode: c.recipient.certificateCode,
-              awardRole: c.recipient.awardRole,
-              leaderboardPlace: c.recipient.leaderboardPlace,
-              projectTitle: c.recipient.projectTitle,
-            })),
-          })),
-        }),
-      });
-      setSendProgress(85);
-      const result = (await response.json()) as {
-        ok?: boolean;
-        mode?: string;
-        teamsCount?: number;
-        sentCount?: number;
-        sentIds?: string[];
-      };
-
-      if (response.ok && result.ok) {
-        setSendProgress(100);
-        const ids =
-          result.sentIds ||
-          validBatches.flatMap((b) => b.memberCerts.map((c) => c.id));
-        onMarkEmailsSent(ids);
-        showToast(
-          `Dispatched ${result.sentCount ?? ids.length} member certificates across ${
-            result.teamsCount ?? validBatches.length
-          } squad(s) to Team Leads!`
-        );
-      } else {
-        showToast("Team Lead dispatch failed. Check email configuration.");
-      }
-    } catch {
-      showToast("Network error while dispatching certificates to Team Leads.");
-    } finally {
-      setIsSendingEmails(false);
-    }
+    await dispatch({
+      dispatchMode: "team_leads",
+      origin,
+      teamBatches: validBatches.map((batch) => ({
+        teamName: batch.teamName,
+        leaderName: batch.leaderName,
+        leaderEmail: batch.leaderEmail,
+        eventTitle: batch.eventTitle,
+        batchType: batch.batchType,
+        certificates: batch.memberCerts.map((c) => ({
+          id: c.id,
+          recipientName: c.recipient.name,
+          certificateCode: c.recipient.certificateCode,
+          awardRole: c.recipient.awardRole,
+          leaderboardPlace: c.recipient.leaderboardPlace,
+          projectTitle: c.recipient.projectTitle,
+        })),
+      })),
+    });
   };
 
   const handleBulkEmailSend = async () => {
@@ -218,65 +227,33 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       await handleSendAllToTeamLeads();
       return;
     }
-    if (activeList.length === 0) return;
-    setIsSendingEmails(true);
-    setSendProgress(20);
+    await sendCertificates(activeList, emailSubject);
+  };
 
-    try {
-      const response = await fetch("/api/certificates/dispatch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          subject: emailSubject,
-          origin: typeof window !== "undefined" ? window.location.origin : "https://festra.app",
-          certificates: activeList.map((c) => ({
-            id: c.id,
-            recipientEmail: c.recipient.email,
-            recipientName: c.recipient.name,
-            eventTitle: c.eventTitle,
-            certificateCode: c.recipient.certificateCode,
-            awardRole: c.recipient.awardRole,
-            batchType: c.batchType,
-            leaderboardPlace: c.recipient.leaderboardPlace,
-            projectTitle: c.recipient.projectTitle,
-          })),
-        }),
-      });
-      setSendProgress(80);
-
-      const result = (await response.json()) as {
-        ok: boolean;
-        mode?: string;
-        sentCount?: number;
-        sentIds?: string[];
-      };
-
-      if (response.ok && result.ok) {
-        setSendProgress(100);
-        onMarkEmailsSent(result.sentIds || activeList.map((c) => c.id));
-        const modeLabel =
-          result.mode === "resend"
-            ? "via live email dispatch"
-            : "(queued via verification link dispatch)";
-        showToast(
-          `Processed ${result.sentCount ?? activeList.length} ${
-            activeTab === "winner" ? "Winner" : "Participation"
-          } certificates ${modeLabel}!`
-        );
-      } else {
-        showToast("Email dispatch encountered an error. Check server configuration.");
-      }
-    } catch {
-      showToast("Network error while dispatching certificates.");
-    } finally {
-      setIsSendingEmails(false);
+  const sendCertificates = async (certs: GeneratedCertificate[], subject?: string) => {
+    const withEmail = certs.filter((c) => c.recipient.email.includes("@"));
+    if (withEmail.length === 0) {
+      showToast("No email address is saved for this certificate.");
+      return;
     }
+    await dispatch({
+      subject,
+      origin: window.location.origin,
+      certificates: withEmail.map((c) => ({
+        id: c.id,
+        recipientEmail: c.recipient.email,
+        recipientName: c.recipient.name,
+        eventTitle: c.eventTitle,
+        certificateCode: c.recipient.certificateCode,
+        awardRole: c.recipient.awardRole,
+        batchType: c.batchType,
+        leaderboardPlace: c.recipient.leaderboardPlace,
+        projectTitle: c.recipient.projectTitle,
+      })),
+    });
   };
 
-  const handleSingleEmailDispatch = (cert: GeneratedCertificate) => {
-    onMarkEmailsSent([cert.id]);
-    showToast(`Certificate ${cert.recipient.certificateCode} sent to ${cert.recipient.email}!`);
-  };
+  const handleSingleEmailDispatch = (cert: GeneratedCertificate) => sendCertificates([cert]);
 
   const handleCopyAllEmails = () => {
     const emails = activeList.map((c) => c.recipient.email).join(", ");
@@ -306,7 +283,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
       `"${c.recipient.collegeName}"`,
       `"${c.recipient.leaderboardPlace || c.recipient.awardRole}"`,
       `"${c.recipient.projectTitle || ""}"`,
-      `https://festra.dev/verify/${c.recipient.certificateCode}`,
+      buildCertificateVerifyUrl(c.recipient.certificateCode),
       c.emailSentAt ? "Sent" : "Pending",
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -711,8 +688,8 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   certificateCode: cert.recipient.certificateCode,
                   eventName: cert.eventTitle,
                   institutionName: cert.recipient.collegeName,
-                  issueDate: "2026-11-21",
-                  verificationUrl: `https://festra.dev/verify/${cert.recipient.certificateCode}`,
+                  issueDate: cert.recipient.issueDate,
+                  verificationUrl: buildCertificateVerifyUrl(cert.recipient.certificateCode),
                 });
 
                 return (

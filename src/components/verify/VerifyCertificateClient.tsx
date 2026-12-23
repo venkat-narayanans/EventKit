@@ -42,33 +42,34 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
   const [isDownloading, setIsDownloading] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [cloudRecord, setCloudRecord] = useState<CertificateVerificationRecord | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const [isLookingUpCloud, setIsLookingUpCloud] = useState(false);
 
   const localCert = generatedCertificates.find(
     (c) => c.recipient.certificateCode.toLowerCase() === rawCode.toLowerCase()
   );
 
+  // Only the server can confirm a certificate. A copy on this device proves nothing.
   useEffect(() => {
-    if (localCert || !rawCode || rawCode === "LOOKUP") {
-      setCloudRecord(null);
-      return;
-    }
-    if (typeof process !== "undefined" && Boolean(process.env?.VITEST)) {
-      return;
-    }
+    setCloudRecord(null);
+    setLookupFailed(false);
+    if (!rawCode || rawCode === "LOOKUP") return;
     let cancelled = false;
     setIsLookingUpCloud(true);
     fetch(`/api/workspace?verifyCode=${encodeURIComponent(rawCode)}`, {
       cache: "no-store",
     })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error("lookup failed");
+        return res.json();
+      })
       .then((data: { ok?: boolean; certificate?: CertificateVerificationRecord | null } | null) => {
         if (!cancelled && data?.ok && data.certificate) {
           setCloudRecord(data.certificate);
         }
       })
       .catch(() => {
-        // Ignore network lookup failure
+        if (!cancelled) setLookupFailed(true);
       })
       .finally(() => {
         if (!cancelled) setIsLookingUpCloud(false);
@@ -76,10 +77,9 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
     return () => {
       cancelled = true;
     };
-  }, [localCert, rawCode]);
+  }, [rawCode]);
 
   const matchedCert: GeneratedCertificate | undefined =
-    localCert ||
     (cloudRecord
       ? {
           id: cloudRecord.id,
@@ -89,7 +89,8 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
           generatedAt: cloudRecord.issueDate,
           revokedAt: cloudRecord.revokedAt,
           revocationReason: cloudRecord.revocationReason,
-          templateSnapshot: {
+          // The original artwork is only on the organizer's device.
+          templateSnapshot: localCert?.templateSnapshot || {
             eventId: cloudRecord.eventId,
             ...CERTIFICATE_TEMPLATES[0].config,
             elements: CERTIFICATE_TEMPLATES[0].config.elements.map((el) => ({ ...el })),
@@ -389,18 +390,22 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 ? "Checking Verification Registry..."
                 : rawCode === "LOOKUP"
                 ? "Verify a FESTRA Certificate"
+                : lookupFailed
+                ? "Could Not Check This Certificate"
                 : "Certificate Not Found in Registry"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {rawCode === "LOOKUP"
                 ? "Enter a FESTRA certificate ID in the search bar above (for example, FST-2026-0001) to inspect its authenticity, verification hash, and downloadable credential."
+                : lookupFailed
+                ? "The certificate registry cannot be reached right now. Check your connection and reload this page."
                 : (
                   <>
                     No issued certificate matching code{" "}
                     <span className="font-bold text-slate-900 tabular-nums">
                       {rawCode || "N/A"}
                     </span>{" "}
-                    was found in this device&apos;s local registry. Generate certificates in the Organizer Cert Studio or enter a valid code above.
+                    was issued on FESTRA. Check the code for typing mistakes, or ask the organizer who issued it.
                   </>
                 )}
             </p>

@@ -42,11 +42,12 @@ async function dispatchViaApi(alert: EventAlert): Promise<NotificationDispatchRe
   });
 
   if (!res.ok) {
+    const refused = (await res.json().catch(() => null)) as { error?: string } | null;
     return {
       ok: false,
       channel: alert.channel,
       deliveredAt,
-      note: "Saved locally; server sync will retry automatically.",
+      note: `The alert was not sent. ${refused?.error || "Please try again."}`,
     };
   }
 
@@ -96,6 +97,7 @@ export async function dispatchEventAlert(alert: EventAlert): Promise<Notificatio
       ok: false,
       channel: alert.channel,
       deliveredAt: new Date().toISOString(),
+      note: "The alert was not sent, because the server cannot be reached. Please try again.",
     };
   }
 }

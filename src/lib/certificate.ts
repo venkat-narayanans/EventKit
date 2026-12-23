@@ -10,7 +10,10 @@ import {
   JudgeScore,
   MilestoneSubmission,
   RegisteredTeam,
+  StandingRow,
 } from "@/types";
+import { certificateCodeFor } from "./ids";
+import { isValidEmail } from "./security";
 import { buildCertificateVerifyUrl, buildQrSvgPaths } from "./qr";
 
 export const CERT_CANVAS_WIDTH = 1200;
@@ -188,7 +191,6 @@ export function buildRecipientsFromEvent(
   const uniformRole = "Certificate of Active Participation";
   const recipients: CertificateRecipient[] = [];
   const seenKeys = new Set<string>();
-  let seq = 1;
 
   const eventTeams = teams.filter((t) => t.eventId === eventId);
 
@@ -211,8 +213,7 @@ export function buildRecipientsFromEvent(
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
 
-      const code = `FST-2026-${String(seq).padStart(4, "0")}`;
-      seq++;
+      const code = certificateCodeFor("participation", eventId, `${team.id}|${member.id}`);
       recipients.push({
         id: `rec-reg-${team.id}-${member.id}`,
         name: member.name,
@@ -239,8 +240,7 @@ export function buildRecipientsFromEvent(
     if (seenKeys.has(key)) continue;
     seenKeys.add(key);
 
-    const code = `FST-2026-${String(seq).padStart(4, "0")}`;
-    seq++;
+    const code = certificateCodeFor("participation", eventId, `extra|${key}`);
     recipients.push({
       ...extra,
       awardRole: uniformRole,
@@ -266,7 +266,7 @@ export function buildRecipientsFromEvent(
  */
 export function buildWinnerRecipientsFromLeaderboard(
   teams: RegisteredTeam[],
-  judgeScores: JudgeScore[],
+  standings: StandingRow[],
   submissions: MilestoneSubmission[],
   event: Event | undefined,
   topN: number = 3
@@ -278,33 +278,7 @@ export function buildWinnerRecipientsFromLeaderboard(
     year: "numeric",
   });
 
-  // Aggregate scores per team exactly matching LeaderboardManager
-  const teamScoreMap = new Map<
-    string,
-    { teamName: string; totalRaw: number; count: number }
-  >();
-
-  judgeScores
-    .filter((s) => s.eventId === eventId)
-    .forEach((sc) => {
-      const existing = teamScoreMap.get(sc.teamId) || {
-        teamName: sc.teamName,
-        totalRaw: 0,
-        count: 0,
-      };
-      existing.totalRaw += sc.totalRaw;
-      existing.count += 1;
-      teamScoreMap.set(sc.teamId, existing);
-    });
-
-  const rankedTeams = Array.from(teamScoreMap.entries())
-    .map(([teamId, data]) => {
-      const avgRaw = data.totalRaw / data.count;
-      const normalized = Math.min(100, Math.round(avgRaw * 1.01));
-      return { teamId, teamName: data.teamName, normalized, avgRaw };
-    })
-    .sort((a, b) => b.normalized - a.normalized)
-    .slice(0, topN);
+  const rankedTeams = [...standings].sort((a, b) => a.rank - b.rank).slice(0, topN);
 
   const placeLabels = [
     "1st Place — Grand Prize Winner",
@@ -313,7 +287,6 @@ export function buildWinnerRecipientsFromLeaderboard(
   ];
 
   const winners: CertificateRecipient[] = [];
-  let seq = 1;
 
   rankedTeams.forEach((ranked, idx) => {
     const rank = idx + 1;
@@ -331,7 +304,7 @@ export function buildWinnerRecipientsFromLeaderboard(
       submission?.problemStatement ||
       `${ranked.teamName} — Winning Prototype`;
     const collegeName =
-      team?.collegeName || "National Institute of Technology, Trichy";
+      team?.collegeName || ranked.collegeName || "";
 
     const members =
       team?.members && team.members.length > 0
@@ -341,20 +314,18 @@ export function buildWinnerRecipientsFromLeaderboard(
               id: `win-lead-${ranked.teamId}`,
               name: team?.leaderName || `${ranked.teamName} Lead`,
               email:
-                team?.leaderEmail ||
-                `${ranked.teamName.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@college.edu`,
+                team?.leaderEmail || "",
               college: collegeName,
               role: "lead" as const,
             },
           ];
 
     for (const member of members) {
-      const code = `FST-2026-W${String(seq).padStart(3, "0")}`;
-      seq++;
+      const code = certificateCodeFor("winner", eventId, `${ranked.teamId}|${member.id}`);
       winners.push({
         id: `rec-win-${ranked.teamId}-${member.id}`,
         name: member.name,
-        email: member.email || team?.leaderEmail || "winner@college.edu",
+        email: member.email || team?.leaderEmail || "",
         teamName: team?.teamName || ranked.teamName,
         collegeName: member.college || collegeName,
         awardRole: placeLabel,
@@ -639,7 +610,7 @@ export function buildMailtoLink(cert: GeneratedCertificate): string {
     ? `🏆 Winner Certificate — ${cert.recipient.leaderboardPlace || cert.recipient.awardRole} (${cert.eventTitle})`
     : `Certificate of Participation — ${cert.eventTitle}`;
 
-  const verifyUrl = `https://festra.dev/verify/${cert.recipient.certificateCode}`;
+  const verifyUrl = buildCertificateVerifyUrl(cert.recipient.certificateCode);
   const bodyLines = [
     `Dear ${cert.recipient.name},`,
     "",
@@ -772,12 +743,12 @@ export function buildTeamLeadMailtoLink(
  * Parses CSV or newline-separated student names into CertificateRecipient objects.
  * Supports:
  * - "Aarav Sharma" (1 name per line)
- * - "Aarav Sharma, Team Alpha, NIT Trichy, Winner" (CSV columns)
+ * - "Aarav Sharma, Team Alpha, NIT Trichy, Winner, aarav@nitt.edu" (CSV columns)
  */
 export function parseRecipientsFromText(
   rawText: string,
   eventId: string,
-  defaultCollege: string = "National Institute of Technology, Trichy"
+  defaultCollege: string = ""
 ): CertificateRecipient[] {
   const issueDate = new Date().toLocaleDateString("en-US", {
     month: "long",
@@ -796,20 +767,26 @@ export function parseRecipientsFromText(
     // Skip CSV header row if present
     if (idx === 0 && /^name\s*,/i.test(line)) return;
 
-    const parts = line.split(",").map((p) => p.trim());
+    const cells = line.split(",").map((p) => p.trim());
+    const parts = cells.filter((p, i) => i === 0 || !isValidEmail(p));
     const name = parts[0];
     if (!name) return;
 
     const teamName = parts[1] || `Squad ${String(idx + 1).padStart(2, "0")}`;
     const collegeName = parts[2] || defaultCollege;
     const awardRole = parts[3] || "Certificate of Active Participation";
-    const code = `FST-2026-${String(idx + 1).padStart(4, "0")}`;
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, ".");
+    // Any column that looks like an email is used. A missing one stays empty.
+    const email = cells.slice(1).find((p) => isValidEmail(p)) || "";
+    const code = certificateCodeFor(
+      "participation",
+      eventId,
+      `extra|${name.toLowerCase()}::${teamName.toLowerCase()}`
+    );
 
     results.push({
       id: `rec-imp-${Date.now()}-${idx}`,
       name,
-      email: `${slug}@student.edu`,
+      email,
       teamName,
       collegeName,
       awardRole,

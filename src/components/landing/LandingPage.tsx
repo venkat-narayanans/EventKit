@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useStore } from "@/lib/store";
+import { canSyncWithServer, useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import {
   startGoogleOAuth,
@@ -257,6 +257,11 @@ export const LandingPage: React.FC = () => {
       });
       setOrganizerSession(data.organizer);
     } catch {
+      // An account made only on this device would not work anywhere else.
+      if (canSyncWithServer()) {
+        setAuthError("The server cannot be reached. Check your connection and try again.");
+        return;
+      }
       const localRes = registerAccount({
         email: signupEmail,
         password: signupPassword,
@@ -327,32 +332,39 @@ export const LandingPage: React.FC = () => {
         return;
       }
 
-      const localRes = loginAccount(loginEmail, loginPassword);
-      if (localRes.ok) {
-        const loggedUser = useStore.getState().currentUser;
-        if (loggedUser) {
-          void fetch("/api/auth/organizer", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "register",
-              id: loggedUser.id,
-              email: loggedUser.email,
-              password: loginPassword,
-              name: loggedUser.name,
-              institution: loggedUser.institution,
-              plan: loggedUser.plan,
-            }),
-          }).catch(() => {});
+      // An account that older versions created only on this device: move it to the server.
+      const isLocalOnly = res.status === 401 && loginAccount(loginEmail, loginPassword).ok;
+      const localUser = isLocalOnly ? useStore.getState().currentUser : null;
+      if (localUser && localUser.accountRole !== "volunteer") {
+        const moved = await fetch("/api/auth/organizer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "register",
+            email: localUser.email,
+            password: loginPassword,
+            name: localUser.name,
+            institution: localUser.institution,
+          }),
+        });
+        const movedData = await moved.json();
+        if (moved.ok && movedData.ok && movedData.organizer) {
+          setOrganizerSession(movedData.organizer);
+          return;
         }
-        return;
       }
+      if (isLocalOnly) useStore.setState({ currentUser: null, viewMode: "landing" });
 
       setAuthError(data.error || "Invalid email or password.");
     } catch {
+      // Offline: allow the account saved on this device, so the gate can keep working.
       const localRes = loginAccount(loginEmail, loginPassword);
       if (!localRes.ok) {
-        setAuthError(localRes.error || "Invalid email or password.");
+        setAuthError(
+          canSyncWithServer()
+            ? "The server cannot be reached. Check your connection and try again."
+            : localRes.error || "Invalid email or password."
+        );
       }
     } finally {
       setIsParticipantAuthLoading(false);
