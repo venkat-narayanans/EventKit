@@ -395,11 +395,7 @@ export const LeaderboardManager: React.FC = () => {
                         {showNormalized ? "Balanced Score" : "Raw Average"}
                       </span>
                       <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums whitespace-nowrap shrink-0">
-                        <Count
-                          value={scoreValue}
-                          format={(n) => (showNormalized ? Math.round(n).toString() : n.toFixed(1))}
-                          duration={500}
-                        />
+                        {showNormalized ? Math.round(scoreValue) : scoreValue.toFixed(1)}
                         <span className="text-xs font-medium text-slate-500 ml-1">/ 100</span>
                       </div>
                     </div>
