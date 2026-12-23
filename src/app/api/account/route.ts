@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import {
   editAccount,
   getAccountSettings,
-  GOOGLE_PROOF_MS,
   type AccountEdit,
   type AccountRole,
 } from "@/lib/accountSettings";
@@ -11,7 +10,7 @@ import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import { auditSecurityEvent, maskEmail, setSessionCookies } from "@/lib/serverSecurity";
 import { readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkLoginLimit } from "@/lib/sharedRateLimit";
-import { getGoogleUser } from "@/lib/supabase/googleUser";
+import { recentGoogleEmail } from "@/lib/supabase/googleUser";
 
 export const dynamic = "force-dynamic";
 
@@ -23,12 +22,6 @@ function refuse(status: number, error: string, extra: Record<string, unknown> = 
 
 const toRole = (value: unknown): AccountRole =>
   value === "participant" ? "participant" : "organizer";
-
-/** The address that Google confirmed in this browser within the last few minutes. */
-async function recentGoogleEmail(): Promise<string | null> {
-  const google = await getGoogleUser();
-  return google && Date.now() - google.signedInAt < GOOGLE_PROOF_MS ? google.email : null;
-}
 
 function toEdit(body: Record<string, unknown>): AccountEdit | null {
   const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string) : "");

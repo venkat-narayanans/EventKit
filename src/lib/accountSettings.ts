@@ -6,8 +6,6 @@ import { getServerWorkspace, sanitizeOrganizer, sanitizeParticipant, saveState }
 export type AccountRole = "organizer" | "participant";
 type Account = OrganizerAccount | ParticipantAccount;
 
-/** How long a Google sign-in counts as proof that the owner is at the screen. */
-export const GOOGLE_PROOF_MS = 10 * 60_000;
 const MAX_CHANGES = 10;
 
 function findAccount(role: AccountRole, email: string, id?: string): Account | undefined {
@@ -65,6 +63,12 @@ export type AccountEdit =
   | { action: "changePassword"; newPassword: string }
   | { action: "signOutOthers" };
 
+export interface OwnerProof {
+  password?: string;
+  google: boolean;
+}
+type Refusal = { ok: false; status: number; code?: "wrong_password" | "confirm"; error: string };
+
 export type AccountEditResult =
   | {
       ok: true;
@@ -73,7 +77,49 @@ export type AccountEditResult =
       account: ReturnType<typeof sanitizeOrganizer> | ReturnType<typeof sanitizeParticipant>;
       signedOutOthers: boolean;
     }
-  | { ok: false; status: number; code?: "wrong_password" | "confirm"; error: string };
+  | Refusal;
+
+/** Null when the person at the screen has shown that the account is theirs. */
+function checkProof(account: Account, proof: OwnerProof): Refusal | null {
+  if (proof.google) return null;
+  if (!account.password || !proof.password) {
+    return {
+      ok: false,
+      status: 403,
+      code: "confirm",
+      error: account.password
+        ? "Enter your current password."
+        : "Confirm with Google first. A confirmation lasts 10 minutes.",
+    };
+  }
+  return verifyServerPassword(proof.password, account.password)
+    ? null
+    : { ok: false, status: 403, code: "wrong_password", error: "That is not your current password." };
+}
+
+/**
+ * For changes outside the account itself that need the same proof, such as where
+ * the money goes. With `change`, also writes a line in the account's history.
+ */
+export function proveOrganizer(
+  me: { id: string; email: string },
+  proof: OwnerProof,
+  change?: Omit<AccountChange, "at">
+): Refusal | null {
+  const account = findAccount("organizer", me.email, me.id);
+  if (!account) return { ok: false, status: 401, error: "Please sign in again." };
+  const refused = checkProof(account, proof);
+  if (refused || !change) return refused;
+  const state = getServerWorkspace();
+  const entry: AccountChange = { ...change, at: new Date().toISOString() };
+  saveState({
+    ...state,
+    organizers: state.organizers.map((o) =>
+      o.id === account.id ? { ...o, changes: [entry, ...(o.changes || [])].slice(0, MAX_CHANGES) } : o
+    ),
+  });
+  return null;
+}
 
 /**
  * Changes one account. Being signed in is not enough: the person also gives the
@@ -84,31 +130,13 @@ export function editAccount(
   role: AccountRole,
   me: { id: string; email: string },
   edit: AccountEdit,
-  proof: { password?: string; google: boolean }
+  proof: OwnerProof
 ): AccountEditResult {
   const account = findAccount(role, me.email, me.id);
   if (!account) return { ok: false, status: 401, error: "Please sign in again." };
 
-  if (!proof.google) {
-    if (!account.password || !proof.password) {
-      return {
-        ok: false,
-        status: 403,
-        code: "confirm",
-        error: account.password
-          ? "Enter your current password."
-          : "Confirm with Google first. A confirmation lasts 10 minutes.",
-      };
-    }
-    if (!verifyServerPassword(proof.password, account.password)) {
-      return {
-        ok: false,
-        status: 403,
-        code: "wrong_password",
-        error: "That is not your current password.",
-      };
-    }
-  }
+  const refused = checkProof(account, proof);
+  if (refused) return refused;
 
   const at = new Date().toISOString();
   const changes: AccountChange[] = [];

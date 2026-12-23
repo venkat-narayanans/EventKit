@@ -597,6 +597,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                         <div className="ws-open px-4 pb-5 sm:px-5 sm:pl-12">
                           <p className="text-sm text-slate-600">
                             Pass number <span className="tabular-nums text-slate-900">{team.ticketId}</span>
+                            {team.paidOnline && ". Paid online"}
                             {team.utrNumber && (
                               <>
                                 . UPI reference <span className="tabular-nums text-slate-900">{team.utrNumber}</span>

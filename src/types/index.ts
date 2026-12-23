@@ -1,3 +1,5 @@
+import type { GatewayId } from "@/lib/gateways/info";
+
 export type EventCategory =
   | "hackathon"
   | "symposium"
@@ -49,7 +51,7 @@ export interface EventPhase {
 /** One entry of an account's own history, shown only to the person who owns it. */
 export interface AccountChange {
   at: string;
-  what: "name" | "organisation" | "password" | "devices";
+  what: "name" | "organisation" | "password" | "devices" | "payments";
   from?: string;
   to?: string;
 }
@@ -122,8 +124,13 @@ export interface Event {
   maxTeams: number;
   currentTeamsCount: number;
   isPaid: boolean;
+  /** What a squad pays. With online payment the server works it out from feeReceives. */
   ticketPrice: number;
   upiId?: string;
+  /** "upi": the squad sends the money itself and types the reference. Missing means "upi". */
+  feeMethod?: "upi" | "online";
+  /** What the college gets per squad after the gateway's charge, in rupees. */
+  feeReceives?: number;
   prizes: {
     first: string;
     second: string;
@@ -135,6 +142,41 @@ export interface Event {
   /** Organizer's Date.getTimezoneOffset(), so servers read event times correctly. */
   timezoneOffsetMinutes?: number;
   updatedAt?: string;
+}
+
+/** The payment gateway account of one organizer. The key secret is stored encrypted. */
+export interface PayoutAccount {
+  ownerId: string;
+  gateway: GatewayId;
+  keyId: string;
+  sealedSecret: string;
+  mode: "test" | "live";
+  chargePercent: number;
+  connectedAt: string;
+}
+
+/** One gateway order for one squad's fee. */
+export interface FeeOrder {
+  id: string;
+  gateway: GatewayId;
+  /** Extra value the payment window needs, for gateways that use one. */
+  session?: string;
+  ownerId: string;
+  eventId: string;
+  teamId: string;
+  teamName: string;
+  keyId: string;
+  mode: "test" | "live";
+  amountPaise: number;
+  status: "created" | "paid";
+  createdAt: string;
+  paymentId?: string;
+  method?: string;
+  /** What the gateway kept, GST included. */
+  chargePaise?: number;
+  paidAt?: string;
+  /** The squad had already paid, or no longer exists, so this money should go back. */
+  extra?: boolean;
 }
 
 export interface TeamMember {
@@ -160,6 +202,10 @@ export interface RegisteredTeam {
   ticketId: string;
   paymentStatus: "free" | "verified" | "pending";
   utrNumber?: string;
+  /** Set by the server when the payment gateway confirmed the payment. */
+  paidOnline?: boolean;
+  /** When this squad last opened the payment window. Keeps its place while it pays. */
+  payingSince?: string;
   registeredAt: string;
   checkedIn: boolean;
   checkedInAt?: string;

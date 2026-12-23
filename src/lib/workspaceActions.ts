@@ -29,9 +29,11 @@ import {
 } from "./permissions";
 import { isValidEmail, stripControlChars } from "./security";
 import { isSafeHttpUrl } from "./serverSecurity";
+import { MAX_FEE_RUPEES, paysOnline } from "./teamFee";
 import {
   addServerEventAlert,
   checkInServerTeamMembers,
+  countPlacesTaken,
   createServerJoinRequest,
   deleteServerCheckpoint,
   deleteServerEvent,
@@ -61,6 +63,7 @@ import {
   upsertServerRubric,
   upsertServerSponsorBounty,
   wasDeleted,
+  withServerFee,
   type ClientWorkspacePayload,
 } from "./serverStore";
 
@@ -258,11 +261,12 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     if (members.length < minMembers) {
       return refuse(400, `A squad needs at least ${minMembers} members for this event.`);
     }
-    const teamCount = state.teams.filter((t) => t.eventId === event.id).length;
-    if (event.maxTeams > 0 && teamCount >= event.maxTeams) {
+    if (event.maxTeams > 0 && countPlacesTaken(event) >= event.maxTeams) {
       return refuse(409, "This event is full.");
     }
-    if (event.isPaid) {
+    if (paysOnline(event)) {
+      paymentStatus = "pending";
+    } else if (event.isPaid) {
       if (utrNumber.length < 6) {
         return refuse(400, "Enter the UTR or reference number of your payment.");
       }
@@ -299,8 +303,7 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     ...ok({ team }),
     recheck: () => {
       if (isStaff || !(event.maxTeams > 0)) return null;
-      const count = getServerWorkspace().teams.filter((t) => t.eventId === event.id).length;
-      if (count <= event.maxTeams) return null;
+      if (countPlacesTaken(event) <= event.maxTeams) return null;
       removeServerTeam(team.id);
       return refuse(409, "This event just filled up. Please try again in a moment.");
     },
@@ -574,10 +577,18 @@ export function performWorkspaceAction(
           return refuse(403, "You can only edit the events you are assigned to.");
         }
       }
-      upsertServerEvent({
-        ...event,
-        ownerId: existing?.ownerId || getWorkspaceOwnerId(actor.organizer),
-      });
+      const ownerId = existing?.ownerId || getWorkspaceOwnerId(actor.organizer);
+      if (paysOnline(event)) {
+        const receives = Number(event.feeReceives);
+        if (!(receives >= 1 && receives <= MAX_FEE_RUPEES)) {
+          return refuse(400, `The entry fee must be between ₹1 and ₹${MAX_FEE_RUPEES.toLocaleString("en-IN")}.`);
+        }
+        // An event that already takes online payment can still be edited after a disconnect.
+        if (!paysOnline(existing) && !state.payoutAccounts.some((a) => a.ownerId === ownerId)) {
+          return refuse(409, "Connect a payment account under Payments before you charge online.");
+        }
+      }
+      upsertServerEvent({ ...withServerFee(event, ownerId), ownerId });
       return ok();
     }
     case "deleteEvent": {

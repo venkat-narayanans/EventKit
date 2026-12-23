@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Event, EventCategory, EventPhase } from "@/types";
+import { DEFAULT_CHARGE_PERCENT, MAX_FEE_RUPEES, squadPrice } from "@/lib/teamFee";
+import { usePayouts } from "./usePayouts";
 import { X, Sparkles, Pencil, Plus, Trash2 } from "lucide-react";
 
 interface CreateEventModalProps {
@@ -43,7 +45,14 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [registrationDeadline, setRegistrationDeadline] = useState(() => dateFromToday(29, "23:59"));
   const [isPaid, setIsPaid] = useState(false);
   const [ticketPrice, setTicketPrice] = useState(0);
-  const [upiId, setUpiId] = useState("fest@okicici");
+  const [upiId, setUpiId] = useState("");
+  /** Null until the organiser picks one: online when a payment account is connected. */
+  const [feeMethod, setFeeMethod] = useState<"upi" | "online" | null>(null);
+  const [feeReceives, setFeeReceives] = useState(500);
+  const { summary: payouts } = usePayouts(isOpen && isPaid);
+  const online = (feeMethod || (payouts?.connected ? "online" : "upi")) === "online";
+  const chargePercent = payouts?.chargePercent ?? DEFAULT_CHARGE_PERCENT;
+  const onlinePrice = feeReceives >= 1 && feeReceives <= MAX_FEE_RUPEES ? squadPrice(feeReceives, chargePercent) : 0;
   const [maxTeams, setMaxTeams] = useState(40);
   const [teamSizeMin, setTeamSizeMin] = useState(2);
   const [teamSizeMax, setTeamSizeMax] = useState(4);
@@ -70,7 +79,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       );
       setIsPaid(editingEvent.isPaid);
       setTicketPrice(editingEvent.ticketPrice);
-      setUpiId(editingEvent.upiId || "fest@okicici");
+      setUpiId(editingEvent.upiId || "");
+      setFeeMethod(editingEvent.feeMethod || "upi");
+      setFeeReceives(editingEvent.feeReceives || editingEvent.ticketPrice || 500);
       setMaxTeams(editingEvent.maxTeams);
       setTeamSizeMin(editingEvent.teamSizeMin);
       setTeamSizeMax(editingEvent.teamSizeMax);
@@ -91,7 +102,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setRegistrationDeadline(dateFromToday(29, "23:59"));
       setIsPaid(false);
       setTicketPrice(0);
-      setUpiId("fest@okicici");
+      setUpiId("");
+      setFeeMethod(null);
+      setFeeReceives(500);
       setMaxTeams(40);
       setTeamSizeMin(2);
       setTeamSizeMax(4);
@@ -108,7 +121,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || (isPaid && online && payouts && !payouts.connected)) return;
 
     const parsedRules = rulesText
       .split(/\r?\n/)
@@ -134,8 +147,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       teamSizeMax: Math.max(Number(teamSizeMin), Number(teamSizeMax)),
       maxTeams: Number(maxTeams),
       isPaid,
-      ticketPrice: isPaid ? Number(ticketPrice) : 0,
-      upiId: isPaid ? upiId.trim() : undefined,
+      // With online payment the server works out the price again from feeReceives.
+      ticketPrice: !isPaid ? 0 : online ? onlinePrice : Number(ticketPrice),
+      upiId: isPaid && !online ? upiId.trim() : undefined,
+      feeMethod: isPaid ? (online ? ("online" as const) : ("upi" as const)) : undefined,
+      feeReceives: isPaid && online ? Math.round(feeReceives) : undefined,
       prizes: {
         first: prizeFirst.trim() || "Gold Trophy + Cash Award",
         second: prizeSecond.trim() || "Silver Trophy",
@@ -394,7 +410,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   Entry fee
                 </h3>
                 <div className="text-sm text-slate-600">
-                  Charge an entry fee by UPI
+                  Squads pay when they register
                 </div>
               </div>
               <input
@@ -406,27 +422,83 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </div>
 
             {isPaid && (
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-                <div>
-                  <label className="font-medium text-slate-700">Fee per squad (₹)</label>
-                  <input
-                    type="number"
-                    min={10}
-                    value={ticketPrice}
-                    onChange={(e) => setTicketPrice(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-                <div>
-                  <label className="font-medium text-slate-700">Your UPI ID</label>
-                  <input
-                    type="text"
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="e.g. acm@sbi"
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
+              <div className="space-y-3 border-t border-slate-200 pt-3">
+                <fieldset className="grid gap-2 sm:grid-cols-2">
+                  <legend className="sr-only">How squads pay</legend>
+                  {(
+                    [
+                      ["online", "Online", "UPI apps and cards. Paid squads are confirmed for you."],
+                      ["upi", "To your UPI ID", "You check each payment and confirm it yourself."],
+                    ] as const
+                  ).map(([id, name, note]) => {
+                    const isPicked = (id === "online") === online;
+                    return (
+                      <label
+                        key={id}
+                        className={`flex cursor-pointer gap-2.5 rounded-xl border bg-white p-3 ${isPicked ? "border-blue-600" : "border-slate-300"}`}
+                      >
+                        <input type="radio" name="feeMethod" checked={isPicked} onChange={() => setFeeMethod(id)} className="mt-1 accent-blue-600" />
+                        <span>
+                          <span className="block font-semibold text-slate-900">{name}</span>
+                          <span className="block text-sm text-slate-600">{note}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+                {online ? (
+                  payouts && !payouts.connected ? (
+                    <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                      Connect your college&apos;s payment account under Payments first.
+                    </p>
+                  ) : (
+                    <div>
+                      <label htmlFor="fee-receives" className="font-medium text-slate-700">Your college gets, per squad (₹)</label>
+                      <input
+                        id="fee-receives"
+                        type="number"
+                        required
+                        min={1}
+                        max={MAX_FEE_RUPEES}
+                        step={1}
+                        value={feeReceives || ""}
+                        onChange={(e) => setFeeReceives(Number(e.target.value))}
+                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
+                      />
+                      {onlinePrice > 0 && (
+                        <p className="mt-2 text-sm text-slate-700">
+                          Squads see one price, <strong>₹{onlinePrice}</strong>. It covers the payment charge of {chargePercent}% plus 18% GST on that charge.
+                        </p>
+                      )}
+                    </div>
+                  )
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="fee-price" className="font-medium text-slate-700">Fee per squad (₹)</label>
+                      <input
+                        id="fee-price"
+                        type="number"
+                        min={10}
+                        value={ticketPrice}
+                        onChange={(e) => setTicketPrice(Number(e.target.value))}
+                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="fee-upi" className="font-medium text-slate-700">Your UPI ID</label>
+                      <input
+                        id="fee-upi"
+                        type="text"
+                        required
+                        value={upiId}
+                        onChange={(e) => setUpiId(e.target.value)}
+                        placeholder="e.g. acm@sbi"
+                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

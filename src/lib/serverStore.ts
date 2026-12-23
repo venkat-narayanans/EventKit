@@ -8,6 +8,7 @@ import {
   Event,
   EventAlert,
   EventCheckpoint,
+  FeeOrder,
   JudgeAssignment,
   JudgeScore,
   MatchmakingProfile,
@@ -16,6 +17,7 @@ import {
   OpenTeamSummary,
   OrganizerAccount,
   ParticipantAccount,
+  PayoutAccount,
   PortalOrg,
   PushSubscriptionRecord,
   QueuedOfflineScan,
@@ -47,6 +49,7 @@ import {
 } from "./serverSecurity";
 import { newId, newTicketId } from "./ids";
 import { buildEventStandings } from "./standings";
+import { DEFAULT_CHARGE_PERCENT, holdsPlace, MAX_FEE_RUPEES, paysOnline, squadPrice } from "./teamFee";
 import { judgeScoreKey, submissionKey } from "./workspaceRecords";
 import {
   getSupabaseAdminClient,
@@ -86,6 +89,9 @@ export interface ServerWorkspaceState {
   sponsorBounties: SponsorBounty[];
   eventAlerts: EventAlert[];
   pushSubscriptions?: PushSubscriptionRecord[];
+  /** Holds sealed gateway keys. No snapshot may ever include this list. */
+  payoutAccounts: PayoutAccount[];
+  feeOrders: FeeOrder[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -111,6 +117,8 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   sponsorBounties: [],
   eventAlerts: [],
   pushSubscriptions: [],
+  payoutAccounts: [],
+  feeOrders: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -173,6 +181,8 @@ function normalizeWorkspacePayload(
     pushSubscriptions: Array.isArray(parsed?.pushSubscriptions)
       ? parsed.pushSubscriptions
       : [],
+    payoutAccounts: Array.isArray(parsed?.payoutAccounts) ? parsed.payoutAccounts : [],
+    feeOrders: Array.isArray(parsed?.feeOrders) ? parsed.feeOrders : [],
   };
 }
 
@@ -313,12 +323,37 @@ function normalizeMembers(team: RegisteredTeam): TeamMember[] {
   }));
 }
 
+/** Squads that take up a place. Online squads that never paid lose theirs after a while. */
+export function countPlacesTaken(event: Event, exceptTeamId?: string): number {
+  return getServerWorkspace().teams.filter(
+    (t) => t.eventId === event.id && t.id !== exceptTeamId && holdsPlace(t, event)
+  ).length;
+}
+
+/**
+ * The server sets the price students pay, so a changed browser cannot. The unused
+ * fields are set to undefined on purpose: the event is merged over the old copy.
+ */
+export function withServerFee(event: Event, ownerId: string | undefined): Event {
+  if (!paysOnline(event)) return { ...event, feeMethod: undefined, feeReceives: undefined };
+  const receives = Math.min(MAX_FEE_RUPEES, Math.max(1, Math.round(Number(event.feeReceives)) || 1));
+  const account = getServerWorkspace().payoutAccounts.find((a) => a.ownerId === ownerId);
+  return {
+    ...event,
+    feeReceives: receives,
+    ticketPrice: squadPrice(receives, account?.chargePercent ?? DEFAULT_CHARGE_PERCENT),
+    upiId: undefined,
+  };
+}
+
 function recalculateEventTeamCounts(
   events: Event[],
   teams: RegisteredTeam[]
 ): Event[] {
+  const eventOf = new Map(events.map((e) => [e.id, e]));
   const counts = new Map<string, number>();
   for (const t of teams) {
+    if (!holdsPlace(t, eventOf.get(t.eventId))) continue;
     counts.set(t.eventId, (counts.get(t.eventId) || 0) + 1);
   }
   return events.map((ev) => ({
@@ -790,13 +825,13 @@ export function mergeClientWorkspace(
     if (allowed && !allowed.has(incoming.id)) continue;
     const index = events.findIndex((e) => e.id === incoming.id);
     if (index === -1) {
-      if (!allowed) events.unshift({ ...incoming, ownerId });
+      if (!allowed) events.unshift({ ...withServerFee(incoming, ownerId), ownerId });
     } else if (
       events[index].ownerId === ownerId &&
       incoming.updatedAt &&
       incoming.updatedAt > (events[index].updatedAt || "")
     ) {
-      events[index] = { ...events[index], ...incoming, ownerId };
+      events[index] = { ...events[index], ...withServerFee(incoming, ownerId), ownerId };
     }
   }
 

@@ -71,6 +71,10 @@ const VolunteersManager = dynamic(
   () => import("@/components/organizer/VolunteersManager").then((m) => m.VolunteersManager),
   { ssr: false, loading: PageLoading }
 );
+const PaymentsPage = dynamic(
+  () => import("@/components/organizer/PaymentsPage").then((m) => m.PaymentsPage),
+  { ssr: false }
+);
 const AccountPage = dynamic(
   () => import("@/components/organizer/AccountPage").then((m) => m.AccountPage),
   { ssr: false, loading: PageLoading }
@@ -394,6 +398,7 @@ export const HomeClient: React.FC<HomeClientProps> = ({
               {activeSection === "compliance" && <ComplianceDossier />}
               {activeSection === "sponsors" && <SponsorAlertsManager />}
               {activeSection === "volunteers" && <VolunteersManager />}
+              {activeSection === "payments" && <PaymentsPage />}
               {activeSection === "account" && <AccountPage />}
               </div>
             </div>

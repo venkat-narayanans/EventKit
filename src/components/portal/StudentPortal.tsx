@@ -17,6 +17,7 @@ import { EventPage } from "./EventPage";
 import { EventTicket, eventState } from "./EventTicket";
 import { InstallCard, InstallSheet, useInstallApp } from "./InstallApp";
 import { ParticipantAuthModal } from "./ParticipantAuthModal";
+import { PayPanel } from "./PayPanel";
 import { PassActions, PassCard, PassSheet } from "./PassCard";
 import { AlertsPage, AlertToast, usePortalAlerts } from "./PortalAlerts";
 import { StudentAccount } from "./StudentAccount";
@@ -366,6 +367,7 @@ export const StudentPortal: React.FC = () => {
               <>
                 {myPasses.length === 1 ? (
                   <>
+                    <PayPanel team={myPasses[0]} event={eventById.get(myPasses[0].eventId)} />
                     <PassCard team={myPasses[0]} event={eventById.get(myPasses[0].eventId)} />
                     <PassActions team={myPasses[0]} />
                   </>

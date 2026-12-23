@@ -4,8 +4,10 @@ import React, { useEffect, useState } from "react";
 import { Check, Copy, Plus, X } from "lucide-react";
 import { useStore, waitForRegistration } from "@/lib/store";
 import { isValidEmail } from "@/lib/security";
+import { paysOnline } from "@/lib/teamFee";
 import type { Event, RegisteredTeam, TeamMember } from "@/types";
 import { eventState } from "./EventTicket";
+import { owesOnline, PayPanel } from "./PayPanel";
 import { PassActions, PassCard } from "./PassCard";
 import { Field, Notice, pbtn, pfield } from "./ui";
 
@@ -45,6 +47,7 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
     setCollegeName((prev) => prev || currentParticipant.college);
   }, [currentParticipant]);
 
+  const online = paysOnline(event);
   const { isClosed, placesLeft } = eventState(event);
   const update = (id: string, change: { name?: string; email?: string }) =>
     setTeammates((list) => list.map((tm) => (tm.id === id ? { ...tm, ...change } : tm)));
@@ -80,7 +83,7 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
       collegeName: college,
       members,
       paymentStatus: event.isPaid ? "pending" : "free",
-      utrNumber: event.isPaid ? utrNumber.trim() : undefined,
+      utrNumber: event.isPaid && !online ? utrNumber.trim() : undefined,
     });
     const outcome = await waitForRegistration(created.id);
     setIsRegistering(false);
@@ -99,25 +102,35 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
   if (squads.length > 0 && !addingAnother && !isRegistering) {
     const squad = squads.find((t) => t.id === newTeamId) || squads[0];
     const others = squads.filter((t) => t.id !== squad.id);
+    const isQueued = offlineWorkspaceOps.some((c) => c.action === "registerTeam");
+    const owes = owesOnline(squad, event);
     return (
       <div className="space-y-4">
         <div>
           <h2 className="text-2xl font-semibold">
-            {newTeamId === squad.id ? "Your squad is registered" : "Your squad"}
+            {owes ? "One step left" : newTeamId === squad.id ? "Your squad is registered" : "Your squad"}
           </h2>
-          <p className="mt-1 text-base text-slate-600">Show this pass at the gate. One scan checks in the whole squad.</p>
+          {!owes && (
+            <p className="mt-1 text-base text-slate-600">Show this pass at the gate. One scan checks in the whole squad.</p>
+          )}
         </div>
-        {squad.paymentStatus === "pending" && (
+        {squad.paymentStatus === "pending" && !owes && (
           <Notice>The organiser still has to confirm your payment. The pass works at the gate after that.</Notice>
         )}
-        {offlineWorkspaceOps.some((c) => c.action === "registerTeam") && (
+        {isQueued && (
           <Notice>Saved on this phone. It is sent to the organiser when you are back online.</Notice>
         )}
-        <PassCard team={squad} event={event} />
-        <PassActions team={squad} />
-        <button type="button" onClick={() => onShowPass(squad)} className={`${pbtn.brand} w-full print:hidden`}>
-          Full screen
-        </button>
+        {owes ? (
+          !isQueued && <PayPanel key={squad.id} team={squad} event={event} startNow={newTeamId === squad.id} />
+        ) : (
+          <>
+            <PassCard team={squad} event={event} />
+            <PassActions team={squad} />
+            <button type="button" onClick={() => onShowPass(squad)} className={`${pbtn.brand} w-full print:hidden`}>
+              Full screen
+            </button>
+          </>
+        )}
         {others.map((t) => (
           <button key={t.id} type="button" onClick={() => onShowPass(t)} className={`${pbtn.secondary} w-full print:hidden`}>
             Show pass for {t.teamName}
@@ -217,7 +230,14 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
         </fieldset>
       )}
 
-      {event.isPaid && (
+      {online && (
+        <p className="rounded-3xl border border-slate-300 p-4 text-base">
+          <span className="block text-lg font-semibold">Entry fee ₹{event.ticketPrice}</span>
+          The same price for UPI and cards. You pay on the next screen.
+        </p>
+      )}
+
+      {event.isPaid && !online && (
         <fieldset className="space-y-4 rounded-3xl border border-slate-300 p-4">
           <legend className="px-1 text-lg font-semibold">Pay ₹{event.ticketPrice}</legend>
           <div className="flex items-center justify-between gap-3">
@@ -265,6 +285,8 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
           ? "No places left"
           : isRegistering
           ? "Registering"
+          : online
+          ? `Continue to pay ₹${event.ticketPrice}`
           : "Register and get pass"}
       </button>
       {addingAnother && (

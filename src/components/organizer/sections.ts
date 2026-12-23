@@ -3,6 +3,7 @@ import {
   CalendarDays,
   FileText,
   FolderGit2,
+  IndianRupee,
   LifeBuoy,
   ListChecks,
   Megaphone,
@@ -40,9 +41,10 @@ export const SECTION_GROUPS: Array<{ label: string; items: WorkspaceSection[] }>
     ],
   },
   {
-    label: "People",
+    label: "People and money",
     items: [
       { id: "volunteers", label: "Volunteers", icon: Users },
+      { id: "payments", label: "Payments", icon: IndianRupee },
       { id: "sponsors", label: "Sponsors and alerts", icon: Megaphone },
     ],
   },

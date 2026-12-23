@@ -12,6 +12,8 @@ export type DashboardSectionId =
   | "compliance"
   | "sponsors"
   | "volunteers"
+  /** Only for the organizer who owns the workspace. */
+  | "payments"
   /** Open to everyone who is signed in, unless a PIN holds this device on its pages. */
   | "account";
 
@@ -40,6 +42,7 @@ export const STATION_MODES: Record<StationRole, StationMeta> = {
       "compliance",
       "sponsors",
       "volunteers",
+      "payments",
     ],
     defaultSection: "events",
     allowEventMutate: true,

@@ -1,5 +1,8 @@
 import { createSupabaseServerClient } from "./server";
 
+/** How long a Google sign-in counts as proof that the owner is at the screen. */
+export const GOOGLE_PROOF_MS = 10 * 60_000;
+
 export interface GoogleUser {
   id: string;
   email: string;
@@ -55,4 +58,10 @@ export async function getGoogleUser(): Promise<GoogleUser | null> {
   } catch {
     return null;
   }
+}
+
+/** The address that Google confirmed in this browser within the last few minutes. */
+export async function recentGoogleEmail(): Promise<string | null> {
+  const google = await getGoogleUser();
+  return google && Date.now() - google.signedInAt < GOOGLE_PROOF_MS ? google.email : null;
 }

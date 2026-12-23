@@ -80,6 +80,8 @@ export const COLLECTIONS: CollectionSpec[] = [
     newestFirst: true,
     key: (s) => String(s?.endpoint ?? ""),
   },
+  { name: "payoutAccounts", kind: "list", key: (a) => String(a?.ownerId ?? "") },
+  { name: "feeOrders", kind: "list", newestFirst: true, key: byId },
 ];
 
 const SPEC_BY_NAME = new Map(COLLECTIONS.map((c) => [c.name as string, c]));

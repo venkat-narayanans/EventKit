@@ -290,7 +290,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
 
     expect(screen.getByText("On the day")).toBeTruthy();
     expect(screen.getByText("Judging and after")).toBeTruthy();
-    expect(screen.getByText("People")).toBeTruthy();
+    expect(screen.getByText("People and money")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Events" }).getAttribute("aria-current")).toBe("page");
 
     const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });

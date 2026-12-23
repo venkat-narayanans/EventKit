@@ -656,6 +656,7 @@ interface FestraStore {
     | "compliance"
     | "sponsors"
     | "volunteers"
+    | "payments"
     | "account";
   setActiveSection: (section: FestraStore["activeSection"]) => void;
 
