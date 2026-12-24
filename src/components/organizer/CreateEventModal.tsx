@@ -89,10 +89,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setMaxTeams(editingEvent.maxTeams);
       setTeamSizeMin(editingEvent.teamSizeMin);
       setTeamSizeMax(editingEvent.teamSizeMax);
-      setPrizePool(editingEvent.prizes.pool);
-      setPrizeFirst(editingEvent.prizes.first);
-      setPrizeSecond(editingEvent.prizes.second);
-      setPrizeThird(editingEvent.prizes.third);
+      setPrizePool(editingEvent.prizes?.pool || "");
+      setPrizeFirst(editingEvent.prizes?.first || "");
+      setPrizeSecond(editingEvent.prizes?.second || "");
+      setPrizeThird(editingEvent.prizes?.third || "");
       setRulesText((editingEvent.rules || DEFAULT_RULES).join("\n"));
       setPhases(editingEvent.phases || []);
     } else {

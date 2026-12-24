@@ -76,9 +76,9 @@ export const EventPage: React.FC<EventPageProps> = ({
   ];
 
   const prizes = [
-    ["First", event.prizes.first],
-    ["Second", event.prizes.second],
-    ["Third", event.prizes.third],
+    ["First", event.prizes?.first],
+    ["Second", event.prizes?.second],
+    ["Third", event.prizes?.third],
   ].filter(([, value]) => value?.trim());
 
   const facts: Array<{ icon: typeof Users; label: string; value: React.ReactNode; note?: string }> = [
@@ -231,10 +231,10 @@ export const EventPage: React.FC<EventPageProps> = ({
                   </ul>
                 </Section>
               )}
-              {(prizes.length > 0 || event.prizes.pool) && (
+              {(prizes.length > 0 || event.prizes?.pool) && (
                 <Section title="Prizes">
                   <dl className="divide-y divide-slate-200">
-                    {[...prizes, ["Total", event.prizes.pool]]
+                    {[...prizes, ["Total", event.prizes?.pool]]
                       .filter(([, value]) => value)
                       .map(([place, value]) => (
                         <div key={place} className="flex items-baseline justify-between gap-4 py-2.5 text-base">
@@ -248,7 +248,7 @@ export const EventPage: React.FC<EventPageProps> = ({
               {event.rules?.length > 0 && (
                 <Section title="Rules">
                   <ul className="max-w-[65ch] list-disc space-y-2 pl-5 text-base text-slate-800 marker:text-blue-600">
-                    {event.rules.map((rule, i) => (
+                    {(event.rules || []).map((rule, i) => (
                       <li key={i}>{rule}</li>
                     ))}
                   </ul>

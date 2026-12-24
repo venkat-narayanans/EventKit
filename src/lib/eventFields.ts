@@ -31,6 +31,8 @@ export function cleanEvent(event: Event, existing?: Event): Event {
     isHidden: undefined,
     certificateSeed: undefined,
     orgId: undefined,
+    prizes: { first: "", second: "", third: "", pool: "", ...(existing?.prizes || {}), ...(event.prizes || {}) },
+    rules: Array.isArray(event.rules) ? event.rules : existing?.rules || [],
   };
   const extra: Partial<Event> = {};
   if ("stage" in event) extra.stage = isEventStage(event.stage) ? event.stage : existing?.stage;
