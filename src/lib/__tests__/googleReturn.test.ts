@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { middleware } from "@/middleware";
+import nextConfig from "../../../next.config.mjs";
 
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: async () => ({
@@ -9,15 +9,12 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 describe("Google sign-in return", () => {
-  it("sends a code that lands on the home page to the callback", () => {
-    const res = middleware(new NextRequest("https://festra.test/?code=abc"));
-    expect(res.headers.get("location")).toBe("https://festra.test/auth/callback?code=abc");
-  });
-
-  it("leaves ordinary pages alone", () => {
-    for (const path of ["/", "/?view=dashboard", "/scanner?code=abc"]) {
-      expect(middleware(new NextRequest(`https://festra.test${path}`)).headers.get("location")).toBeNull();
-    }
+  it("sends only a code that lands on the home page to the callback", async () => {
+    const rules = (await nextConfig.redirects!()).filter((r) => r.destination === "/auth/callback");
+    // Next.js keeps the rest of the address, so the code arrives with it.
+    expect(rules).toEqual([
+      { source: "/", has: [{ type: "query", key: "code" }], destination: "/auth/callback", permanent: false },
+    ]);
   });
 
   it("explains a sign-in that started on another address", async () => {

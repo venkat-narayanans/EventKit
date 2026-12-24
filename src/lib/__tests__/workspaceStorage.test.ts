@@ -48,6 +48,22 @@ describe("Saving to the database", () => {
     expect(new Set(teams.map((t: { ticketId: string }) => t.ticketId)).size).toBe(40);
   });
 
+  it("answers a refresh in a few bytes until something changes", async () => {
+    const org = await setup();
+    const server = newServer();
+    const first = await onServer(server, () => load("scope=organizer", org.cookie));
+    const again = `scope=organizer&known=${first.data.version}`;
+    expect((await onServer(server, () => load(again, org.cookie))).data).toEqual({
+      ok: true,
+      unchanged: true,
+      version: first.data.version,
+    });
+    await onServer(server, () => send({ action: "registerTeam", team: makeTeam("tm-new", "evt-1") }));
+    const changed = await onServer(server, () => load(again, org.cookie));
+    expect(changed.data.teams).toHaveLength(1);
+    expect(changed.data.version).not.toBe(first.data.version);
+  });
+
   it("keeps both edits when two servers change the same team", async () => {
     const org = await setup();
     const members = ["a", "b", "c", "d"].map((id, i) => ({

@@ -123,6 +123,11 @@ export function readPaidOrder(
   return { plan: plan as PlanTier, organizerId };
 }
 
+/** Pretend payments for organiser plans. Never on the live site, whatever the settings say. */
+export const allowsTestCheckout = (): boolean =>
+  process.env.VERCEL_ENV !== "production" &&
+  (process.env.NODE_ENV !== "production" || process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true");
+
 export function createSandboxCheckoutSignature(
   orderId: string,
   plan: PlanTier,

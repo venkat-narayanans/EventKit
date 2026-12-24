@@ -4,6 +4,7 @@ import {
   fetchRazorpayOrder,
   PLAN_CATALOG,
   PlanTier,
+  allowsTestCheckout,
   readPaidOrder,
   verifyRazorpayCheckoutSignature,
   verifySandboxCheckoutSignature,
@@ -76,9 +77,7 @@ export async function POST(request: Request) {
     let verifiedMode: "razorpay" | "sandbox" = "razorpay";
     let finalPaymentId = paymentId;
 
-    const allowTestSandbox =
-      process.env.NODE_ENV !== "production" ||
-      process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
+    const allowTestSandbox = allowsTestCheckout();
     if (!keySecret && !allowTestSandbox) {
       return NextResponse.json(
         {

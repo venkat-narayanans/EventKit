@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { raiseAlert } from "@/lib/alerts";
 import { errorResponse, NO_STORE } from "@/lib/apiSession";
-import { runDailyJobs } from "@/lib/daily";
+import { runDailyJobsNow } from "@/lib/daily";
 import { constantTimeEqual } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   try {
-    return NextResponse.json({ ok: true, report: await runDailyJobs("daily") }, { headers: NO_STORE });
+    return NextResponse.json({ ok: true, report: await runDailyJobsNow() }, { headers: NO_STORE });
   } catch (error) {
     await raiseAlert("daily_failed", "serious", "The daily jobs stopped with an error");
     return errorResponse(error, "The daily jobs failed.");

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { errorResponse } from "@/lib/apiSession";
 import { newId } from "@/lib/ids";
+import { checkSharedRateLimit } from "@/lib/sharedRateLimit";
 import { runWorkspaceTransaction, upsertServerPushSubscription } from "@/lib/serverStore";
 import {
-  checkRateLimit,
   getClientIp,
   stripControlChars,
   verifySameOrigin,
@@ -41,15 +41,15 @@ export async function POST(request: Request) {
   }
 
   const ip = getClientIp(request);
-  const rate = checkRateLimit(`push-sub:${ip}`, 300, 60_000);
-  if (!rate.allowed) {
-    return NextResponse.json(
-      { ok: false, error: "Too many subscription requests." },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
-    );
-  }
-
   try {
+    const rate = await checkSharedRateLimit(`push-sub:${ip}`, 1000, 10 * 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { ok: false, error: "Too many subscription requests." },
+        { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+      );
+    }
+
     const body = (await request.json()) as {
       subscription?: {
         endpoint?: string;

@@ -16,7 +16,8 @@ import {
   registerServerParticipant,
   runWorkspaceTransaction,
 } from "@/lib/serverStore";
-import { checkLoginLimit } from "@/lib/sharedRateLimit";
+import { checkLoginLimit, checkSharedRateLimit } from "@/lib/sharedRateLimit";
+import { answerIfChanged } from "@/lib/unchanged";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ interface ParticipantBody {
   college?: string;
   passes?: Array<{ teamId?: string; ticketId?: string }>;
   orgId?: string;
+  known?: string;
 }
 
 function tooMany(seconds: number, error: string) {
@@ -81,7 +83,7 @@ export async function POST(request: Request) {
         const { participant } = resolveActor(sessions);
         return { participant, ...getStudentWorkspaceSnapshot(participant, passes, orgId) };
       });
-      return NextResponse.json({ ok: true, ...snapshot }, { headers: NO_STORE });
+      return answerIfChanged({ ok: true, ...snapshot }, body.known);
     }
 
     const rate = checkRateLimit(`participant-auth:${ip}`, 120, 60_000);
@@ -109,6 +111,13 @@ export async function POST(request: Request) {
           limit.retryAfterSeconds,
           "Too many failed login attempts. Please wait a minute before trying again."
         );
+      }
+    } else {
+      // A whole campus can share one address, so this is wide. It stops a script, not a class.
+      const limit = await checkSharedRateLimit(`part-register:${ip}`, 300, 10 * 60_000);
+      if (!limit.allowed) {
+        auditSecurityEvent("participant_register_rate_limited", { ip });
+        return tooMany(limit.retryAfterSeconds, "Too many new accounts from your network. Please wait a few minutes.");
       }
     }
 

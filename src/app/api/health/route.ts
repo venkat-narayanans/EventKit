@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { sendDueMail } from "@/lib/background";
+import { runAfterResponse, sendDueMail } from "@/lib/background";
+import { runDailyJobsIfDue } from "@/lib/daily";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 import { readWorkspace } from "@/lib/serverStore";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 interface KeepAliveSnapshot {
   checkedAt: number;
@@ -107,6 +109,7 @@ export async function GET(request: Request) {
   const healthy = !configured || supabase.dbOk;
   if (configured && healthy && forceKeepAlive && !process.env.VITEST) {
     await readWorkspace(() => sendDueMail()).catch(() => {});
+    if (process.env.VERCEL_ENV === "production") runAfterResponse(runDailyJobsIfDue);
   }
 
   return NextResponse.json(

@@ -169,6 +169,7 @@ describe("Razorpay Billing & Signature Verification", () => {
       headers,
       body: JSON.stringify({ plan: "pro" }),
     });
+    const checkoutAgain = checkoutReq.clone();
     const checkoutRes = await checkoutPost(checkoutReq);
     const checkoutData = await checkoutRes.json();
     expect(checkoutRes.status).toBe(200);
@@ -185,10 +186,16 @@ describe("Razorpay Billing & Signature Verification", () => {
         sandboxToken: checkoutData.sandboxToken,
       }),
     });
+    const verifyAgain = verifyReq.clone();
     const verifyRes = await verifyPost(verifyReq);
     const verifyData = await verifyRes.json();
     expect(verifyRes.status).toBe(200);
     expect(verifyData.verified).toBe(true);
     expect(verifyData.mode).toBe("sandbox");
+
+    // On the live site the same request is refused, whatever the setting says.
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect((await checkoutPost(checkoutAgain)).status).toBe(503);
+    expect((await verifyPost(verifyAgain)).status).toBe(503);
   });
 });

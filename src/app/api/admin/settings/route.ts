@@ -3,6 +3,7 @@ import { NO_STORE } from "@/lib/apiSession";
 import { DEFAULT_GATEWAY } from "@/lib/gateways/info";
 import { getGateway } from "@/lib/gateways";
 import { SITE_NAME } from "@/lib/seo";
+import { allowsTestCheckout } from "@/lib/payments";
 import { readSettings } from "@/lib/siteSettings";
 import { adminRoute } from "@/lib/staff";
 
@@ -21,9 +22,8 @@ export const GET = adminRoute("settings.manage", async () => {
         { name: "Email service (Resend)", isOn: has("RESEND_API_KEY", "EMAIL_FROM_ADDRESS"), missing: "RESEND_API_KEY and EMAIL_FROM_ADDRESS" },
         { name: "Online payments (Cashfree)", isOn: getGateway(DEFAULT_GATEWAY).isReady(), missing: "CASHFREE_APP_ID and CASHFREE_SECRET_KEY" },
         { name: "Real money in online payments", isOn: process.env.FESTRA_ALLOW_LIVE_FEES === "true", missing: "FESTRA_ALLOW_LIVE_FEES" },
-        { name: "Daily jobs", isOn: has("CRON_SECRET"), missing: "CRON_SECRET" },
       ],
-      warnings: process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true" ? ["Test checkout for organiser plans is on. Turn FESTRA_ALLOW_TEST_CHECKOUT off before you sell plans."] : [],
+      warnings: allowsTestCheckout() && process.env.NODE_ENV === "production" ? ["Test checkout for organiser plans is on. Turn FESTRA_ALLOW_TEST_CHECKOUT off before you sell plans."] : [],
     },
     { headers: NO_STORE }
   );

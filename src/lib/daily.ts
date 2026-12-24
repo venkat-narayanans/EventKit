@@ -5,6 +5,7 @@ import { releaseDueMessages } from "./messages";
 import { findMismatches } from "./paymentRecords";
 import { auditSecurityEvent } from "./serverSecurity";
 import { getServerWorkspace, readWorkspace, runWorkspaceTransaction } from "./serverStore";
+import { checkSharedRateLimit } from "./sharedRateLimit";
 import { settleOpenOrders } from "./teamPayments";
 
 export interface DailyReport {
@@ -44,4 +45,27 @@ export async function runDailyJobs(reason: string): Promise<DailyReport> {
   await flushMail();
   await callAccounts("app_cleanup", {});
   return { records: made.rows, backupOk: checked.ok, found, mismatches: mismatches.length, messages };
+}
+
+/** True for one caller in 20 hours, across all servers. */
+const takeTurn = async () => (await checkSharedRateLimit("daily-jobs", 1, 20 * 60 * 60_000)).allowed;
+
+/**
+ * Runs the daily jobs when nobody has today. The hourly check of the site calls this, so the
+ * backup does not depend on the host's timer or its CRON_SECRET.
+ */
+export async function runDailyJobsIfDue(): Promise<void> {
+  if (!(await takeTurn())) return;
+  try {
+    await runDailyJobs("daily");
+  } catch (error) {
+    await raiseAlert("daily_failed", "serious", "The daily jobs stopped with an error");
+    throw error;
+  }
+}
+
+/** The host's own timer. It always runs, and the hourly check then has nothing left to do. */
+export async function runDailyJobsNow(): Promise<DailyReport> {
+  await takeTurn();
+  return runDailyJobs("daily");
 }

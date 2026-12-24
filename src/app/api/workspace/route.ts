@@ -12,6 +12,7 @@ import {
   runWorkspaceTransaction,
 } from "@/lib/serverStore";
 import { checkSharedRateLimit } from "@/lib/sharedRateLimit";
+import { answerIfChanged } from "@/lib/unchanged";
 import { readSettings } from "@/lib/siteSettings";
 import {
   performWorkspaceAction,
@@ -19,6 +20,12 @@ import {
 } from "@/lib/workspaceActions";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Published events are the same for everyone, so the hosting network answers most students
+ * itself. Browsers keep nothing. A change shows after about ten seconds.
+ */
+const SHARED_FOR_SECONDS = { "Cache-Control": "public, max-age=0, s-maxage=10, stale-while-revalidate=20" };
 
 export async function GET(request: Request) {
   try {
@@ -55,9 +62,9 @@ export async function GET(request: Request) {
         );
       }
       sendDueMail();
-      return NextResponse.json(
+      return answerIfChanged(
         { ok: true, scope: "organizer", ...snapshot, emailsOn: await canSendNow() },
-        { headers: NO_STORE }
+        searchParams.get("known")
       );
     }
 
@@ -66,7 +73,10 @@ export async function GET(request: Request) {
     const portal = await readWorkspace(() =>
       getPortalSnapshot({ eventId: searchParams.get("event"), orgId: searchParams.get("org") })
     );
-    return NextResponse.json({ ok: true, scope: "portal", ...portal }, { headers: NO_STORE });
+    return NextResponse.json(
+      { ok: true, scope: "portal", ...portal },
+      { headers: portal.org ? SHARED_FOR_SECONDS : NO_STORE }
+    );
   } catch (error) {
     return errorResponse(error, "Invalid request.");
   }

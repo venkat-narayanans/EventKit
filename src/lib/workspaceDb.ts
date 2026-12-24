@@ -27,6 +27,9 @@ const MAX_ATTEMPTS = 6;
 const FULL_RELOAD_MS = 10 * 60_000;
 /** Re-reads a little of the past, so rows saved at the same moment are not missed. */
 const REFRESH_OVERLAP_MS = 60_000;
+/** A database that does not answer must not hold up everyone who is waiting. */
+const DB_TIMEOUT_MS = 20_000;
+const READ_CHUNK = 100;
 
 export class WorkspaceStorageError extends Error {
   constructor(message = "The database could not be reached. Nothing was saved.") {
@@ -99,7 +102,11 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
         auth: { persistSession: false, autoRefreshToken: false },
         global: {
           // Next.js caches fetch by default. Database reads must be live.
-          fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+          fetch: (input, init) => {
+            const limit = AbortSignal.timeout(DB_TIMEOUT_MS);
+            const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit;
+            return fetch(input, { ...init, cache: "no-store", signal });
+          },
         },
       }),
     };
@@ -139,7 +146,7 @@ function fail(error: unknown): never {
   throw new WorkspaceStorageError();
 }
 
-async function readRows(client: SupabaseClient, sinceMs?: number): Promise<Row[]> {
+async function readRows(client: SupabaseClient): Promise<Row[]> {
   const out: Row[] = [];
   let lastId: string | null = null;
   for (;;) {
@@ -150,7 +157,6 @@ async function readRows(client: SupabaseClient, sinceMs?: number): Promise<Row[]
       .order("id", { ascending: true })
       .limit(PAGE_SIZE);
     if (lastId !== null) query = query.gt("id", lastId);
-    if (sinceMs) query = query.gt("updated_at", new Date(sinceMs).toISOString());
     const { data, error } = await query;
     if (error || !Array.isArray(data)) fail(error || "No data returned");
     const page = data as Row[];
@@ -159,6 +165,41 @@ async function readRows(client: SupabaseClient, sinceMs?: number): Promise<Row[]
     lastId = page[page.length - 1].id;
   }
 }
+
+/** The rows saved since then that this server does not hold yet. Only those are downloaded. */
+async function readChangedRows(client: SupabaseClient, sinceMs: number, held: Map<string, Row>): Promise<Row[]> {
+  const ids: string[] = [];
+  let lastId: string | null = null;
+  for (;;) {
+    let query = client
+      .from(TABLE)
+      .select("id, updated_at")
+      .like("id", `${rowPrefix()}%`)
+      .gt("updated_at", new Date(sinceMs).toISOString())
+      .order("id", { ascending: true })
+      .limit(PAGE_SIZE);
+    if (lastId !== null) query = query.gt("id", lastId);
+    const { data, error } = await query;
+    if (error || !Array.isArray(data)) fail(error || "No data returned");
+    const page = data as Array<Pick<Row, "id" | "updated_at">>;
+    for (const row of page) if (!isSameVersion(held.get(row.id), row)) ids.push(row.id);
+    if (page.length < PAGE_SIZE) break;
+    lastId = page[page.length - 1].id;
+  }
+  const out: Row[] = [];
+  for (let i = 0; i < ids.length; i += READ_CHUNK) {
+    const { data, error } = await client
+      .from(TABLE)
+      .select("id, payload, updated_at")
+      .in("id", ids.slice(i, i + READ_CHUNK));
+    if (error || !Array.isArray(data)) fail(error || "No data returned");
+    out.push(...(data as Row[]));
+  }
+  return out;
+}
+
+const isSameVersion = (held: Row | undefined, row: Pick<Row, "updated_at">) =>
+  held?.updated_at === row.updated_at;
 
 async function insertRows(client: SupabaseClient, rows: Row[]): Promise<Map<string, string>> {
   const inserted = new Map<string, string>();
@@ -244,11 +285,11 @@ async function refresh(client: SupabaseClient, binding: WorkspaceBinding): Promi
     return;
   }
 
-  const changed = await readRows(client, Math.max(1, e.cursor - REFRESH_OVERLAP_MS));
+  const changed = await readChangedRows(client, Math.max(1, e.cursor - REFRESH_OVERLAP_MS), e.rows);
   const touched = new Set<string>();
   for (const row of changed) {
     e.cursor = Math.max(e.cursor, new Date(row.updated_at).getTime());
-    if (e.rows.get(row.id)?.updated_at === row.updated_at) continue;
+    if (isSameVersion(e.rows.get(row.id), row)) continue;
     e.rows.set(row.id, row);
     touched.add(row.payload.c);
   }

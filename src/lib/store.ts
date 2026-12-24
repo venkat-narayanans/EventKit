@@ -322,11 +322,21 @@ let reconciledFor: string | null = null;
 
 type OrganizerFetch = { data: ServerWorkspaceData | null; status: number };
 
+type Versioned = { version?: string; unchanged?: boolean };
+/** The last answers of the server. When nothing changed, it only says so. */
+let lastOrganizerAnswer: (ServerWorkspaceData & Versioned) | null = null;
+let lastStudentAnswer: (Record<string, unknown> & Versioned) | null = null;
+
 async function requestOrganizerWorkspace(): Promise<OrganizerFetch> {
+  const held = lastOrganizerAnswer;
   try {
-    const res = await fetch("/api/workspace?scope=organizer", { cache: "no-store" });
+    const known = held?.version ? `&known=${encodeURIComponent(held.version)}` : "";
+    const res = await fetch(`/api/workspace?scope=organizer${known}`, { cache: "no-store" });
     const data = await res.json().catch(() => null);
-    return { data: res.ok && data?.ok ? data : null, status: res.status };
+    if (!res.ok || !data?.ok) return { data: null, status: res.status };
+    if (data.unchanged) return { data: held, status: res.status };
+    lastOrganizerAnswer = data;
+    return { data, status: res.status };
   } catch {
     return { data: null, status: 0 };
   }
@@ -435,9 +445,9 @@ export async function fetchPortalEventsFromServer(): Promise<boolean> {
     return false;
   };
   try {
-    const res = await fetch(`/api/workspace?scope=portal&${query}`, {
-      cache: "no-store",
-    });
+    // The server's answer says that browsers must not keep it. Asking for "no-store" here
+    // would also skip the copy that the hosting network keeps for a few seconds.
+    const res = await fetch(`/api/workspace?scope=portal&${query}`);
     // Another poster was opened while this answer was on its way.
     if (portalQuery() !== query) return fetchPortalEventsFromServer();
     if (!res.ok) return failed();
@@ -516,6 +526,7 @@ export async function fetchStudentWorkspaceFromServer(): Promise<boolean> {
     .slice(0, 50)
     .map((t) => ({ teamId: t.id, ticketId: t.ticketId }));
   if (!currentParticipant && passes.length === 0) return false;
+  const held = lastStudentAnswer;
   try {
     const res = await fetch("/api/participants", {
       method: "POST",
@@ -524,10 +535,13 @@ export async function fetchStudentWorkspaceFromServer(): Promise<boolean> {
         action: "sync",
         passes,
         orgId: useStore.getState().portalOrg?.id || "",
+        known: held?.version,
       }),
     });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.ok) return false;
+    const answer = await res.json().catch(() => null);
+    if (!res.ok || !answer?.ok) return false;
+    const data = answer.unchanged ? held : answer;
+    lastStudentAnswer = data;
     if (currentParticipant && !data.participant) {
       notify("signed_out", "Your session has ended. Sign in again to see your squads.");
     }

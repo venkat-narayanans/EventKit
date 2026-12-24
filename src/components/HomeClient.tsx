@@ -16,6 +16,7 @@ import {
   hasPermission,
 } from "@/lib/permissions";
 import { initNativeShellListeners } from "@/lib/mobileNative";
+import { DASHBOARD_REFRESH_MS, keepFresh } from "@/lib/refresh";
 import { Event } from "@/types";
 import { Header } from "@/components/Header";
 import { SyncNoticeBanner } from "@/components/SyncNoticeBanner";
@@ -252,24 +253,10 @@ export const HomeClient: React.FC<HomeClientProps> = ({
 
       void syncNow();
 
-      const handleFocusOrVisible = () => {
-        if (document.visibilityState === "visible") {
-          void syncNow();
-        }
-      };
-      const intervalId = window.setInterval(() => {
-        if (document.visibilityState === "visible") {
-          void syncNow();
-        }
-      }, 8000);
-
-      window.addEventListener("focus", handleFocusOrVisible);
-      document.addEventListener("visibilitychange", handleFocusOrVisible);
+      const stop = keepFresh(syncNow, DASHBOARD_REFRESH_MS);
       return () => {
         active = false;
-        window.clearInterval(intervalId);
-        window.removeEventListener("focus", handleFocusOrVisible);
-        document.removeEventListener("visibilitychange", handleFocusOrVisible);
+        stop();
       };
     }
   }, [viewMode, currentUserId]);

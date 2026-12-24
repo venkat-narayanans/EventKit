@@ -20,7 +20,7 @@ import {
   runWorkspaceTransaction,
   updateServerVolunteer,
 } from "@/lib/serverStore";
-import { checkLoginLimit } from "@/lib/sharedRateLimit";
+import { checkLoginLimit, checkSharedRateLimit } from "@/lib/sharedRateLimit";
 import type { OrganizerAccount, VolunteerPermission, VolunteerRoleId } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +74,13 @@ export async function POST(request: Request) {
 
     switch (body.action) {
       case "register": {
+        const limit = await checkSharedRateLimit(`org-register:${ip}`, 20, 60 * 60_000);
+        if (!limit.allowed) {
+          auditSecurityEvent("organizer_register_rate_limited", { ip });
+          return refuse(429, "Too many new accounts from your network. Please try again later.", {
+            "Retry-After": String(limit.retryAfterSeconds),
+          });
+        }
         // The id and plan are decided here. Values sent by the browser are ignored.
         const res = await runWorkspaceTransaction(() =>
           registerServerOrganizer({

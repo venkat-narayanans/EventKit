@@ -3,7 +3,8 @@ name: Vercel & Supabase Keep-Alive Check
 on:
   schedule:
     # Every hour: GitHub emails the repository's owner when the site or its database does not
-    # answer. It also keeps Supabase from pausing, and sends scheduled messages that are due.
+    # answer. It also keeps Supabase from pausing, and sends scheduled messages that are due
+    # and starts the daily backup.
     - cron: "17 * * * *"
   workflow_dispatch: # Allows manual trigger anytime from GitHub Actions
 
@@ -14,7 +15,7 @@ jobs:
     steps:
       - name: Ping Vercel Health + Supabase Auth/DB Keep-Alive
         run: |
-          SITE_URL="${{ vars.SITE_URL || 'https://eventkit-psi.vercel.app' }}"
+          SITE_URL="${{ vars.SITE_URL || 'https://feztra.online' }}"
           echo "Pinging $SITE_URL/api/health?keepalive=1 ..."
           HEALTH_STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" --retry 3 --retry-delay 3 "$SITE_URL/api/health?keepalive=1")
           cat /tmp/health.json
@@ -27,7 +28,7 @@ jobs:
 
       - name: Warm Up Google OAuth / Supabase GoTrue Settings
         run: |
-          SITE_URL="${{ vars.SITE_URL || 'https://eventkit-psi.vercel.app' }}"
+          SITE_URL="${{ vars.SITE_URL || 'https://feztra.online' }}"
           echo "Pinging $SITE_URL/api/auth/warmup ..."
           WARM_STATUS=$(curl -sS -o /tmp/warmup.json -w "%{http_code}" --retry 3 --retry-delay 3 "$SITE_URL/api/auth/warmup")
           cat /tmp/warmup.json

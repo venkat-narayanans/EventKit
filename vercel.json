@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "env -i PATH=\"$PATH\" HOME=\"$HOME\" npm test && npm run build",
   "crons": [{ "path": "/api/cron/daily", "schedule": "30 20 * * *" }]
 }

@@ -269,6 +269,9 @@ interface RateLimitEntry {
 const rateBuckets = new Map<string, RateLimitEntry>();
 const MAX_BUCKETS = 2000;
 
+/** Test hook: a server that has not counted anything yet. */
+export const resetRateLimits = (): void => rateBuckets.clear();
+
 /**
  * Sliding fixed-window per-IP rate limiter protecting public API routes from abuse.
  */

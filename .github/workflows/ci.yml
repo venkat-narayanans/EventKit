@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+  schedule:
+    # Mondays: finds newly reported security holes in the packages, also in weeks without changes.
+    - cron: "23 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        step: ["npm test", "npx tsc --noEmit", "npm run lint", "npm run build", "npm audit --omit=dev --audit-level=high"]
+    name: ${{ matrix.step }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: ${{ matrix.step }}

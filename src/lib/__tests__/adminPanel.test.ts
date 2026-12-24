@@ -10,6 +10,8 @@ import { callAccounts, setAccountsDb } from "../accountsDb";
 import { openAccountsDbFor, startLocalPostgres } from "../localAccountsDb";
 import { findMismatches } from "../paymentRecords";
 import { registerServerOrganizer, getServerWorkspace, resetServerWorkspace, runWorkspaceTransaction, saveState } from "../serverStore";
+import { runDailyJobsIfDue } from "../daily";
+import { resetRateLimits } from "../security";
 import { toCsv } from "../admin/table";
 import { apiRequest, cookieFor, load, makeEvent, makeOrganizer, makeTeam, send } from "./support/api";
 
@@ -261,6 +263,16 @@ describe("The admin panel's pages and actions", () => {
     expect((await res.json()).report).toMatchObject({ backupOk: true, mismatches: 0 });
     expect((await table("backups")).rows[0].cells.state).toBe("Works");
     vi.unstubAllEnvs();
+  });
+
+  it("makes one backup a day from the hourly check, without the host's timer", async () => {
+    const count = async () => (await pg.query<{ n: number }>("select count(*)::int as n from app.backups")).rows[0].n;
+    await pg.exec("delete from app.rate_limits");
+    resetRateLimits();
+    const before = await count();
+    await runDailyJobsIfDue();
+    await runDailyJobsIfDue();
+    expect(await count()).toBe(before + 1);
   });
 
   it("puts a backup back, removes what came later, and can undo that", async () => {

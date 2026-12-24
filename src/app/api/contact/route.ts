@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { ContactPayload, validateContactPayload } from "@/lib/contact";
 import { raiseAlert } from "@/lib/alerts";
 import { readSettings } from "@/lib/siteSettings";
+import { checkSharedRateLimit } from "@/lib/sharedRateLimit";
 import {
-  checkRateLimit,
   escapeHtml,
   getClientIp,
   stripControlChars,
@@ -19,10 +19,14 @@ export async function POST(request: Request) {
   }
 
   const ip = getClientIp(request);
-  const rate = checkRateLimit(`contact:${ip}`, 10, 60_000);
+  // Each message is kept in the database, so the limit holds across all servers.
+  const rate = await checkSharedRateLimit(`contact:${ip}`, 10, 10 * 60_000).catch(() => null);
+  if (!rate) {
+    return NextResponse.json({ ok: false, error: "We could not take your message. Please try again." }, { status: 503 });
+  }
   if (!rate.allowed) {
     return NextResponse.json(
-      { ok: false, error: "Too many submissions. Please wait a minute and try again." },
+      { ok: false, error: "Too many submissions. Please wait a few minutes and try again." },
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
     );
   }

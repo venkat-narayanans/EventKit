@@ -4,6 +4,7 @@ import { readWorkspace } from "@/lib/serverStore";
 import {
   PLAN_CATALOG,
   PlanTier,
+  allowsTestCheckout,
   createSandboxCheckoutSignature,
 } from "@/lib/payments";
 import {
@@ -47,9 +48,7 @@ export async function POST(request: Request) {
 
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    const allowTestSandbox =
-      process.env.NODE_ENV !== "production" ||
-      process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true";
+    const allowTestSandbox = allowsTestCheckout();
 
     // Fail closed in production if live Razorpay credentials are not configured
     if (!(keyId && keySecret) && !allowTestSandbox) {

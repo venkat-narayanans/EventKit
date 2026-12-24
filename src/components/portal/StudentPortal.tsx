@@ -13,6 +13,7 @@ import {
 import { ADMISSION_LABELS, admissionOf, isAdmitted } from "@/lib/eventStage";
 import { pushAppUrl, type EventTab, type PortalTab } from "@/lib/navigation";
 import { FROM_HOME } from "@/lib/portalScope";
+import { keepFresh, PORTAL_EVERY, STUDENT_REFRESH_MS } from "@/lib/refresh";
 import type { RegisteredTeam } from "@/types";
 import { EventPage } from "./EventPage";
 import { EventTicket, eventState } from "./EventTicket";
@@ -100,24 +101,17 @@ export const StudentPortal: React.FC = () => {
     eventIds: Array.from(squadEventIds),
   });
 
-  const refresh = useCallback(async () => {
-    await Promise.all([fetchPortalEventsFromServer(), fetchStudentWorkspaceFromServer()]);
+  const refresh = useCallback(async (turn = 0) => {
+    await Promise.all([
+      turn % PORTAL_EVERY === 0 ? fetchPortalEventsFromServer() : null,
+      fetchStudentWorkspaceFromServer(),
+    ]);
   }, []);
 
   useEffect(() => {
     if (isTest()) return;
     void refresh();
-    const refreshIfVisible = () => {
-      if (!document.hidden) void refresh();
-    };
-    const timer = window.setInterval(refreshIfVisible, 12_000);
-    window.addEventListener("focus", refreshIfVisible);
-    document.addEventListener("visibilitychange", refreshIfVisible);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refreshIfVisible);
-      document.removeEventListener("visibilitychange", refreshIfVisible);
-    };
+    return keepFresh(refresh, STUDENT_REFRESH_MS, { slowsWhenIdle: true });
   }, [refresh]);
 
   useEffect(() => {
