@@ -28,7 +28,8 @@ const FULL_RELOAD_MS = 10 * 60_000;
 /** Re-reads a little of the past, so rows saved at the same moment are not missed. */
 const REFRESH_OVERLAP_MS = 60_000;
 /** A database that does not answer must not hold up everyone who is waiting. */
-const DB_TIMEOUT_MS = 20_000;
+const READ_TIMEOUT_MS = 8_000;
+const SAVE_TIMEOUT_MS = 20_000;
 const READ_CHUNK = 100;
 
 export class WorkspaceStorageError extends Error {
@@ -102,10 +103,15 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
         auth: { persistSession: false, autoRefreshToken: false },
         global: {
           // Next.js caches fetch by default. Database reads must be live.
-          fetch: (input, init) => {
-            const limit = AbortSignal.timeout(DB_TIMEOUT_MS);
+          fetch: async (input, init) => {
+            const limit = AbortSignal.timeout(init?.method === "GET" ? READ_TIMEOUT_MS : SAVE_TIMEOUT_MS);
             const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit;
-            return fetch(input, { ...init, cache: "no-store", signal });
+            try {
+              return await fetch(input, { ...init, cache: "no-store", signal });
+            } catch (error) {
+              // The client library tries again after any other error, which would double the wait.
+              throw limit.aborted ? new DOMException("The database did not answer in time.", "AbortError") : error;
+            }
           },
         },
       }),
