@@ -31,7 +31,7 @@ export function cleanEvent(event: Event, existing?: Event): Event {
     isHidden: undefined,
     certificateSeed: undefined,
     orgId: undefined,
-    prizes: { first: "", second: "", third: "", pool: "", ...(existing?.prizes || {}), ...(event.prizes || {}) },
+    prizes: event.prizes || existing?.prizes || { first: "", second: "", third: "", pool: "" },
     rules: Array.isArray(event.rules) ? event.rules : existing?.rules || [],
   };
   const extra: Partial<Event> = {};
