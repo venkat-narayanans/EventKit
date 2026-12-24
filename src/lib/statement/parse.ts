@@ -80,6 +80,8 @@ type Columns = Partial<Record<Column, Cell>>;
 const HEADERS: Array<[Column, RegExp]> = [
   ["balance", /balance/i],
   ["type", /^(type|dr ?[/|] ?cr|cr ?[/|] ?dr|debit ?[/|] ?credit|credit ?[/|] ?debit|transaction type|txn type)\.?$/i],
+  // One column for both, such as "Withdrawal (Dr) / Deposit (Cr)".
+  ["amount", /(withdraw|debit).*(deposit|credit)|(deposit|credit).*(withdraw|debit)/i],
   ["credit", /credit|deposit|received|paid in|^cr\b/i],
   ["debit", /debit|withdraw|paid out|^dr\b/i],
   ["date", /\bdate\b/i],
@@ -136,7 +138,13 @@ function directionFromWords(text: string): 1 | -1 | 0 {
   return credit === debit ? 0 : credit < debit ? 1 : -1;
 }
 
-function readAmount(lines: Line[], columns: Columns | null): number | null {
+/** The totals under a table must not be mixed up with its last payment, so the line with the date goes first. */
+function readAmount(block: Block, columns: Columns | null): number | null {
+  const own = block.lines.filter((l) => l === block.start);
+  return (columns && readAmountOf(own, columns)) ?? readAmountOf(block.lines, columns);
+}
+
+function readAmountOf(lines: Line[], columns: Columns | null): number | null {
   const cells = lines.flatMap((l) => l.cells);
   const money = cells.map(readMoney).filter((m): m is Money => m !== null);
   const words = directionFromWords(cells.map((c) => c.text).join(" "));
@@ -190,7 +198,45 @@ function startDate(line: Line, columns: Columns | null): { date: string | null; 
 
 interface Block {
   date: string | null;
+  /** The line with the date. */
+  start: Line;
   lines: Line[];
+}
+
+/** The period that a file names, such as "1 Dec 2026 to 24 Dec 2026", for dates without a year. */
+function periodOf(lines: Line[]): [string, string] | null {
+  const text = lines.map((l) => l.cells.map((c) => c.text).join(" ")).join("\n");
+  const written = text.match(new RegExp(`\\b\\d{1,2}\\s*${MONTH}[\\s,.']*(?:20)?\\d{2}(?![\\d:])`, "gi")) || [];
+  const dates = written.map((w) => readDate(w)?.date).filter((d): d is string => Boolean(d)).sort();
+  return dates.length > 1 ? [dates[0], dates[dates.length - 1]] : null;
+}
+
+/**
+ * Without a readable header, the balances show which way the money went: the balance
+ * before a payment plus or minus its amount gives the balance after it. This counts only
+ * when it holds for the whole file in one order, oldest first or newest first.
+ */
+function amountsFromBalance(blocks: Block[]): Array<number | null> {
+  const none = blocks.map(() => null);
+  const rows = blocks.map((block) => {
+    const sure = block.start.cells.map(readMoney).filter((m): m is Money => Boolean(m?.sure));
+    return sure.length === 2 ? { amount: sure[0].paise, balance: sure[1].paise } : null;
+  });
+  const readWith = (step: 1 | -1): Array<number | null> | null => {
+    let isFalse = false;
+    const amounts = rows.map((own, i) => {
+      const before = rows[i - step];
+      if (!own || !before || own.amount === 0) return null;
+      if (before.balance + own.amount === own.balance) return own.amount;
+      if (before.balance - own.amount === own.balance) return -own.amount;
+      isFalse = true;
+      return null;
+    });
+    return isFalse || amounts.every((a) => a === null) ? null : amounts;
+  };
+  const oldestFirst = readWith(1);
+  const newestFirst = readWith(-1);
+  return oldestFirst && newestFirst ? none : oldestFirst || newestFirst || none;
 }
 
 function toBlocks(lines: Line[]): Array<Block & { columns: Columns | null }> {
@@ -206,6 +252,9 @@ function toBlocks(lines: Line[]): Array<Block & { columns: Columns | null }> {
     const header = readHeader(line);
     if (header) {
       columns = header;
+      // A payment that goes on from the page before. Page totals stay out of it.
+      const isTotal = (l: Line) => l.cells.some((c) => readMoney(c)?.sure);
+      blocks[blocks.length - 1]?.lines.push(...waiting.filter((l) => !isTotal(l)));
       waiting = [];
       sinceHeader = 0;
       continue;
@@ -214,7 +263,7 @@ function toBlocks(lines: Line[]): Array<Block & { columns: Columns | null }> {
     const last = blocks[blocks.length - 1];
     if (start) {
       if (columns && sinceHeader === 0 && waiting.some((l) => l.cells.some((c) => /\d{6}|upi/i.test(c.text)))) isCentred = true;
-      const block = { date: start.date, lines: [line], columns };
+      const block = { date: start.date, start: line, lines: [line], columns };
       if (isCentred) {
         for (const w of waiting) {
           const nearLast = last && lastY !== undefined && w.y !== undefined && line.y !== undefined && Math.abs(w.y - lastY) < Math.abs(line.y - w.y);
@@ -226,19 +275,25 @@ function toBlocks(lines: Line[]): Array<Block & { columns: Columns | null }> {
       blocks.push(block);
       sinceHeader += 1;
       lastY = line.y;
-      if (!start.date) {
-        // "1 Dec" with the year on the next line.
-        block.date = null;
-      }
     } else waiting.push(line);
   }
   blocks[blocks.length - 1]?.lines.push(...waiting);
 
+  const period = periodOf(lines);
   for (const block of blocks) {
     if (block.date) continue;
-    const text = block.lines[0].cells.map((c) => c.text).find((t) => readDate(t));
+    // "1 Dec" with the year on the next line, or only at the top of the file.
+    const text = block.start.cells.map((c) => c.text).find((t) => readDate(t));
     const year = block.lines.slice(1, 3).flatMap((l) => l.cells).map((c) => /^(20\d{2})\b/.exec(c.text.trim())?.[1]).find(Boolean);
-    if (text && year) block.date = readDate(text, Number(year))?.date ?? null;
+    if (!text) continue;
+    if (year) block.date = readDate(text, Number(year))?.date ?? null;
+    else {
+      const [from, to] = period || ["", ""];
+      const fitting = [Number(from.slice(0, 4)), Number(to.slice(0, 4))]
+        .map((y) => (y ? readDate(text, y)?.date : null))
+        .filter((d): d is string => Boolean(d) && d! >= from && d! <= to);
+      block.date = new Set(fitting).size === 1 ? fitting[0] : null;
+    }
   }
   return blocks;
 }
@@ -274,8 +329,9 @@ export function readStatement(lines: Line[], wanted: string[]): StatementResult 
   let withNumber = 0;
   let withoutNumber = 0;
 
-  for (const block of blocks) {
-    const paise = readAmount(block.lines, block.columns);
+  const fromBalance = amountsFromBalance(blocks);
+  for (const [index, block] of blocks.entries()) {
+    const paise = readAmount(block, block.columns) ?? fromBalance[index];
     const texts = textsOf(block.lines);
     const all = Array.from(new Set(texts.flatMap(findReferences)));
     if (paise !== null) {

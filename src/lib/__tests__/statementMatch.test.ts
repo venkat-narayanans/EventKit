@@ -87,6 +87,15 @@ describe("confirming squads from a statement", () => {
     expect(saved("t1").paymentStatus).toBe("pending");
   });
 
+  it("confirms a full payment that follows a wrong one, and reports a second full one", async () => {
+    await squad("t1", A);
+    const codes = [squadCode("t1")];
+    const { data } = await statement([received("635800000001", { paise: 100, codes }), received(A, { codes }), received(B, { codes })]);
+    expect(data.report.confirmed).toHaveLength(1);
+    expect(data.report.problems).toMatchObject([{ kind: "paid_twice", reference: B }]);
+    expect(saved("t1")).toMatchObject({ paymentStatus: "verified", utrNumber: A });
+  });
+
   it("keeps a payment used, also after its squad is deleted", async () => {
     await squad("t1", A);
     await statement([received(A)]);

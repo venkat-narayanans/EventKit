@@ -219,7 +219,7 @@ export function applyStatement(ownerId: string, confirmedBy: string, upload: Sta
   }
 
   const isConfirmed = new Set(report.confirmed.map((c) => c.teamId));
-  report.problems = report.problems.filter((p) => p.kind !== "unclear" || !isConfirmed.has(p.teamId));
+  report.problems = report.problems.filter((p) => p.kind === "paid_twice" || !isConfirmed.has(p.teamId));
 
   if (changes.size > 0) {
     const usedNow = new Set(newlyUsed.map((u) => u.reference));
