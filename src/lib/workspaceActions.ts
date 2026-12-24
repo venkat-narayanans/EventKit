@@ -30,8 +30,7 @@ import {
   whyNoRegistration,
 } from "./eventActions";
 import { cleanEvent } from "./eventFields";
-import { ADMISSION_LABELS, admissionOf, isAdmitted } from "./eventStage";
-import { hasPassed } from "./eventTime";
+import { ADMISSION_LABELS, admissionOf, isAdmitted, isHandInClosed } from "./eventStage";
 import { newId, newTicketId } from "./ids";
 import { canJudgeAccessTeam } from "./judgingAccess";
 import { calculateWeightedScore } from "./normalization";
@@ -147,6 +146,7 @@ export interface WorkspaceActionBody {
   couponCode?: string;
   coupon?: Partial<Coupon> & { eventId: string };
   refundId?: string;
+  amountPaise?: number;
   message?: { eventId?: string; audience?: string; subject?: string; body?: string; sendAt?: string };
   messageId?: string;
   reference?: string;
@@ -413,9 +413,8 @@ function submitMilestone(body: WorkspaceActionBody, actor: WorkspaceActor): Acti
 
   if (isSquadMember(actor, team, body.ticketId)) {
     if (!isAdmitted(team)) return refuse(403, "Your squad has no place in this event yet.");
-    if (["results", "archived"].includes(event.stage || "")) return refuse(403, "This event is over.");
     if (sub.phaseId && !phase) return refuse(404, "This submission phase no longer exists.");
-    if (hasPassed(phase?.deadline, event.timezoneOffsetMinutes)) {
+    if (isHandInClosed(event, phase)) {
       return refuse(403, "The deadline for this phase has passed.");
     }
   } else {

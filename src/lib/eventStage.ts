@@ -42,6 +42,13 @@ export function whyClosed(event: Event, now: number = Date.now()): string | null
   return null;
 }
 
+/** A phase closes at its deadline. Without phases, hand-in closes when judging starts or the event ends. */
+export function isHandInClosed(event: Event, phase?: { deadline?: string }, now?: number): boolean {
+  if (["results", "archived"].includes(event.stage || "")) return true;
+  if (phase) return hasPassed(phase.deadline, event.timezoneOffsetMinutes, now);
+  return event.stage === "judging" || hasPassed(event.endDate, event.timezoneOffsetMinutes, now);
+}
+
 /** Squads are fixed once registration closes. The organiser can still change them. */
 export const isTeamLocked = (event: Event, now?: number): boolean =>
   (Boolean(event.stage) && !["published", "registration_open"].includes(event.stage!)) ||

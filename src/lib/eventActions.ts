@@ -621,6 +621,24 @@ const HANDLERS: Record<string, Handler> = {
     return ok();
   },
 
+  /** An organiser promises money back to a squad of their own event, and then sends it themselves. */
+  recordRefund(body, actor, staff) {
+    const team = findTeam(body.teamId);
+    const denied = staff(team?.eventId);
+    if (denied) return denied;
+    const made = recordRefund({
+      teamId: team!.id,
+      amountPaise: Number(body.amountPaise),
+      reason: String(body.reason || ""),
+      by: actor.organizer?.name || "",
+    });
+    if (!made.ok) return refuse(made.status, made.error);
+    return {
+      ...ok({ refundId: made.refund.id }),
+      recheck: () => (undoRefundOverPaid(made.refund.id) ? refuse(409, "Someone else just refunded this payment.") : null),
+    };
+  },
+
   markRefundSent(body, actor) {
     if (!actor.organizer) return refuse(401, "Please sign in as an organizer to do this.");
     return markRefundSent(body, actor);

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
-import { isAdmitted, isTeamLocked } from "@/lib/eventStage";
-import { hasPassed } from "@/lib/eventTime";
+import { isAdmitted, isHandInClosed } from "@/lib/eventStage";
 import { newId } from "@/lib/ids";
 import { canJudgeAccessTeam } from "@/lib/judgingAccess";
 import { getWorkspaceOwnerId, isJudgeOnly } from "@/lib/permissions";
@@ -128,10 +127,7 @@ export async function POST(request: Request) {
       }
       if (!isAdmitted(team)) return { status: 403, error: "Your squad has no place in this event yet." };
       const phase = event.phases?.find((p) => p.id === phaseId);
-      const isLate = phase
-        ? hasPassed(phase.deadline, event.timezoneOffsetMinutes)
-        : isTeamLocked(event) && hasPassed(event.endDate, event.timezoneOffsetMinutes);
-      if (isLate || event.stage === "results" || event.stage === "archived") {
+      if (isHandInClosed(event, phase)) {
         return { status: 403, error: "The deadline for this phase has passed." };
       }
       if (state.storedFiles.filter((f) => f.teamId === team.id).length >= MAX_FILES_PER_TEAM) {
