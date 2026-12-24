@@ -8,12 +8,14 @@ import {
   countPlacesTaken,
   getEventUpiId,
   getServerWorkspace,
+  isReferenceTaken,
   participantOwnsTeam,
   readWorkspace,
   runWorkspaceTransaction,
   saveState,
   ticketProvesTeam,
 } from "./serverStore";
+import { squadCode } from "./statementMatch";
 import { paysOnline, readUpiReference } from "./teamFee";
 import type { WorkspaceActor } from "./workspaceActions";
 
@@ -156,6 +158,8 @@ export interface UpiDetails {
   upiId: string;
   name: string;
   amountPaise: number;
+  /** Goes with the payment as its note, so the statement shows whose it is. */
+  code: string;
 }
 
 export interface CheckoutDetails {
@@ -199,7 +203,7 @@ export async function startTeamPayment(
     saveState({
       ...state,
       teams: state.teams.map((t) =>
-        t.id === team.id ? { ...t, payingSince: now, ...(online ? {} : { paidTo: upiId }) } : t
+        t.id === team.id ? { ...t, payingSince: now, ...(online ? {} : { paidTo: upiId, feeDue: event.ticketPrice }) } : t
       ),
     });
     return {
@@ -214,7 +218,7 @@ export async function startTeamPayment(
   });
   if (!plan.ok) return plan;
   if (!plan.online || !plan.bank) {
-    return { ok: true, paid: false, way: "upi", upiId: plan.upiId as string, name: plan.name, amountPaise: plan.amountPaise };
+    return { ok: true, paid: false, way: "upi", upiId: plan.upiId as string, name: plan.name, amountPaise: plan.amountPaise, code: squadCode(team.id) };
   }
 
   const bank = await refreshBank(ownerId as string, plan.bank, runWorkspaceTransaction);
@@ -285,14 +289,19 @@ export function sendUpiReference(access: TeamAccess, value: string): { ok: true;
   }
   const reference = readUpiReference(value);
   if (!reference) return refuse(400, "The reference number has 12 digits. Find it in your UPI app, in the details of this payment.");
-  const mine = new Set(state.events.filter((e) => e.ownerId === ownerId).map((e) => e.id));
-  if (state.teams.some((t) => t.id !== team.id && mine.has(t.eventId) && t.utrNumber === reference)) {
-    return refuse(409, "This reference number was already used for another squad.");
+  if (isReferenceTaken(ownerId, reference, team.id)) {
+    return refuse(409, "This number was already sent for another squad. If it is your payment, ask the organiser for help.");
   }
   saveState({
     ...state,
     teams: state.teams.map((t) =>
-      t.id === team.id ? { ...t, utrNumber: reference, paymentRejectedAt: undefined } : t
+      t.id === team.id ? {
+            ...t,
+            utrNumber: reference,
+            referenceSentAt: new Date().toISOString(),
+            paymentRejectedAt: undefined,
+            paymentCheck: undefined,
+          } : t
     ),
   });
   return { ok: true, reference };

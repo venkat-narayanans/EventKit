@@ -19,6 +19,7 @@ import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import { readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkLoginLimit } from "@/lib/sharedRateLimit";
 import { recentGoogleEmail } from "@/lib/supabase/googleUser";
+import { applyStatement, cleanUpload, waitingReferences } from "@/lib/statementMatch";
 import { settleOpenOrders } from "@/lib/teamPayments";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +78,21 @@ export async function POST(request: Request) {
       const found = await settleOpenOrders(me.id);
       const summary = await readWorkspace(() => getPayeeSummary(me.id, true));
       return NextResponse.json({ ok: true, found, summary }, { headers: NO_STORE });
+    }
+
+    if (body.action === "waitingReferences") {
+      const references = await readWorkspace(() => waitingReferences(me.id));
+      return NextResponse.json({ ok: true, references }, { headers: NO_STORE });
+    }
+    if (body.action === "statement") {
+      const upload = cleanUpload(body);
+      const report = await runWorkspaceTransaction(() => {
+        const current = owner();
+        return current ? applyStatement(current.id, current.name, upload) : null;
+      });
+      if (!report) return refuse(401, SIGN_IN_AGAIN);
+      auditSecurityEvent("payment_statement", { ip, email: maskEmail(me.email), ok: true });
+      return NextResponse.json({ ok: true, report }, { headers: NO_STORE });
     }
 
     const upiId = read("upiId");

@@ -208,6 +208,20 @@ export interface TeamMember {
   checkedInAt?: string;
 }
 
+export interface PaymentCheck {
+  result: "not_found" | "amount" | "taken" | "too_old" | "returned";
+  at: string;
+  receivedPaise?: number;
+}
+
+/** A payment counts for one squad only, also after its event is deleted. */
+export interface UsedReference {
+  ownerId: string;
+  reference: string;
+  teamId: string;
+  at: string;
+}
+
 export interface RegisteredTeam {
   id: string;
   eventId: string;
@@ -229,6 +243,13 @@ export interface RegisteredTeam {
   paidTo?: string;
   /** When the organiser could not find the payment. The squad then sends its reference again. */
   paymentRejectedAt?: string;
+  /** The fee in rupees that this squad was shown when it paid. */
+  feeDue?: number;
+  referenceSentAt?: string;
+  /** Why the organiser's statement did not confirm this squad. */
+  paymentCheck?: PaymentCheck;
+  /** Who confirmed the payment, so the organiser can look back. */
+  paymentConfirmed?: { by: "statement" | "person"; name: string; at: string };
   registeredAt: string;
   checkedIn: boolean;
   checkedInAt?: string;

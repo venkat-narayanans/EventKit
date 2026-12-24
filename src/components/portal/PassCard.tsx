@@ -6,7 +6,7 @@ import { PassTear } from "@/components/PassTear";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
 import type { Event, RegisteredTeam } from "@/types";
-import { owesFee } from "@/lib/teamFee";
+import { mayEnter, owesFee } from "@/lib/teamFee";
 import { PayPanel } from "./PayPanel";
 import { Sheet } from "./Sheet";
 import { formatDay, pbtn } from "./ui";
@@ -21,12 +21,18 @@ export const PassCard: React.FC<{ team: RegisteredTeam; event?: Event }> = ({ te
       </span>
     </div>
     <div className="flex flex-col items-center gap-3 px-5 pb-5 pt-6 text-center">
-      <QrMatrix
-        value={buildTicketQrPayload(team.eventId, team.id, team.ticketId)}
-        size={216}
-        fgColor="#132126"
-        ariaLabel={`QR pass for ${team.teamName}`}
-      />
+      {mayEnter(team) ? (
+        <QrMatrix
+          value={buildTicketQrPayload(team.eventId, team.id, team.ticketId)}
+          size={216}
+          fgColor="#132126"
+          ariaLabel={`QR pass for ${team.teamName}`}
+        />
+      ) : (
+        <p className="max-w-[17rem] py-6 text-base text-slate-700">
+          Your entry QR appears here when the payment is confirmed. Keep this number to find your squad again.
+        </p>
+      )}
       <p className="break-all text-lg font-semibold tabular-nums">{team.ticketId}</p>
     </div>
     <PassTear page="border border-slate-300 bg-slate-50" />
@@ -64,10 +70,12 @@ export const PassActions: React.FC<{ team: RegisteredTeam }> = ({ team }) => {
         {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
         {copied ? "Copied" : "Copy number"}
       </button>
-      <button type="button" onClick={() => window.print()} className={`${pbtn.secondary} !px-3 text-sm`}>
-        <Printer className="h-4 w-4" />
-        Print or save
-      </button>
+      {mayEnter(team) && (
+        <button type="button" onClick={() => window.print()} className={`${pbtn.secondary} !px-3 text-sm`}>
+          <Printer className="h-4 w-4" />
+          Print or save
+        </button>
+      )}
     </div>
   );
 };

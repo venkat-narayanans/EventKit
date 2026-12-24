@@ -14,6 +14,7 @@ import {
 } from "@/types";
 import { certificateCodeFor } from "./ids";
 import { isValidEmail } from "./security";
+import { mayEnter } from "./teamFee";
 import { buildCertificateVerifyUrl, buildQrSvgPaths } from "./qr";
 
 export const CERT_CANVAS_WIDTH = 1200;
@@ -192,7 +193,8 @@ export function buildRecipientsFromEvent(
   const recipients: CertificateRecipient[] = [];
   const seenKeys = new Set<string>();
 
-  const eventTeams = teams.filter((t) => t.eventId === eventId);
+  // A squad that never paid did not take part.
+  const eventTeams = teams.filter((t) => t.eventId === eventId && mayEnter(t));
 
   for (const team of eventTeams) {
     const members =

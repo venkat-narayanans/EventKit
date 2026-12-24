@@ -9,6 +9,7 @@ import {
   EventAlert,
   EventCheckpoint,
   FeeOrder,
+  UsedReference,
   JudgeAssignment,
   JudgeScore,
   MatchmakingProfile,
@@ -52,9 +53,11 @@ import { buildEventStandings } from "./standings";
 import {
   holdsPlace,
   MAX_FEE_RUPEES,
+  mayEnter,
   ONLINE_CHARGE_PERCENT,
   paymentChange,
   paysOnline,
+  readUpiReference,
   squadPrice,
   type PaymentDecision,
 } from "./teamFee";
@@ -100,6 +103,8 @@ export interface ServerWorkspaceState {
   /** Where the money goes. Only the owner sees it, through the payments route. */
   payeeDetails: PayeeDetails[];
   feeOrders: FeeOrder[];
+  /** UPI payments that already confirmed a squad. */
+  usedReferences: UsedReference[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -127,6 +132,7 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   pushSubscriptions: [],
   payeeDetails: [],
   feeOrders: [],
+  usedReferences: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -191,6 +197,7 @@ function normalizeWorkspacePayload(
       : [],
     payeeDetails: Array.isArray(parsed?.payeeDetails) ? parsed.payeeDetails : [],
     feeOrders: Array.isArray(parsed?.feeOrders) ? parsed.feeOrders : [],
+    usedReferences: Array.isArray(parsed?.usedReferences) ? parsed.usedReferences : [],
   };
 }
 
@@ -336,6 +343,16 @@ export function countPlacesTaken(event: Event, exceptTeamId?: string): number {
   return getServerWorkspace().teams.filter(
     (t) => t.eventId === event.id && t.id !== exceptTeamId && holdsPlace(t, event)
   ).length;
+}
+
+/** True when a payment already belongs to another squad of this organiser. */
+export function isReferenceTaken(ownerId: string | undefined, reference: string, teamId: string): boolean {
+  const state = getServerWorkspace();
+  if (state.usedReferences.some((u) => u.ownerId === ownerId && u.reference === reference && u.teamId !== teamId)) {
+    return true;
+  }
+  const mine = new Set(state.events.filter((e) => e.ownerId === ownerId).map((e) => e.id));
+  return state.teams.some((t) => t.id !== teamId && mine.has(t.eventId) && t.utrNumber === reference);
 }
 
 /** The UPI ID squads should pay. An event from before the Payments page keeps its own. */
@@ -610,7 +627,8 @@ export function getStudentWorkspaceSnapshot(
   );
 
   return {
-    teams,
+    // Who confirmed a payment is only for the organiser.
+    teams: teams.map(({ paymentConfirmed: _by, ...t }) => t),
     events: toPublicEvents(state.events.filter((e) => squadEventIds.has(e.id))),
     eventAlerts: getPublicAlerts(squadEventIds),
     submissions: state.submissions.filter((s) => teamIds.has(s.teamId)),
@@ -690,12 +708,34 @@ export function removeServerTeam(teamId: string): ServerWorkspaceState {
 
 export function setServerPaymentStatus(
   teamId: string,
-  decision: PaymentDecision
+  decision: PaymentDecision,
+  confirmedBy: string
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
+  const at = new Date().toISOString();
+  const team = current.teams.find((t) => t.id === teamId);
+  const ownerId = current.events.find((e) => e.id === team?.eventId)?.ownerId;
+  const reference = readUpiReference(team?.utrNumber || "");
+  const others = current.usedReferences.filter(
+    (u) => !(u.teamId === teamId && u.ownerId === ownerId && u.reference === reference)
+  );
   return saveState({
     ...current,
-    teams: current.teams.map((t) => (t.id === teamId ? { ...t, ...paymentChange(decision) } : t)),
+    teams: current.teams.map((t) =>
+      t.id === teamId
+        ? {
+            ...t,
+            ...paymentChange(decision),
+            ...(decision === "verified" ? { paymentConfirmed: { by: "person" as const, name: confirmedBy, at } } : {}),
+          }
+        : t
+    ),
+    usedReferences:
+      decision === "verified" && ownerId && reference
+        ? [{ ownerId, reference, teamId, at }, ...others]
+        : decision === "not_received"
+        ? others
+        : current.usedReferences,
   });
 }
 
@@ -837,7 +877,8 @@ export interface ClientWorkspacePayload {
 export function mergeClientWorkspace(
   payload: ClientWorkspacePayload,
   ownerId: string,
-  allowedEventIds?: string[]
+  allowedEventIds?: string[],
+  isVolunteer = false
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
   const deletedEvents = new Set(current.deletedEventIds);
@@ -895,7 +936,19 @@ export function mergeClientWorkspace(
     if (!t?.id || !t.ticketId || current.teams.some((own) => own.id === t.id)) return t;
     const ticketId = usedTickets.has(t.ticketId.toUpperCase()) ? newTicketId() : t.ticketId;
     usedTickets.add(ticketId.toUpperCase());
-    return { ...t, ticketId };
+    // An unpaid squad cannot get in by arriving in a volunteer's saved copy.
+    const isUnproven = isVolunteer && events.some((e) => e.id === t.eventId && e.isPaid);
+    return isUnproven
+      ? {
+          ...t,
+          ticketId,
+          paymentStatus: "pending" as const,
+          paymentConfirmed: undefined,
+          checkedIn: false,
+          checkedInAt: undefined,
+          members: (t.members || []).map((m) => ({ ...m, present: false, checkedInAt: undefined })),
+        }
+      : { ...t, ticketId };
   });
   const teams = addMissing("teams", current.teams, newTeams, (t) => t.id);
   const teamEvent = new Map(teams.map((t) => [t.id, t.eventId]));
@@ -932,7 +985,7 @@ export function mergeClientWorkspace(
     ),
     checkpointScans: deduplicateAndMergeCheckpointScans(
       current.checkpointScans,
-      ofKnownTeam(payload.checkpointScans),
+      ofKnownTeam(payload.checkpointScans).filter((s) => teams.some((t) => t.id === s.teamId && mayEnter(t))),
       current.checkpoints
     ).merged,
     judgeAssignments: addMissing(

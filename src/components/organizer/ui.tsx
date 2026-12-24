@@ -311,7 +311,9 @@ export const Empty: React.FC<{ title: string; text?: React.ReactNode; children?:
   </div>
 );
 
-export const PresentButton: React.FC<{ present: boolean; name: string; onToggle: () => void }> = ({ present, name, onToggle }) => (
+export const PresentButton: React.FC<{ present: boolean; name: string; isUnpaid?: boolean; onToggle: () => void }> = ({ present, name, isUnpaid, onToggle }) => isUnpaid && !present ? (
+  <span className="inline-flex h-9 min-w-[7.75rem] shrink-0 items-center justify-center text-sm font-semibold text-amber-800">Not paid yet</span>
+) : (
   <button
     type="button"
     aria-pressed={present}

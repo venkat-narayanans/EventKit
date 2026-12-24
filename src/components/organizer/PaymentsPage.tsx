@@ -8,6 +8,7 @@ import { DEFAULT_GATEWAY, GATEWAYS } from "@/lib/gateways/info";
 import { pushAppUrl } from "@/lib/navigation";
 import { useStore } from "@/lib/store";
 import { formatRupees, squadPrice } from "@/lib/teamFee";
+import { StatementCheck } from "./StatementCheck";
 import { usePayees } from "./usePayees";
 import { btn, field, PageHeader } from "./ui";
 
@@ -156,7 +157,7 @@ export const PaymentsPage: React.FC = () => {
           <h2 className="text-base font-semibold">UPI IDs</h2>
           <div className="max-w-md space-y-4">
             <p className="text-sm text-slate-600">
-              Squads pay the active ID from Google Pay, PhonePe or any UPI app, with no charge. They send you the reference number, and you confirm it in the squad list. If an ID stops working, switch to another one here.
+              Squads pay the active ID from Google Pay, PhonePe or any UPI app, with no charge. They send the reference number, and you confirm it with your statement. If an ID stops working, switch to another one here.
             </p>
             {upiIds.length > 0 && (
               <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
@@ -221,6 +222,13 @@ export const PaymentsPage: React.FC = () => {
             )}
           </div>
         </section>
+
+        {upiIds.length > 0 && (
+          <section className={row}>
+            <h2 className="text-base font-semibold">Confirm payments</h2>
+            <StatementCheck upiIds={upiIds} activeUpi={summary.activeUpi} />
+          </section>
+        )}
 
         <section className={row}>
           <h2 className="text-base font-semibold">Cards and confirmed UPI</h2>

@@ -5,7 +5,8 @@ import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/st
 import { pushAppUrl } from "@/lib/navigation";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { Event } from "@/types";
+import { mayEnter } from "@/lib/teamFee";
+import { Event, type PaymentCheck } from "@/types";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
 import { CheckpointManagerPanel } from "./CheckpointManagerPanel";
@@ -22,6 +23,15 @@ interface EventsManagerProps {
   onEditEvent: (event: Event) => void;
   onOpenQrModal?: (eventId?: string) => void;
 }
+
+/** What the last statement said about a squad's payment. */
+const CHECK_NOTES: Record<PaymentCheck["result"], string> = {
+  not_found: "Not in your statement",
+  amount: "The amount in your statement is different",
+  taken: "This is another squad's payment",
+  too_old: "Paid before the squad registered",
+  returned: "The money was sent back",
+};
 
 export const EventsManager: React.FC<EventsManagerProps> = ({
   onOpenCreate,
@@ -450,11 +460,25 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
       {toCheck.length > 0 && (canManageEvents || canOnSpotRegister) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-amber-900">
           <p className="font-semibold">
-            {toCheck.length === 1 ? "1 squad says it has paid." : `${toCheck.length} squads say they have paid.`} Look for the money in your UPI app, then confirm it.
+            {toCheck.length === 1 ? "1 squad says it has paid." : `${toCheck.length} squads say they have paid.`} They cannot check in until the payment is confirmed.
           </p>
-          <button type="button" onClick={() => showSquad(toCheck[0].id)} className={btn.secondary}>
-            Check payments
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {currentUser?.accountRole !== "volunteer" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSection("payments");
+                  pushAppUrl({ view: "dashboard", section: "payments" });
+                }}
+                className={btn.secondary}
+              >
+                Confirm with a statement
+              </button>
+            )}
+            <button type="button" onClick={() => showSquad(toCheck[0].id)} className={btn.quiet}>
+              Check one by one
+            </button>
+          </div>
         </div>
       )}
 
@@ -525,6 +549,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                       <td className="w-px py-3 pr-4 text-right sm:pr-5 md:pl-4">
                         <PresentButton
                           present={Boolean(member.present)}
+                          isUnpaid={!mayEnter(team)}
                           name={member.name}
                           onToggle={() => toggleMemberPresence(team.id, member.id)}
                         />
@@ -585,7 +610,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                               Undo payment
                             </button>
                           )}
-                          <button
+                          {(mayEnter(team) || team.checkedIn) && <button
                             type="button"
                             aria-pressed={team.checkedIn}
                             onClick={() => toggleCheckIn(team.id)}
@@ -597,7 +622,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           >
                             {team.checkedIn && <Tick />}
                             {team.checkedIn ? "Checked in" : "Check in"}
-                          </button>
+                          </button>}
                         </div>
                       </div>
 
@@ -606,9 +631,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <p className="text-sm text-amber-800 [overflow-wrap:anywhere]">
                             {team.utrNumber ? (
                               <>
-                                Says it paid{openedEvent.ticketPrice > 0 && ` ₹${openedEvent.ticketPrice}`}
+                                Says it paid ₹{team.feeDue ?? openedEvent.ticketPrice}
                                 {team.paidTo && ` to ${team.paidTo}`}, UPI reference{" "}
                                 <span className="font-semibold tabular-nums">{team.utrNumber}</span>
+                                {team.paymentCheck && `. ${CHECK_NOTES[team.paymentCheck.result]}`}
                               </>
                             ) : (
                               "Has not paid yet"
@@ -633,6 +659,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           <p className="text-sm text-slate-600">
                             Pass number <span className="tabular-nums text-slate-900">{team.ticketId}</span>
                             {team.paidOnline && ". Paid online"}
+                            {team.paymentConfirmed &&
+                              `. Payment confirmed ${team.paymentConfirmed.by === "statement" ? "from the statement" : `by ${team.paymentConfirmed.name || "the desk"}`}`}
                             {team.paymentStatus !== "pending" && team.utrNumber && (
                               <>
                                 . UPI reference <span className="tabular-nums text-slate-900">{team.utrNumber}</span>
@@ -656,6 +684,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                                 </div>
                                 <PresentButton
                                   present={Boolean(member.present)}
+                                  isUnpaid={!mayEnter(team)}
                                   name={member.name}
                                   onToggle={() => toggleMemberPresence(team.id, member.id)}
                                 />

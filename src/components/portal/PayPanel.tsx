@@ -6,7 +6,7 @@ import { QrMatrix } from "@/components/QrMatrix";
 import { fetchStudentWorkspaceFromServer, useStore } from "@/lib/store";
 import { formatRupees, paysOnline, readUpiReference, upiPaymentLink } from "@/lib/teamFee";
 import type { CheckoutDetails, UpiDetails } from "@/lib/teamPayments";
-import type { Event, RegisteredTeam } from "@/types";
+import type { Event, PaymentCheck, RegisteredTeam } from "@/types";
 import { openCheckout } from "./checkout";
 import { Field, Notice, pbtn, pfield } from "./ui";
 
@@ -55,6 +55,27 @@ export const PayPanel: React.FC<{ team: RegisteredTeam; event?: Event; startNow?
   );
 };
 
+/** What the organiser's statement said, and what the squad can do about it. */
+const CHECKS: Record<PaymentCheck["result"], { title: string; text: (received: string, due: string) => string }> = {
+  not_found: {
+    title: "Your payment was not found",
+    text: () => "This number is not in the organiser's statement. Compare it with your UPI app and correct it. If it is right, show the payment to the organiser. Do not pay again. Your place is kept for one day.",
+  },
+  amount: {
+    title: "The amount is not right",
+    text: (received, due) => `The organiser received ${received}, and the fee is ${due}. Ask the organiser how to settle the difference.`,
+  },
+  taken: {
+    title: "This number belongs to another squad",
+    text: () => "Send the number of your own payment. If this one is yours, show it to the organiser.",
+  },
+  too_old: {
+    title: "This payment is too old",
+    text: () => "It was made before your squad registered. Send the number of the payment for this event.",
+  },
+  returned: { title: "Your payment was sent back", text: () => "Pay again, then send the new number." },
+};
+
 /** The squad pays the organiser's UPI ID in its own UPI app and sends the reference number. */
 const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
   const [details, setDetails] = useState<UpiDetails | null>(null);
@@ -62,6 +83,8 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The number was wrong and nothing was paid yet. */
+  const [isPaying, setIsPaying] = useState(false);
   const [copied, setCopied] = useState(false);
   const started = useRef(false);
   const { id: teamId, ticketId } = team;
@@ -99,8 +122,9 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
     setIsBusy(true);
     try {
       const data = await ask({ action: "reference", teamId, ticketId, reference });
-      changeTeam(teamId, { utrNumber: data.reference, paymentRejectedAt: undefined });
+      changeTeam(teamId, { utrNumber: data.reference, paymentRejectedAt: undefined, paymentCheck: undefined });
       setIsEditing(false);
+      setIsPaying(false);
       setDetails(null);
     } catch (err) {
       setError(messageOf(err));
@@ -116,14 +140,17 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
           required
           inputMode="numeric"
           autoComplete="off"
-          maxLength={16}
+          maxLength={300}
           placeholder="432190887123"
           value={reference}
           onChange={(e) => setReference(e.target.value)}
           className={`${pfield} tabular-nums`}
         />
       </Field>
-      <p className="text-sm text-slate-600">Open this payment in your UPI app. The number is called UTR or UPI transaction ID.</p>
+      <p className="text-sm text-slate-600">
+        Open this payment in your UPI app. The number is called UTR or UPI transaction ID. You can paste the whole message.
+      </p>
+      {error && <Notice tone="bad">{error}</Notice>}
       <button type="submit" disabled={isBusy} className={`${pbtn.primary} w-full`}>
         {isBusy && <Loader2 className="h-5 w-5 animate-spin" />}
         Send the number
@@ -131,28 +158,47 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
     </form>
   );
 
-  if (team.utrNumber) {
+  const check = team.paymentCheck;
+  if (team.utrNumber && !isPaying) {
     return (
       <section className={panel}>
         <div>
-          <h3 className="text-xl font-semibold">The organiser is checking your payment</h3>
+          <h3 className="text-xl font-semibold">{check ? CHECKS[check.result].title : "The organiser is checking your payment"}</h3>
           <p className="mt-1 text-base text-slate-600">
-            Reference <span className="tabular-nums text-slate-900">{team.utrNumber}</span>. Your pass works at the gate once they confirm it.
+            Reference <span className="tabular-nums text-slate-900">{team.utrNumber}</span>. {check ? "" : "You get your entry QR once they confirm it. You do not have to stay on this page."}
           </p>
+          {check && (
+            <p className="mt-2 text-base text-slate-700">
+              {CHECKS[check.result].text(formatRupees(check.receivedPaise || 0), formatRupees((team.feeDue ?? event.ticketPrice) * 100))}
+            </p>
+          )}
         </div>
-        {error && <Notice tone="bad">{error}</Notice>}
         {isEditing ? (
           referenceForm
         ) : (
-          <button type="button" onClick={() => setIsEditing(true)} className="min-h-11 text-sm font-semibold text-blue-700">
-            Correct the number
-          </button>
+          <div className="flex flex-wrap gap-x-6">
+            <button type="button" onClick={() => setIsEditing(true)} className="min-h-11 text-sm font-semibold text-blue-700">
+              Correct the number
+            </button>
+            {check && check.result !== "amount" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPaying(true);
+                  void start();
+                }}
+                className="min-h-11 text-sm font-semibold text-blue-700"
+              >
+                I have not paid yet
+              </button>
+            )}
+          </div>
         )}
       </section>
     );
   }
 
-  const link = details && upiPaymentLink({ ...details, note: `${team.teamName} ${event.title}` });
+  const link = details && upiPaymentLink({ ...details, note: `${details.code} ${team.teamName}` });
   return (
     <section className={panel}>
       <div>
@@ -166,10 +212,13 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
       </div>
       {team.paymentRejectedAt && (
         <Notice tone="bad">
-          The organiser could not find your payment. If you paid, send the reference number again. If money left your account, do not pay twice.
+          {check?.result === "returned"
+            ? "Your payment was sent back to you, so the fee is still open. Look at your bank account, then pay again."
+            : "The organiser could not find your payment. If you paid, send the reference number again. If money left your account, do not pay twice."}
         </Notice>
       )}
-      {error && <Notice tone="bad">{error}</Notice>}
+      {/* With the form open, the message is next to its button. */}
+      {error && !details && !isEditing && <Notice tone="bad">{error}</Notice>}
       {details && link ? (
         <>
           <a href={link} className={`${pbtn.brand} w-full md:hidden`}>
@@ -186,6 +235,9 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
               <span className="block text-sm text-slate-600">Or pay this UPI ID</span>
               <span className="block font-semibold [overflow-wrap:anywhere]">{details.upiId}</span>
               <span className="block text-sm text-slate-600">{details.name}</span>
+              <span className="mt-1 block text-sm text-slate-600">
+                Write <strong className="text-slate-900">{details.code}</strong> as the note.
+              </span>
             </p>
             <button
               type="button"

@@ -81,6 +81,7 @@ export const COLLECTIONS: CollectionSpec[] = [
     key: (s) => String(s?.endpoint ?? ""),
   },
   { name: "payeeDetails", kind: "list", key: (a) => String(a?.ownerId ?? "") },
+  { name: "usedReferences", kind: "list", key: (u) => `${u?.ownerId ?? ""}|${u?.reference ?? ""}` },
   { name: "feeOrders", kind: "list", newestFirst: true, key: byId },
 ];
 

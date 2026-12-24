@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     } else if (body?.action === "check") {
       result = await checkTeamPayment(access, body.justPaid === true);
     } else if (body?.action === "reference") {
-      result = await runWorkspaceTransaction(() => sendUpiReference(access, read("reference", 40)));
+      result = await runWorkspaceTransaction(() => sendUpiReference(access, read("reference", 300)));
     } else {
       return refuse(400, "Unsupported payment action.");
     }

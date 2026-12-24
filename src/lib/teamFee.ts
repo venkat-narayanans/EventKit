@@ -40,11 +40,18 @@ export const owesFee = (team: RegisteredTeam, event: FeeEvent): boolean =>
 
 /** False once a squad has registered for a paid event but left without paying. */
 export function holdsPlace(team: RegisteredTeam, event: FeeEvent, now: number = Date.now()): boolean {
-  if (!owesFee(team, event) || team.registrationSource === "on_spot") return true;
+  if (team.registrationSource === "on_spot") return true;
+  // A made-up number must not keep a place for ever.
+  if (team.paymentStatus === "pending" && team.paymentCheck && team.paymentCheck.result !== "amount") {
+    if (now - Date.parse(team.paymentCheck.at) < REJECTED_HELD_MS) return true;
+  } else if (!owesFee(team, event)) return true;
   if (team.paymentRejectedAt && now - Date.parse(team.paymentRejectedAt) < REJECTED_HELD_MS) return true;
   const since = Math.max(Date.parse(team.registeredAt) || 0, Date.parse(team.payingSince || "") || 0);
   return now - since < PLACE_HELD_MS;
 }
+
+/** Nobody gets in, by any way of checking in, while the fee is not confirmed. */
+export const mayEnter = (team: Pick<RegisteredTeam, "paymentStatus">): boolean => team.paymentStatus !== "pending";
 
 /** What an organiser can say about a squad's payment. */
 export type PaymentDecision = "verified" | "pending" | "not_received";
@@ -55,8 +62,8 @@ export const isPaymentDecision = (value: unknown): value is PaymentDecision =>
 /** Used on the server and on the organiser's screen, so both always agree. */
 export function paymentChange(decision: PaymentDecision, now: Date = new Date()): Partial<RegisteredTeam> {
   return decision === "not_received"
-    ? { paymentStatus: "pending", utrNumber: undefined, paymentRejectedAt: now.toISOString() }
-    : { paymentStatus: decision, paymentRejectedAt: undefined };
+    ? { paymentStatus: "pending", utrNumber: undefined, paymentCheck: undefined, paymentConfirmed: undefined, paymentRejectedAt: now.toISOString() }
+    : { paymentStatus: decision, paymentCheck: undefined, paymentConfirmed: undefined, paymentRejectedAt: undefined };
 }
 
 export const formatRupees = (paise: number): string =>
@@ -71,8 +78,10 @@ export const isUpiId = (value: string): boolean => /^[a-z0-9._-]{2,100}@[a-z][a-
 
 /** Every UPI payment has a 12-digit number that the payer and the receiver both see. */
 export function readUpiReference(value: string): string | null {
-  const digits = value.replace(/\s/g, "");
-  return /^\d{12}$/.test(digits) ? digits : null;
+  // People paste the whole message from their UPI app, or type the number in groups.
+  const numbers = value.replace(/(\d)[\s-]+(?=\d)/g, "$1").match(/\d+/g) || [];
+  const found = Array.from(new Set(numbers.filter((n) => n.length === 12)));
+  return found.length === 1 ? found[0] : null;
 }
 
 /** Opens a UPI app with the payee and the exact amount filled in. Also the content of the QR code. */

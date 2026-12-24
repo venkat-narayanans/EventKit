@@ -71,7 +71,7 @@ import { newId, newTicketId } from "./ids";
 import { getPortalRequest, loadPortalOrg, savePortalOrg, setManifestOrg } from "./portalScope";
 import { buildEventStandings } from "./standings";
 import { judgeScoreKey, submissionKey } from "./workspaceRecords";
-import { paymentChange, type PaymentDecision } from "./teamFee";
+import { mayEnter, paymentChange, type PaymentDecision } from "./teamFee";
 import {
   classifyResponse,
   collectPendingIds,
@@ -1370,6 +1370,8 @@ export const useStore = create<FestraStore>()(
         return newTeam;
       },
       toggleCheckIn: (teamId) => {
+        const known = get().teams.find((t) => t.id === teamId);
+        if (known && !mayEnter(known) && !known.checkedIn) return;
         const now = new Date().toISOString();
         set((state) => ({
           teams: state.teams.map((t) => {
@@ -1393,6 +1395,8 @@ export const useStore = create<FestraStore>()(
         if (team) syncToServer({ action: "setCheckIn", teamId, checkedIn: team.checkedIn });
       },
       checkInTeamMembers: (teamId, presentMemberIds) => {
+        const known = get().teams.find((t) => t.id === teamId);
+        if (known && !mayEnter(known) && presentMemberIds?.length !== 0) return;
         const now = new Date().toISOString();
         set((state) => ({
           teams: state.teams.map((t) => {
@@ -1417,6 +1421,9 @@ export const useStore = create<FestraStore>()(
         syncToServer({ action: "checkInTeam", teamId, presentMemberIds });
       },
       toggleMemberPresence: (teamId, memberId) => {
+        const known = get().teams.find((t) => t.id === teamId);
+        const isPresent = known && getNormalizedTeamMembers(known).some((m) => m.id === memberId && m.present);
+        if (known && !mayEnter(known) && !isPresent) return;
         const now = new Date().toISOString();
         set((state) => ({
           teams: state.teams.map((t) => {

@@ -107,8 +107,10 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
           </h2>
           {!owes && (
             <p className="mt-1 text-base text-slate-600">
-              {squad.paymentStatus === "pending"
-                ? "This is your pass. It starts working once your payment is confirmed."
+              {squad.paymentCheck
+                ? "There is a problem with your payment. You get your entry QR when it is solved."
+                : squad.paymentStatus === "pending"
+                ? "Your place is kept. You get your entry QR when the payment is confirmed."
                 : "Show this pass at the gate. One scan checks in the whole squad."}
             </p>
           )}
@@ -123,9 +125,11 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
           <>
             <PassCard team={squad} event={event} />
             <PassActions team={squad} />
-            <button type="button" onClick={() => onShowPass(squad)} className={`${pbtn.brand} w-full print:hidden`}>
-              Full screen
-            </button>
+            {squad.paymentStatus !== "pending" && (
+              <button type="button" onClick={() => onShowPass(squad)} className={`${pbtn.brand} w-full print:hidden`}>
+                Full screen
+              </button>
+            )}
           </>
         )}
         {others.map((t) => (

@@ -1,0 +1,5 @@
+// The build for older phones ships without types. It has the same exports as the main one.
+declare module "pdfjs-dist/legacy/build/pdf.min.mjs" {
+  export * from "pdfjs-dist";
+}
+declare module "pdfjs-dist/legacy/build/pdf.worker.min.mjs";

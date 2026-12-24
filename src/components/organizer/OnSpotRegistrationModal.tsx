@@ -22,7 +22,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
   onClose,
   event,
 }) => {
-  const { registerTeam, checkInTeamMembers } = useStore();
+  const { registerTeam, checkInTeamMembers, currentUser } = useStore();
 
   const [teamName, setTeamName] = useState("");
   const [leaderName, setLeaderName] = useState("");
@@ -103,7 +103,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
       utrNumber: event.isPaid && utrNumber.trim() ? utrNumber.trim() : undefined,
     });
 
-    if (markPresentNow) {
+    if (markPresentNow && !(event.isPaid && paymentStatus === "pending")) {
       checkInTeamMembers(registered.id);
     }
 
@@ -309,7 +309,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                   >
                     <option value="verified">Paid</option>
                     <option value="pending">Not paid yet</option>
-                    <option value="free">No fee</option>
+                    {currentUser?.accountRole !== "volunteer" && <option value="free">No fee</option>}
                   </select>
                 </div>
                 <div>
@@ -330,11 +330,14 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
             <label className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 cursor-pointer text-xs font-semibold text-emerald-900">
               <input
                 type="checkbox"
-                checked={markPresentNow}
+                checked={markPresentNow && !(event.isPaid && paymentStatus === "pending")}
+                disabled={event.isPaid && paymentStatus === "pending"}
                 onChange={(e) => setMarkPresentNow(e.target.checked)}
                 className="h-4 w-4 rounded accent-emerald-600"
               />
-              <span>Mark everyone present now</span>
+              <span>
+                {event.isPaid && paymentStatus === "pending" ? "They can come in once the fee is paid" : "Mark everyone present now"}
+              </span>
             </label>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">

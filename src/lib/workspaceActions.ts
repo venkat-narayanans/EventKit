@@ -29,7 +29,14 @@ import {
 } from "./permissions";
 import { isValidEmail, stripControlChars } from "./security";
 import { isSafeHttpUrl } from "./serverSecurity";
-import { isPaymentDecision, MAX_FEE_RUPEES, paysOnline, type PaymentDecision } from "./teamFee";
+import {
+  isPaymentDecision,
+  MAX_FEE_RUPEES,
+  mayEnter,
+  paysOnline,
+  readUpiReference,
+  type PaymentDecision,
+} from "./teamFee";
 import {
   addServerEventAlert,
   checkInServerTeamMembers,
@@ -40,6 +47,7 @@ import {
   deleteServerRubric,
   deleteServerSponsorBounty,
   getServerWorkspace,
+  isReferenceTaken,
   isServerMemberPresent,
   mergeClientWorkspace,
   participantOwnsTeam,
@@ -247,11 +255,19 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     return refuse(400, `A squad can have at most ${maxMembers} members for this event.`);
   }
 
-  const utrNumber = text(incoming.utrNumber, 40);
+  let utrNumber = text(incoming.utrNumber, 40);
   let paymentStatus: RegisteredTeam["paymentStatus"] = "free";
   if (isStaff) {
     if (event.isPaid) {
-      paymentStatus = incoming.paymentStatus === "verified" ? "verified" : "pending";
+      const isOwner = actor.organizer?.accountRole !== "volunteer";
+      paymentStatus =
+        incoming.paymentStatus === "verified" || (incoming.paymentStatus === "free" && isOwner)
+          ? incoming.paymentStatus
+          : "pending";
+      const reference = readUpiReference(utrNumber);
+      if (reference && isReferenceTaken(event.ownerId, reference, incoming.id)) {
+        return refuse(409, "This payment reference was already used for another squad.");
+      }
     }
   } else {
     if (hasPassed(event.registrationDeadline, event.timezoneOffsetMinutes)) {
@@ -267,13 +283,10 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     if (event.isPaid) paymentStatus = "pending";
     // Squads register first and pay after. Older app versions send the reference right away.
     if (event.isPaid && !paysOnline(event) && utrNumber) {
-      if (utrNumber.length < 6) {
-        return refuse(400, "Enter the whole reference number of your payment.");
-      }
-      const reused = state.teams.some(
-        (t) => t.eventId === event.id && t.utrNumber?.toLowerCase() === utrNumber.toLowerCase()
-      );
-      if (reused) return refuse(409, "This payment reference was already used for another squad.");
+      const reference = readUpiReference(utrNumber);
+      if (!reference) return refuse(400, "Enter the 12-digit reference number of your payment.");
+      utrNumber = reference;
+      if (isReferenceTaken(event.ownerId, reference, incoming.id)) return refuse(409, "This payment reference was already used for another squad.");
     }
   }
 
@@ -293,6 +306,9 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
     ticketId: longEnough.test(wanted) && !taken ? wanted : newTicketId(),
     paymentStatus,
     ...(event.isPaid && utrNumber && (isStaff || !paysOnline(event)) ? { utrNumber } : {}),
+    ...(isStaff && paymentStatus === "verified"
+      ? { paymentConfirmed: { by: "person" as const, name: actor.organizer?.name || "", at: new Date().toISOString() } }
+      : {}),
     registeredAt: new Date().toISOString(),
     checkedIn: false,
   };
@@ -458,6 +474,8 @@ function syncCertificates(body: WorkspaceActionBody, actor: WorkspaceActor): Act
   return ok({ count: records.length });
 }
 
+const notPaid = (team: RegisteredTeam) => `${team.teamName} has not paid yet. Confirm the payment first.`;
+
 function recordScans(body: WorkspaceActionBody, actor: WorkspaceActor): ActionResult {
   const incoming = (body.scans || (body.scan ? [body.scan] : [])).slice(0, 2000);
   const accepted: Array<CheckpointScan | QueuedOfflineScan> = [];
@@ -475,6 +493,11 @@ function recordScans(body: WorkspaceActionBody, actor: WorkspaceActor): ActionRe
       (ticket || "").toUpperCase() !== team.ticketId.toUpperCase()
     ) {
       firstError = firstError || denied || refuse(400, "This pass does not match a squad.");
+      refusedCount += 1;
+      continue;
+    }
+    if (!mayEnter(team)) {
+      firstError = firstError || refuse(409, notPaid(team));
       refusedCount += 1;
       continue;
     }
@@ -611,6 +634,13 @@ export function performWorkspaceAction(
       if (!team) return refuse(404, "This squad no longer exists.");
       const denied = staff(team.eventId);
       if (denied) return denied;
+      const isLeaving =
+        action === "checkInTeam"
+          ? body.presentMemberIds?.length === 0
+          : action === "toggleCheckIn"
+          ? team.checkedIn
+          : !body.checkedIn;
+      if (!mayEnter(team) && !isLeaving) return refuse(409, notPaid(team));
       if (action === "checkInTeam") {
         checkInServerTeamMembers(team.id, body.presentMemberIds);
       } else {
@@ -630,6 +660,7 @@ export function performWorkspaceAction(
         action === "toggleMemberPresence"
           ? !isServerMemberPresent(team, body.memberId)
           : Boolean(body.present);
+      if (present && !mayEnter(team)) return refuse(409, notPaid(team));
       setServerMemberPresence(team.id, body.memberId, present);
       return ok();
     }
@@ -642,7 +673,7 @@ export function performWorkspaceAction(
       if (!isPaymentDecision(body.paymentStatus)) {
         return refuse(400, "Invalid payment status.");
       }
-      setServerPaymentStatus(team.id, body.paymentStatus);
+      setServerPaymentStatus(team.id, body.paymentStatus, actor.organizer?.name || "");
       return ok();
     }
     case "submitMilestone":
@@ -889,7 +920,8 @@ export function performWorkspaceAction(
             : {}),
         },
         getWorkspaceOwnerId(organizer) as string,
-        organizer.accountRole === "volunteer" ? organizer.assignedEventIds : undefined
+        organizer.accountRole === "volunteer" ? organizer.assignedEventIds : undefined,
+        organizer.accountRole === "volunteer"
       );
       return ok();
     }

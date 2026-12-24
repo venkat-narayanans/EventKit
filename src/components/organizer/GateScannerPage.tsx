@@ -2,6 +2,7 @@
 
 import { QrCode, TriangleAlert, X } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { mayEnter } from "@/lib/teamFee";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { evaluateGateScan, GateScanResult } from "@/lib/qr";
@@ -661,6 +662,7 @@ export const GateScannerPage: React.FC = () => {
                     </div>
                     <PresentButton
                       present={Boolean(member.present)}
+                      isUnpaid={!mayEnter(inspectedTeam)}
                       name={member.name}
                       onToggle={() => toggleMemberPresence(inspectedTeam.id, member.id)}
                     />
