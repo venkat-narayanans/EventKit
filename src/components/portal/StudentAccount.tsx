@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { AccountForm, AccountHistory, ConfirmNotice, type AccountTask } from "@/components/account/AccountForm";
+import { AccountForm, AccountHistory, ConfirmNotice, DeviceList, type AccountTask } from "@/components/account/AccountForm";
 import { useAccountSettings, useConfirmOutcome } from "@/components/account/useAccountSettings";
 import type { ParticipantAccount } from "@/types";
 import { Sheet } from "./Sheet";
@@ -26,7 +26,7 @@ export const StudentAccount: React.FC<StudentAccountProps> = ({ account, onLogOu
   const rows: Array<{ id: AccountTask | "history"; label: string }> = [
     { id: "details", label: "Edit details" },
     { id: "password", label: settings?.hasPassword === false ? "Set a password" : "Change password" },
-    { id: "devices", label: "Sign out other devices" },
+    { id: "devices", label: "Signed-in devices" },
     ...(settings?.changes.length ? [{ id: "history" as const, label: "Recent changes" }] : []),
   ];
   const title = rows.find((r) => r.id === open)?.label || "";
@@ -81,6 +81,7 @@ export const StudentAccount: React.FC<StudentAccountProps> = ({ account, onLogOu
             </div>
           ) : (
             <>
+              {open === "devices" && <DeviceList state={state} className="mb-5 text-base" />}
               {open === "details" && (
                 <p className="mb-4 text-base text-slate-600 [overflow-wrap:anywhere]">
                   You sign in with {settings.email}, so the email cannot be changed.

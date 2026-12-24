@@ -22,8 +22,9 @@ export async function startLocalPostgres() {
   return pg;
 }
 
-export async function openLocalAccountsDb(): Promise<AccountsDb> {
-  const pg = await startLocalPostgres();
+export const openLocalAccountsDb = async () => openAccountsDbFor(await startLocalPostgres());
+
+export async function openAccountsDbFor(pg: Awaited<ReturnType<typeof startLocalPostgres>>): Promise<AccountsDb> {
   await pg.exec("set role service_role");
   return async (name, args) => {
     if (!/^app_[a-z_]+$/.test(name)) throw new Error("Unknown function");

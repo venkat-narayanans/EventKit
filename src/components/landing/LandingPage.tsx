@@ -5,6 +5,7 @@ import Link from "next/link";
 import { canSyncWithServer, useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { startGoogleOAuth } from "@/lib/authClient";
+import { EmailCodeSignIn } from "@/components/auth/EmailCodeSignIn";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { FestraWordmark } from "@/components/FestraMark";
 import { AnimatePresence, motion } from "framer-motion";
@@ -478,14 +479,27 @@ export const LandingPage: React.FC = () => {
               </div>
             )}
 
-            <div className="mt-6">
+            <div className="mt-6 space-y-3">
               <GoogleSignInButton
                 onClick={handleGoogleSignIn}
                 disabled={isGoogleAuthLoading || isParticipantAuthLoading}
                 label="Continue with Google"
               />
+              <EmailCodeSignIn
+                key={authRole}
+                role={authRole}
+                onSignedIn={(data) => {
+                  if (data.participant) {
+                    setParticipantSession(data.participant, data.teams || [], data.submissions || []);
+                    setViewMode("portal");
+                    pushAppUrl({ view: "portal" });
+                  } else if (data.organizer) {
+                    setOrganizerSession(data.organizer, data.workspace);
+                  }
+                }}
+              />
             </div>
-            <p className="my-5 text-sm text-slate-600">Or use your email address:</p>
+            <p className="my-5 text-sm text-slate-600">Or use your email and a password:</p>
 
             {authTab === "signup" ? (
               <form onSubmit={handleCreateAccount} className="space-y-4">

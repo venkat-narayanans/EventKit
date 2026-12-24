@@ -178,6 +178,62 @@ describe("Who may read and change what", () => {
     expect((await load("scope=organizer", cookie)).data.events.map((e: { id: string }) => e.id)).toEqual(["evt-1"]);
   });
 
+  it("shows a judge only their own squads and marks until the results are final", async () => {
+    for (const id of ["tm-2", "tm-3"]) await send({ action: "registerTeam", team: makeTeam(id, "evt-1") });
+    const judge = async (name: string) => {
+      const made = await runWorkspaceTransaction(() =>
+        createServerVolunteer({
+          ownerId: owner.id, name, email: `${name}@jury.org`, password: "Turnstile#2026", volunteerRole: "judging_panel",
+        })
+      );
+      if (!made.ok) throw new Error(made.error);
+      return { ...made.volunteer, cookie: await cookieFor("organizer", made.volunteer) };
+    };
+    const [asha, ravi] = [await judge("asha"), await judge("ravi")];
+    const assign = (who: typeof asha, teamId: string) => ({
+      id: `as-${who.id}-${teamId}`, eventId: "evt-1", judgeId: who.id, judgeName: who.name, judgeEmail: who.email,
+      teamId, isConflictBlocked: false, assignedAt: "2026-12-01T10:00:00Z",
+    });
+    const assignments = [assign(asha, "tm-1"), assign(ravi, "tm-1"), assign(ravi, "tm-2")];
+    await send({ action: "upsertJudgeAssignment", eventId: "evt-1", assignments }, owner.cookie);
+    const own = { ...makeTeam("x", "evt-1") };
+    saveState({
+      ...getServerWorkspace(),
+      submissions: ["tm-1", "tm-2", "tm-3"].map((teamId) => ({
+        id: `sub-${teamId}`, teamId, teamName: own.teamName, eventId: "evt-1", phase: 1, problemStatement: "p",
+        techStack: [], githubRepoUrl: "https://github.com/a/b", commitsCount: 1, submittedAt: "2026-12-01T10:00:00Z",
+      })),
+    });
+    const score = (teamId: string) => ({
+      action: "submitJudgeScore",
+      judgeScore: { id: `s-${teamId}-${Math.random()}`, eventId: "evt-1", teamId, scores: {}, totalRaw: 70, feedback: "private note" },
+    });
+    expect((await send(score("tm-1"), asha.cookie)).status).toBe(200);
+    expect((await send(score("tm-1"), ravi.cookie)).status).toBe(200);
+    expect((await send(score("tm-2"), asha.cookie)).status).toBe(403);
+
+    const ids = (list: Array<{ id?: string; teamId?: string }>) => list.map((x) => x.teamId || x.id).sort();
+    const { data } = await load("scope=organizer", asha.cookie);
+    expect(ids(data.teams)).toEqual(["tm-1"]);
+    expect(ids(data.submissions)).toEqual(["tm-1"]);
+    expect(data.judgeScores.map((s: { judgeName: string }) => s.judgeName)).toEqual(["asha"]);
+    expect(ids(data.judgeAssignments)).toEqual(["tm-1"]);
+    expect(JSON.stringify(data)).not.toMatch(/ravi|@college\.edu/);
+    expect(JSON.stringify(data)).not.toContain(team().ticketId);
+
+    // A judge cannot open the results early, or hand themselves more squads.
+    const finish = { action: "finalizeLeaderboard", eventId: "evt-1", finalized: true };
+    expect((await send(finish, asha.cookie)).status).toBe(403);
+    const more = { action: "upsertJudgeAssignment", eventId: "evt-1", assignments: [assign(asha, "tm-3")] };
+    expect((await send(more, asha.cookie)).status).toBe(403);
+
+    expect((await send(finish, owner.cookie)).status).toBe(200);
+    const after = (await load("scope=organizer", asha.cookie)).data;
+    expect(after.judgeScores).toHaveLength(2);
+    expect(after.frozenLeaderboards["evt-1"]).toHaveLength(1);
+    expect(ids(after.submissions)).toEqual(["tm-1"]);
+  });
+
   it("sends alerts and certificates only for the owner", async () => {
     const alert = { id: "al-1", eventId: "evt-1", title: "Lunch", message: "Now", category: "general", channel: "in_app" };
     expect((await alertPost(apiRequest("/api/alerts/dispatch", { alert }))).status).toBe(401);

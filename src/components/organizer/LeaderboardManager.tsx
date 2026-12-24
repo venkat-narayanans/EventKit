@@ -6,7 +6,7 @@ import { WorkspaceMotion } from "./WorkspaceMotion";
 import { Bar, btn, Count, Empty, field, PageHeader } from "./ui";
 import { useStore, getOrganizerEvents } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, isJudgeOnly } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
 import { buildEventStandings } from "@/lib/standings";
 import {
@@ -37,10 +37,12 @@ export const LeaderboardManager: React.FC = () => {
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const stationRole = loadLocalStationState().role;
   const canIssueCerts = hasPermission(currentUser, "certificates", stationRole);
+  const isJudge = isJudgeOnly(currentUser);
   const canFinalizeLeaderboard =
-    hasPermission(currentUser, "manage_events", stationRole) ||
-    hasPermission(currentUser, "judging", stationRole) ||
-    hasPermission(currentUser, "certificates", stationRole);
+    !isJudge &&
+    (hasPermission(currentUser, "manage_events", stationRole) ||
+      hasPermission(currentUser, "judging", stationRole) ||
+      hasPermission(currentUser, "certificates", stationRole));
 
   if (!currentEvent) {
     return (
@@ -54,6 +56,19 @@ export const LeaderboardManager: React.FC = () => {
   const eventId = currentEvent.id;
   const isFinalized = Boolean(finalizedLeaderboards[eventId]);
   const frozen = isFinalized ? frozenLeaderboardSnapshots[eventId] : undefined;
+
+  if (isJudge && !isFinalized) {
+    return (
+      <div className="space-y-8">
+        <PageHeader title="Results" text="You see your own marks under Judging until then." />
+        <Empty title="Not final yet" text={`The results of ${currentEvent.title} appear here once the organiser makes them final.`}>
+          <button type="button" onClick={() => setActiveSection("judging")} className={btn.primary}>
+            Open judging
+          </button>
+        </Empty>
+      </div>
+    );
+  }
 
   // Locked results never change, and always keep the official order.
   let standings = frozen || buildEventStandings(eventId, { judgeScores, teams, submissions });

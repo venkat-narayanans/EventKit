@@ -41,7 +41,9 @@ import {
   VOLUNTEER_ROLE_PRESETS,
   getEffectivePermissions,
   getWorkspaceOwnerId,
+  isJudgeOnly,
 } from "./permissions";
+import { canJudgeAccessTeam } from "./judgingAccess";
 import {
   hashServerPassword,
   verifyServerPassword,
@@ -488,6 +490,54 @@ export interface OrganizerWorkspaceSnapshot {
   volunteers?: Array<Omit<OrganizerAccount, "password">>;
 }
 
+/** What a judge may know about a squad: enough to score it, and no way to contact or pass as it. */
+function forJudge(team: RegisteredTeam): RegisteredTeam {
+  return {
+    id: team.id,
+    eventId: team.eventId,
+    teamName: team.teamName,
+    leaderName: team.leaderName,
+    leaderEmail: "",
+    collegeName: team.collegeName,
+    members: team.members.map((m) => ({ id: m.id, name: m.name, email: "", college: m.college, role: m.role })),
+    ticketId: "",
+    paymentStatus: "free",
+    registeredAt: team.registeredAt,
+    checkedIn: team.checkedIn,
+  };
+}
+
+/** Cuts a judge's copy down to their own squads and marks. Final results are open to them. */
+function limitToJudge(judge: OrganizerAccount, all: OrganizerWorkspaceSnapshot): OrganizerWorkspaceSnapshot {
+  const isFinal = (eventId: string) => Boolean(all.finalizedLeaderboards[eventId]);
+  const mine = new Set(
+    all.teams
+      .filter(
+        (team) =>
+          canJudgeAccessTeam({ user: judge, eventId: team.eventId, team, assignments: all.judgeAssignments }).allowed
+      )
+      .map((team) => team.id)
+  );
+  const own = judge.name.trim().toLowerCase();
+  const perms = getEffectivePermissions(judge);
+  // The same person may also work at the gate, where every squad must be known.
+  const worksAtDesk = (["gate_scanner", "on_spot_register", "name_list"] as const).some((p) => perms.has(p));
+  return {
+    ...all,
+    teams: worksAtDesk ? all.teams : all.teams.filter((t) => mine.has(t.id) || isFinal(t.eventId)).map(forJudge),
+    submissions: all.submissions.filter((s) => mine.has(s.teamId)),
+    judgeScores: all.judgeScores
+      .filter((s) => isFinal(s.eventId) || s.judgeName.trim().toLowerCase() === own)
+      .map((s) => (s.judgeName.trim().toLowerCase() === own ? s : { ...s, feedback: undefined })),
+    frozenLeaderboards: Object.fromEntries(
+      Object.entries(all.frozenLeaderboards).filter(([eventId]) => isFinal(eventId))
+    ),
+    judgeAssignments: worksAtDesk
+      ? all.judgeAssignments
+      : all.judgeAssignments.filter((a) => mine.has(a.teamId) && a.judgeId === judge.id),
+  };
+}
+
 /** Everything one signed-in organizer or volunteer may see, and nothing else. */
 export function getOrganizerWorkspaceSnapshot(
   organizerId: string
@@ -545,7 +595,7 @@ export function getOrganizerWorkspaceSnapshot(
   );
   const canReadCommunity = may("manage_events");
 
-  return {
+  const snapshot: OrganizerWorkspaceSnapshot = {
     events,
     teams: canReadTeams ? inScope(state.teams) : [],
     submissions: canReadSubmissions ? inScope(state.submissions) : [],
@@ -566,6 +616,7 @@ export function getOrganizerWorkspaceSnapshot(
     eventAlerts: inScope(state.eventAlerts),
     ...(caller && !isVolunteer ? { volunteers: listServerVolunteers(caller.id) } : {}),
   };
+  return caller && isJudgeOnly(caller) ? limitToJudge(caller, snapshot) : snapshot;
 }
 
 export function participantOwnsTeam(
@@ -1660,7 +1711,9 @@ export function upsertOAuthServerOrganizer(data: {
     const updated: OrganizerAccount = {
       ...proven,
       name: proven.name || stripControlChars(data.name || "", 120).trim(),
-      authProvider: data.authProvider || existing.authProvider || "google",
+      // An email code never hides that the account also uses Google.
+      authProvider:
+        existing.authProvider === "google" ? "google" : data.authProvider || existing.authProvider || "google",
       passwordConfigured: Boolean(proven.passwordConfigured ?? proven.password),
     };
     if (

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { AccountForm, AccountHistory, ConfirmNotice, type AccountTask } from "@/components/account/AccountForm";
+import { AccountForm, AccountHistory, ConfirmNotice, DeviceList, type AccountTask } from "@/components/account/AccountForm";
 import { useAccountSettings, useConfirmOutcome } from "@/components/account/useAccountSettings";
 import { Notice } from "@/components/portal/ui";
 import { Avatar, btn, PageHeader } from "./ui";
@@ -106,12 +106,13 @@ export const AccountPage: React.FC = () => {
               </>
             )}
           </Row>
-          <Row title="Other devices">
+          <Row title="Signed-in devices">
             {task === "devices" ? (
               form("devices")
             ) : (
               <>
-                <p className="text-sm text-slate-600">For a phone or computer you lost, lent or forgot to sign out of.</p>
+                <DeviceList state={state} />
+                <p className="mt-2 text-sm text-slate-600">For a phone or computer you lost, lent or forgot to sign out of.</p>
                 <button type="button" onClick={() => open("devices")} className={`${btn.secondary} mt-4`}>
                   Sign out other devices
                 </button>

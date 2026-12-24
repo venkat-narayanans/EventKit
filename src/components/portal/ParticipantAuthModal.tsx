@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { ParticipantAccount, RegisteredTeam, MilestoneSubmission } from "@/types";
 import { startGoogleOAuth } from "@/lib/authClient";
+import { EmailCodeSignIn } from "@/components/auth/EmailCodeSignIn";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { Loader2 } from "lucide-react";
 import { Sheet } from "./Sheet";
@@ -96,6 +97,14 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
           onClick={handleGoogleSignIn}
           disabled={isGoogleLoading || isSubmitting}
           label="Continue with Google"
+        />
+        <EmailCodeSignIn
+          role="participant"
+          onSignedIn={(data) => {
+            if (!data.participant) return;
+            setParticipantSession(data.participant, data.teams || [], data.submissions || []);
+            onClose();
+          }}
         />
         <p className="flex items-center gap-3 text-sm text-slate-600 before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200">
           or with email

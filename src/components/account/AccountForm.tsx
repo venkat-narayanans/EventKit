@@ -206,3 +206,31 @@ export const AccountHistory: React.FC<{ changes: AccountChange[]; className?: st
     ))}
   </ul>
 );
+
+/** Every phone and computer signed in to this account, each with its own way out. */
+export const DeviceList: React.FC<{ state: AccountState; className?: string }> = ({ state, className = "text-sm" }) => (
+  <ul className={`divide-y divide-slate-200 ${className}`}>
+    {state.devices.map((d) => (
+      <li key={d.id} className="flex items-center justify-between gap-4 py-3 first:pt-0">
+        <div className="min-w-0">
+          <p className="text-slate-900">{d.device}</p>
+          <p className="text-sm text-slate-600">
+            {d.current
+              ? "This device"
+              : `Last used ${new Date(d.lastUsedAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
+          </p>
+        </div>
+        {!d.current && (
+          <button
+            type="button"
+            onClick={() => void state.signOutDevice(d.id)}
+            aria-label={`Sign out ${d.device}`}
+            className="min-h-11 shrink-0 font-semibold text-blue-700"
+          >
+            Sign out
+          </button>
+        )}
+      </li>
+    ))}
+  </ul>
+);

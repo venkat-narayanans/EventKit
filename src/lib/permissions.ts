@@ -196,6 +196,21 @@ export function hasPermission(
   return getEffectivePermissions(user, deviceStationRole).has(permission);
 }
 
+/**
+ * A judge sees only their own squads and marks until the results are final. Volunteers who
+ * also run the event, make certificates or write the report need the whole picture.
+ */
+export function isJudgeOnly(user: AccountLike | null | undefined): boolean {
+  if (user?.accountRole !== "volunteer") return false;
+  const perms = getEffectivePermissions(user);
+  return (
+    perms.has("judging") &&
+    !perms.has("manage_events") &&
+    !perms.has("certificates") &&
+    !perms.has("naac_dossier")
+  );
+}
+
 export function getAllowedSections(
   user?: AccountLike | null,
   deviceStationRole: StationRole = "all"
@@ -328,15 +343,18 @@ export function canVolunteerPerformWorkspaceAction(
       return perms.has("submissions") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit managing submissions." };
+    case "upsertJudgeAssignment":
+      return perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Only organizers can choose who judges which squad." };
     case "upsertRubric":
     case "deleteRubric":
-    case "upsertJudgeAssignment":
     case "submitJudgeScore":
       return perms.has("judging") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit judging or rubric changes." };
     case "finalizeLeaderboard":
-      return perms.has("leaderboard") || perms.has("manage_events")
+      return (perms.has("leaderboard") && !isJudgeOnly(user)) || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit finalizing the leaderboard." };
     case "syncCertificateIndex":

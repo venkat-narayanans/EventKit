@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "admin:create": "node --env-file=.env.local scripts/create-first-admin.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "mobile:sync": "npx cap sync",

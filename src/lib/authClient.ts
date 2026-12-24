@@ -8,7 +8,7 @@ export const OAUTH_ROLE_COOKIE = "festra_oauth_role";
 export const OAUTH_CONFIRM_COOKIE = "festra_oauth_confirm";
 
 export async function startGoogleOAuth(
-  role: "organizer" | "participant",
+  role: "organizer" | "participant" | "staff",
   plan: "single" | "pro" | "enterprise" = "pro",
   confirmEmail?: string
 ): Promise<{ ok: boolean; error?: string }> {

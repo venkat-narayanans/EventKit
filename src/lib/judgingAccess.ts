@@ -177,7 +177,8 @@ export function canJudgeAccessTeam(params: {
     (a) =>
       a.judgeId === user.id ||
       (userEmail && a.judgeEmail?.toLowerCase() === userEmail) ||
-      a.judgeName.trim().toLowerCase() === user.name.trim().toLowerCase()
+      // Two people can share a name, so it counts only where nothing better was saved.
+      (!a.judgeEmail && a.judgeName.trim().toLowerCase() === user.name.trim().toLowerCase())
   );
 
   // Check if any team record explicitly blocks this judge
