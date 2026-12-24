@@ -15,6 +15,14 @@ export async function startGoogleOAuth(
   if (typeof window === "undefined") {
     return { ok: false, error: "Google Sign-In must run in the browser." };
   }
+  // Google returns only to the addresses Supabase knows, so from a preview it would
+  // open the live site without a word, with other data and an older version.
+  if (/-git-.*\.vercel\.app$/.test(window.location.hostname)) {
+    return {
+      ok: false,
+      error: "This is a test copy of Feztra, and Google would take you to the live site. Sign in below with your email and password.",
+    };
+  }
   const supabase = createSupabaseBrowserClient();
   if (!supabase || !isSupabaseConfigured()) {
     return {
