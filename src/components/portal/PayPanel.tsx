@@ -272,7 +272,6 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
 /** UPI apps and cards through the payment window. The gateway confirms it, so nobody has to check. */
 const OnlinePay: React.FC<PanelProps> = ({ team, event }) => {
   const [step, setStep] = useState<"idle" | "opening" | "confirming" | "waiting">("idle");
-  const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isTest, setIsTest] = useState(false);
   const { id: teamId, ticketId } = team;
@@ -296,12 +295,11 @@ const OnlinePay: React.FC<PanelProps> = ({ team, event }) => {
     void check().catch(() => {});
   }, [check]);
 
-  const pay = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const pay = async () => {
     setError(null);
     setStep("opening");
     try {
-      const data = await ask({ action: "start", teamId, ticketId, phone });
+      const data = await ask({ action: "start", teamId, ticketId });
       if (data.paid) return done();
       if (data.way !== "online") {
         await fetchStudentWorkspaceFromServer();
@@ -310,7 +308,13 @@ const OnlinePay: React.FC<PanelProps> = ({ team, event }) => {
       }
       const details = data as CheckoutDetails;
       setIsTest(details.mode === "test");
-      const finished = await openCheckout(details);
+      const finished = await openCheckout({
+        ...details,
+        title: event.title,
+        note: `Entry fee for ${team.teamName}`,
+        name: team.leaderName,
+        email: team.leaderEmail,
+      });
       if (!finished) {
         setStep("idle");
         // The money may have moved in the UPI app before the window was closed.
@@ -365,25 +369,13 @@ const OnlinePay: React.FC<PanelProps> = ({ team, event }) => {
           </button>
         </>
       ) : (
-        <form onSubmit={(e) => void pay(e)} className="space-y-4">
-          <Field label="Your mobile number">
-            <input
-              type="tel"
-              required
-              autoComplete="tel-national"
-              inputMode="tel"
-              placeholder="98765 43210"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className={`${pfield} tabular-nums`}
-            />
-          </Field>
-          <p className="text-sm text-slate-600">The payment company needs it. Feztra does not keep it.</p>
-          <button type="submit" disabled={step !== "idle"} className={`${pbtn.primary} w-full`}>
+        <>
+          <button type="button" onClick={() => void pay()} disabled={step !== "idle"} className={`${pbtn.primary} w-full`}>
             {step !== "idle" && <Loader2 className="h-5 w-5 animate-spin" />}
             {step === "confirming" ? "Confirming your payment" : step === "opening" ? "Opening the payment" : `Pay ${price}`}
           </button>
-        </form>
+          <p className="text-sm text-slate-600">Your pass opens by itself as soon as the payment arrives.</p>
+        </>
       )}
     </section>
   );

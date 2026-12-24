@@ -16,16 +16,11 @@ import { btn, field, PageHeader } from "./ui";
 const label = "block text-sm font-semibold text-slate-800";
 const row = "grid gap-x-10 gap-y-3 p-5 sm:p-7 md:grid-cols-[13rem_minmax(0,1fr)]";
 const METHODS: Record<string, string> = { upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet" };
-const BANK_STATUS = {
-  active: "Ready to receive payments",
-  checking: "Being checked. Squads can pay once this is done.",
-  problem: "There is a problem with this account. Enter it again, or ask Feztra.",
-};
 const EMPTY = {
-  upiId: "", name: "", makeActive: true, ownedBy: "organisation", holder: "", accountNumber: "", accountAgain: "", ifsc: "", pan: "", phone: "",
+  upiId: "", name: "", makeActive: true, keyId: "", keySecret: "",
 };
 
-type Form = "addUpi" | "setBank" | "removeBank" | `activateUpi:${string}` | `removeUpi:${string}`;
+type Form = "addUpi" | "connect" | "disconnect" | `activateUpi:${string}` | `removeUpi:${string}`;
 
 /** Where entry fees go, and what squads paid online. */
 export const PaymentsPage: React.FC = () => {
@@ -99,10 +94,6 @@ export const PaymentsPage: React.FC = () => {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (body.action === "setBank" && values.accountNumber.trim() !== values.accountAgain.trim()) {
-            setProblem("The two account numbers are not the same.");
-            return;
-          }
           void submit({ ...body, currentPassword: password }, message);
         }}
       >
@@ -232,63 +223,88 @@ export const PaymentsPage: React.FC = () => {
         )}
 
         <section className={row}>
-          <h2 className="text-base font-semibold">Cards and confirmed UPI</h2>
+          <h2 className="text-base font-semibold">Your {gateway.name} account</h2>
           <div className="max-w-md space-y-4">
-            {!summary.onlineAvailable ? (
-              <p className="text-sm text-slate-600">Not available on Feztra yet. Use a UPI ID for now.</p>
-            ) : (
-              <>
-                {summary.mode === "test" && <Notice>Test mode. No real money moves.</Notice>}
-                <p className="text-sm text-slate-600">
-                  Squads pay by card or any UPI app, and Feztra confirms them for you. {gateway.name} sends your part to your bank account. To give you ₹500, a squad pays ₹{squadPrice(500, summary.chargePercent)}.
+            <p className="text-sm text-slate-600">
+              Squads pay by card or any UPI app, and their pass opens by itself. The money goes straight into your {gateway.name} account. To give you ₹500, a squad pays ₹{squadPrice(500, summary.chargePercent)}.
+            </p>
+            {summary.mode === "test" && <Notice>Test mode. Only test keys work, and no real money moves.</Notice>}
+            {summary.account && form !== "connect" && (
+              <div>
+                <p className="font-semibold [overflow-wrap:anywhere]">{summary.account.keyId}</p>
+                <p className={`text-sm ${summary.account.needsReconnect ? "text-rose-700" : "text-slate-600"}`}>
+                  {summary.account.needsReconnect ? "Enter the keys again. Squads cannot pay until then." : "Connected"}
                 </p>
-                {summary.bank && form !== "setBank" && (
-                  <div>
-                    <p className="font-semibold">Account ending {summary.bank.lastDigits}</p>
-                    <p className="text-sm text-slate-600">{summary.bank.holder}</p>
-                    <p className={`text-sm ${summary.bank.status === "problem" ? "text-rose-700" : "text-slate-600"}`}>{BANK_STATUS[summary.bank.status]}</p>
-                  </div>
+              </div>
+            )}
+            {!summary.account && (
+              <details className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700">
+                <summary className="cursor-pointer font-semibold text-slate-900">What you need first</summary>
+                <ol className="mt-3 list-decimal space-y-2 pl-5">
+                  <li>
+                    A {gateway.name} account. A college, trust, society or one person can open one, with PAN, address proof and a bank account.
+                  </li>
+                  <li>
+                    {gateway.name}&apos;s approval for this website. Add <strong>https://feztra.online</strong> under Account &amp; Settings, Business website detail. {gateway.name} says this takes 24 to 48 hours. You do it once, not for each payment.
+                  </li>
+                  <li>Until both are done, use a UPI ID.</li>
+                </ol>
+              </details>
+            )}
+            {form === "connect" ? (
+              proveAndSave(
+                { action: "connect", keyId: values.keyId, keySecret: values.keySecret },
+                "Connect",
+                "Connected. You can now choose cards and UPI in an event.",
+                <>
+                  <p className="text-sm text-slate-600">
+                    In the{" "}
+                    <a href={gateway.dashboardUrl} target="_blank" rel="noreferrer" className="font-semibold text-blue-700">
+                      {gateway.name} dashboard
+                    </a>
+                    {summary.mode === "test" ? ", switch to Test mode, then" : ","} open Account &amp; Settings, API Keys, and generate a key.
+                  </p>
+                  {text("keyId", "Key ID", { placeholder: gateway.keyPrefix[summary.mode], autoCapitalize: "none" })}
+                  {text("keySecret", "Key secret", { type: "password", autoComplete: "new-password" })}
+                  <p className="text-sm text-slate-600">
+                    The secret is stored encrypted and never shown again.
+                    {summary.account && " If you change to a different account, payments that squads have open on the old one cannot be confirmed here any more."}
+                  </p>
+                </>
+              )
+            ) : form === "disconnect" ? (
+              proveAndSave({ action: "disconnect" }, "Disconnect", `${gateway.name} is disconnected. Squads can no longer pay online.`)
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => open("connect")} className={btn.secondary}>
+                  {summary.account ? "Change the keys" : `Connect ${gateway.name}`}
+                </button>
+                {summary.account && (
+                  <button type="button" onClick={() => open("disconnect")} className={btn.quiet}>Disconnect</button>
                 )}
-                {form === "setBank" ? (
-                  proveAndSave(
-                    {
-                      action: "setBank", ownedBy: values.ownedBy, name: values.holder, holder: values.holder,
-                      accountNumber: values.accountNumber, ifsc: values.ifsc, pan: values.pan, phone: values.phone,
-                    },
-                    "Save bank account",
-                    "Saved. You can now choose cards and UPI in an event.",
-                    <>
-                      <label className={label}>
-                        Whose account is it?
-                        <select value={values.ownedBy} onChange={(e) => setValues((v) => ({ ...v, ownedBy: e.target.value }))} className={`${field} mt-1.5`}>
-                          <option value="organisation">The college or its club</option>
-                          <option value="person">One person</option>
-                        </select>
-                      </label>
-                      {text("holder", "Account holder, as the bank has it")}
-                      {text("accountNumber", "Account number", { inputMode: "numeric" })}
-                      {text("accountAgain", "Account number again", { inputMode: "numeric" })}
-                      {text("ifsc", "IFSC", { placeholder: "SBIN0001234", autoCapitalize: "characters" })}
-                      {text("pan", "PAN of the account holder", { placeholder: "ABCDE1234F", autoCapitalize: "characters" })}
-                      {text("phone", "Mobile number", { type: "tel", placeholder: "98765 43210" })}
-                      <p className="text-sm text-slate-600">
-                        These details go to {gateway.name}. Feztra keeps only the holder&apos;s name and the last four digits.
-                      </p>
-                    </>
-                  )
-                ) : form === "removeBank" ? (
-                  proveAndSave({ action: "removeBank" }, "Remove", "The bank account is removed. Squads can no longer pay online.")
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => open("setBank")} className={btn.secondary}>
-                      {summary.bank ? "Use another account" : "Add your bank account"}
-                    </button>
-                    {summary.bank && (
-                      <button type="button" onClick={() => open("removeBank")} className={btn.quiet}>Remove</button>
-                    )}
-                  </div>
-                )}
-              </>
+              </div>
+            )}
+            {summary.account && !form && (
+              <details className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700">
+                <summary className="cursor-pointer font-semibold text-slate-900">
+                  Confirm payments even when a student closes the page
+                </summary>
+                <p className="mt-3">
+                  In {gateway.name} open Account &amp; Settings, Webhooks, and add a webhook with these two values. Tick only <strong>payment.captured</strong>.
+                </p>
+                <dl className="mt-3 space-y-3">
+                  {[
+                    ["Webhook URL", `${window.location.origin}${summary.account.webhookPath}`],
+                    ["Secret", summary.account.webhookSecret],
+                  ].map(([name, value]) => (
+                    <div key={name}>
+                      <dt className="font-semibold">{name}</dt>
+                      <dd className="select-all [overflow-wrap:anywhere]">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-3">Without it, the pass opens when the student comes back to it, or when you press Check now.</p>
+              </details>
             )}
           </div>
         </section>
@@ -296,7 +312,7 @@ export const PaymentsPage: React.FC = () => {
 
       <RefundsPanel />
 
-      {(summary.bank || payments.length > 0) && (
+      {(summary.account || payments.length > 0) && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">
@@ -328,7 +344,7 @@ export const PaymentsPage: React.FC = () => {
                       {p.paidAt && `, ${new Date(p.paidAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
                     </p>
                     {p.extra && (
-                      <p className="font-semibold text-rose-700">Paid twice, or the squad was removed. Ask Feztra to refund payment {p.paymentId}.</p>
+                      <p className="font-semibold text-rose-700">Paid twice, or the squad was removed. Refund payment {p.paymentId} in {gateway.name}.</p>
                     )}
                   </div>
                   <div className="text-right tabular-nums">

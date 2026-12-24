@@ -50,13 +50,12 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [fee, setFee] = useState(500);
   const { summary: payees } = usePayees(isOpen && isPaid);
   const online = feeMethod === "online";
-  const canChoose = online || Boolean(payees?.onlineAvailable);
   const onlinePrice = fee >= 1 && fee <= MAX_FEE_RUPEES ? squadPrice(fee, ONLINE_CHARGE_PERCENT) : 0;
   /** An event that already charges this way can still be edited. */
   const missingPayee =
     payees !== null &&
     !(editingEvent?.isPaid && paysOnline(editingEvent) === online) &&
-    !(online ? payees.hasBank : payees.hasUpi);
+    !(online ? payees.hasAccount : payees.hasUpi);
   const [maxTeams, setMaxTeams] = useState(40);
   const [teamSizeMin, setTeamSizeMin] = useState(2);
   const [teamSizeMax, setTeamSizeMax] = useState(4);
@@ -429,31 +428,29 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
 
             {isPaid && (
               <div className="space-y-3 border-t border-slate-200 pt-3">
-                {canChoose && (
-                  <fieldset className="grid gap-2 sm:grid-cols-2">
-                    <legend className="sr-only">How squads pay</legend>
-                    {(
-                      [
-                        ["upi", "To your UPI ID", "No charge. You check each payment and confirm it."],
-                        ["online", "Cards and UPI", "Confirmed for you. Squads pay a little more to cover the charge."],
-                      ] as const
-                    ).map(([id, name, note]) => {
-                      const isPicked = (id === "online") === online;
-                      return (
-                        <label
-                          key={id}
-                          className={`flex cursor-pointer gap-2.5 rounded-xl border bg-white p-3 ${isPicked ? "border-blue-600" : "border-slate-300"}`}
-                        >
-                          <input type="radio" name="feeMethod" checked={isPicked} onChange={() => setFeeMethod(id)} className="mt-1 accent-blue-600" />
-                          <span>
-                            <span className="block font-semibold text-slate-900">{name}</span>
-                            <span className="block text-sm text-slate-600">{note}</span>
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </fieldset>
-                )}
+                <fieldset className="grid gap-2 sm:grid-cols-2">
+                  <legend className="sr-only">How squads pay</legend>
+                  {(
+                    [
+                      ["upi", "To your UPI ID", "No charge. You check each payment and confirm it."],
+                      ["online", "Cards and UPI, with your Razorpay", "Confirmed for you. Squads pay a little more to cover the charge."],
+                    ] as const
+                  ).map(([id, name, note]) => {
+                    const isPicked = (id === "online") === online;
+                    return (
+                      <label
+                        key={id}
+                        className={`flex cursor-pointer gap-2.5 rounded-xl border bg-white p-3 ${isPicked ? "border-blue-600" : "border-slate-300"}`}
+                      >
+                        <input type="radio" name="feeMethod" checked={isPicked} onChange={() => setFeeMethod(id)} className="mt-1 accent-blue-600" />
+                        <span>
+                          <span className="block font-semibold text-slate-900">{name}</span>
+                          <span className="block text-sm text-slate-600">{note}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
                 <div>
                   <label htmlFor="fee" className="font-medium text-slate-700">
                     {online ? "Your college gets, per squad (₹)" : "Fee per squad (₹)"}
@@ -477,7 +474,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </div>
                 {missingPayee ? (
                   <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                    {online ? "Add your bank account under Payments first." : "Add your UPI ID under Payments first."} Only the organiser can do that.
+                    {online ? "Connect your Razorpay account under Payments first." : "Add your UPI ID under Payments first."} Only the organiser can do that.
                   </p>
                 ) : (
                   !online && payees && (

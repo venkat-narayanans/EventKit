@@ -1,16 +1,11 @@
 import type { GatewayId } from "./info";
-import { cashfree } from "./cashfree";
+import { razorpay } from "./razorpay";
 import type { Gateway } from "./types";
 
 /** Server only. */
-const ALL: Record<GatewayId, Gateway> = { cashfree };
+const ALL: Record<GatewayId, Gateway> = { razorpay };
 
 export const getGateway = (id: GatewayId): Gateway => ALL[id];
 
-export function readWebhookOrderId(event: unknown): string | null {
-  for (const gateway of Object.values(ALL)) {
-    const id = gateway.webhookOrderId(event);
-    if (id && /^[\w-]{6,64}$/.test(id)) return id;
-  }
-  return null;
-}
+/** Real money stays off until the site owner turns it on. */
+export const realPaymentsAllowed = () => process.env.FESTRA_ALLOW_LIVE_FEES === "true";

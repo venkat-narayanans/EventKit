@@ -10,7 +10,7 @@ interface Me {
 
 const same = (a: string | undefined, email: string) => (a || "").trim().toLowerCase() === email;
 
-/** Everything saved about one person, for them to keep. No password and nobody else's contact details. */
+/** Everything saved about one person, for them to keep. No password or key secret, and nobody else's contact details. */
 export function collectOwnData(role: AccountRole, me: Me): Record<string, unknown> {
   const state = getServerWorkspace();
   const email = me.email.trim().toLowerCase();
@@ -20,7 +20,9 @@ export function collectOwnData(role: AccountRole, me: Me): Record<string, unknow
     return {
       account: state.organizers.filter((o) => o.id === me.id).map(strip),
       events: state.events.filter((e) => own.has(e.id)),
-      payments: state.payeeDetails.filter((p) => p.ownerId === me.id),
+      payments: state.payeeDetails
+        .filter((p) => p.ownerId === me.id)
+        .map(({ account, ...p }) => ({ ...p, ...(account ? { account: { gateway: account.gateway, keyId: account.keyId, connectedAt: account.connectedAt } } : {}) })),
       marksGiven: state.judgeScores.filter((s) => s.judgeId === me.id),
       note: "Lists of squads and marks can be exported on each event's pages.",
     };

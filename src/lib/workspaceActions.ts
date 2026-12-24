@@ -736,8 +736,8 @@ export function performWorkspaceAction(
         // An event that already charges can still be edited after its payee was removed.
         const isNewMethod = !existing?.isPaid || paysOnline(existing) !== paysOnline(event);
         const payee = state.payeeDetails.find((p) => p.ownerId === ownerId);
-        if (isNewMethod && paysOnline(event) && !payee?.bank) {
-          return refuse(409, "Add your bank account under Payments before you take cards.");
+        if (isNewMethod && paysOnline(event) && !payee?.account) {
+          return refuse(409, "Connect Razorpay under Payments before you take cards.");
         }
         if (isNewMethod && !paysOnline(event) && !payee?.activeUpi) {
           return refuse(409, "Add a UPI ID under Payments before you charge an entry fee.");

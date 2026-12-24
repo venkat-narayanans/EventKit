@@ -2,50 +2,52 @@ import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as accountGet, POST as accountPost } from "@/app/api/payments/account/route";
 import { POST as teamPost } from "@/app/api/payments/team/route";
-import { POST as webhookPost } from "@/app/api/payments/team/webhook/route";
+import { POST as webhookPost } from "@/app/api/payments/team/webhook/[ownerId]/route";
+import { collectOwnData } from "../ownData";
+import { openKeys, webhookSecret } from "../payees";
 import { getServerWorkspace, resetServerWorkspace, saveState } from "../serverStore";
 import { gatewayChargePaise, holdsPlace, PLACE_HELD_MS, squadPrice, upiPaymentLink } from "../teamFee";
 import { apiRequest, load, makeEvent, makeOrganizer, makeTeam, send } from "./support/api";
 
 const PASSWORD = "StrongPass#2026";
-const ACCOUNT_NUMBER = "000890289871772";
-const PAN = "BNZAA2318J";
+const KEYS = { keyId: "rzp_test_abc12345", keySecret: "secretOfTheCollege" };
+const OTHER_KEYS = { keyId: "rzp_test_other999", keySecret: "secretOfTheOther" };
 
-/** A stand-in for Cashfree's test server. */
-class FakeCashfree {
-  orders = new Map<string, { body: Record<string, any>; payments: Array<Record<string, unknown>> }>();
-  vendors = new Map<string, { body: Record<string, any>; status: string }>();
-  newVendorStatus = "ACTIVE";
+/** A stand-in for Razorpay's server. Each key pair is its own account. */
+class FakeRazorpay {
+  accounts = new Map([KEYS, OTHER_KEYS].map((k) => [`Basic ${btoa(`${k.keyId}:${k.keySecret}`)}`, k.keyId]));
+  orders = new Map<string, { body: Record<string, any>; keyId: string; payments: Array<Record<string, any>> }>();
   down = false;
   handle = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
     if (this.down) throw new Error("offline");
-    const path = String(url).replace("https://sandbox.cashfree.com/pg/", "");
-    const headers = init?.headers as Record<string, string>;
+    const path = String(url).replace("https://api.razorpay.com/v1/", "");
     const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-    if (headers["x-client-id"] !== "TESTapp" || headers["x-client-secret"] !== "testSecret") return answer({}, 401);
+    const keyId = this.accounts.get((init?.headers as Record<string, string>).Authorization);
+    if (!keyId) return answer({ error: {} }, 401);
     const body = init?.body ? JSON.parse(String(init.body)) : null;
-    if (path === "easy-split/vendors") {
-      if (body.bank.ifsc === "BADB0000000") return answer({ message: "bank.ifsc : invalid", code: "ifsc_invalid" }, 400);
-      this.vendors.set(body.vendor_id, { body, status: this.newVendorStatus });
-      return answer({ vendor_id: body.vendor_id, status: this.newVendorStatus });
-    }
-    const vendor = /^easy-split\/vendors\/(\w+)$/.exec(path);
-    if (vendor) return answer({ status: this.vendors.get(vendor[1])?.status });
+    if (path === "orders?count=1") return answer({ items: [] });
     if (path === "orders") {
-      this.orders.set(body.order_id, { body, payments: [] });
-      return answer({ order_id: body.order_id, payment_session_id: `session_${body.order_id}` });
+      const id = `order_${String(this.orders.size + 1).padStart(8, "0")}`;
+      this.orders.set(id, { body, keyId, payments: [] });
+      return answer({ id });
     }
-    const order = /^orders\/([\w-]+)\/payments$/.exec(path);
-    return order ? answer(this.orders.get(order[1])?.payments || []) : answer({}, 404);
+    const order = this.orders.get(/^orders\/(\w+)\/payments$/.exec(path)?.[1] || "");
+    if (order) return order.keyId === keyId ? answer({ items: order.payments }) : answer({ error: {} }, 400);
+    const captured = /^payments\/(\w+)\/capture$/.exec(path)?.[1];
+    const payment = Array.from(this.orders.values()).flatMap((o) => o.payments).find((p) => p.id === captured);
+    if (!payment) return answer({ error: {} }, 400);
+    Object.assign(payment, { status: "captured", fee: 1204 });
+    return answer(payment);
   };
-  pay(orderId: string, status = "SUCCESS", amount?: number) {
+  pay(orderId: string, status = "captured", amount?: number) {
     const order = this.orders.get(orderId)!;
     order.payments.push({
-      cf_payment_id: `cf_${orderId}`,
-      payment_status: status,
-      order_amount: amount ?? order.body.order_amount,
-      order_currency: "INR",
-      payment_group: "upi_credit_card",
+      id: `pay_${orderId}${order.payments.length}`,
+      status,
+      amount: amount ?? order.body.amount,
+      currency: "INR",
+      method: "upi",
+      fee: status === "captured" ? 1204 : null,
     });
   }
 }
@@ -63,19 +65,15 @@ const account = async (body: Record<string, unknown>, cookie: string, ip = `10.0
 };
 const summaryFor = async (cookie: string) =>
   (await (await accountGet(apiRequest("/api/payments/account", undefined, cookie))).json()).summary;
-const hook = (orderId: string, id = crypto.randomUUID(), secret = "testSecret") => {
-  const body = JSON.stringify({
-    type: "PAYMENT_SUCCESS_WEBHOOK",
-    data: { order: { order_id: orderId, order_amount: 1 }, payment: { payment_status: "SUCCESS" } },
-  });
-  const time = String(Date.now());
-  const signature = createHmac("sha256", secret).update(time + body).digest("base64");
+const hook = (orderId: string, id: string = crypto.randomUUID(), secret = webhookSecret(owner.id), ownerId = owner.id) => {
+  const body = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { order_id: orderId, amount: 1, status: "captured" } } } });
   return webhookPost(
-    new Request("https://festra.app/api/payments/team/webhook", {
+    new Request(`https://festra.app/api/payments/team/webhook/${ownerId}`, {
       method: "POST",
-      headers: { "x-webhook-signature": signature, "x-webhook-timestamp": time, "x-idempotency-header": id },
+      headers: { "x-razorpay-signature": createHmac("sha256", secret).update(body).digest("hex"), "x-razorpay-event-id": id },
       body,
-    })
+    }),
+    { params: Promise.resolve({ ownerId }) }
   );
 };
 const savedTeam = (id: string) => getServerWorkspace().teams.find((t) => t.id === id)!;
@@ -95,25 +93,17 @@ const register = async (id: string, eventId = "e1") => {
 };
 
 let owner: Awaited<ReturnType<typeof makeOrganizer>>;
-let cashfree: FakeCashfree;
+let razorpay: FakeRazorpay;
 
 const addUpi = (upiId: string, extra: Record<string, unknown> = {}) =>
   account({ action: "addUpi", upiId, name: "Techfest Committee", ...extra }, owner.cookie);
-const setBank = (extra: Record<string, unknown> = {}) =>
-  account(
-    {
-      action: "setBank", ownedBy: "organisation", name: "NIT Trichy", holder: "NIT Trichy", phone: "+91 98765 43210",
-      pan: PAN.toLowerCase(), accountNumber: ACCOUNT_NUMBER, ifsc: "scbl0036078", ...extra,
-    },
-    owner.cookie
-  );
+const connect = (extra: Record<string, unknown> = {}, ip?: string) =>
+  account({ action: "connect", ...KEYS, ...extra }, owner.cookie, ip);
 
 beforeEach(async () => {
   resetServerWorkspace();
-  cashfree = new FakeCashfree();
-  vi.stubGlobal("fetch", vi.fn(cashfree.handle));
-  vi.stubEnv("CASHFREE_APP_ID", "TESTapp");
-  vi.stubEnv("CASHFREE_SECRET_KEY", "testSecret");
+  razorpay = new FakeRazorpay();
+  vi.stubGlobal("fetch", vi.fn(razorpay.handle));
   owner = await makeOrganizer(`owner${++count}@nitt.edu`);
 });
 afterEach(() => {
@@ -124,8 +114,8 @@ afterEach(() => {
 
 describe("the price of an online entry fee", () => {
   it("covers the charge, and never by more than a rupee", () => {
-    expect(squadPrice(500, 2.15)).toBe(514);
-    for (const rate of [0, 0.5, 2.15, 3, 10]) {
+    expect(squadPrice(500, 2)).toBe(513);
+    for (const rate of [0, 0.5, 2, 3, 10]) {
       for (let wanted = 1; wanted <= 3000; wanted += 7) {
         const paise = squadPrice(wanted, rate) * 100;
         const kept = paise - gatewayChargePaise(paise, rate);
@@ -187,20 +177,31 @@ describe("where the money goes", () => {
     expect(savedEvent().upiId).toBe("fest@sbi");
   });
 
-  it("keeps only the last digits of a bank account", async () => {
-    expect((await setBank({ currentPassword: "" })).status).toBe(403);
-    expect(cashfree.vendors.size).toBe(0);
-    expect((await setBank({ pan: "123" })).status).toBe(400);
-    expect((await setBank({ ifsc: "BADB0000000" })).data.error).toContain("bank.ifsc : invalid");
-    const res = await setBank();
-    expect(res.status).toBe(200);
-    expect(res.data.summary.bank).toEqual({ holder: "NIT Trichy", lastDigits: "1772", status: "active" });
-    const vendor = Array.from(cashfree.vendors.values())[0].body;
-    expect(vendor).toMatchObject({ phone: "9876543210", bank: { account_number: ACCOUNT_NUMBER, ifsc: "SCBL0036078" }, kyc_details: { pan: PAN } });
-    const stored = JSON.stringify(getServerWorkspace());
-    expect(stored).not.toContain(ACCOUNT_NUMBER);
-    expect(stored).not.toContain(PAN);
-    expect(JSON.stringify((await load("scope=organizer", owner.cookie)).data)).not.toContain(vendor.vendor_id);
+  it("connects an account only with keys that work, and never gives the secret back", async () => {
+    expect((await connect({ currentPassword: "" })).status).toBe(403);
+    // Without proof the keys were not even tried.
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await connect({ keyId: "my key" })).status).toBe(400);
+    expect((await connect({ keyId: "rzp_live_abc12345" })).status).toBe(409);
+    expect((await connect({ keySecret: "wrongSecret" })).status).toBe(400);
+    expect((await summaryFor(owner.cookie)).hasAccount).toBe(false);
+    const res = await connect();
+    expect(res.data.summary.account).toMatchObject({ keyId: KEYS.keyId, needsReconnect: false });
+    expect(JSON.stringify(getServerWorkspace())).not.toContain(KEYS.keySecret);
+    const sealed = getServerWorkspace().payeeDetails[0].account!.sealedSecret;
+    for (const seen of [res.data, (await load("scope=organizer", owner.cookie)).data, collectOwnData("organizer", owner)]) {
+      expect(JSON.stringify(seen)).not.toContain(sealed);
+    }
+  });
+
+  it("cannot use a secret that was copied into another college's record", async () => {
+    await connect();
+    const thief = await makeOrganizer(`thief${count}@nitt.edu`);
+    const [mine] = getServerWorkspace().payeeDetails;
+    saveState({ ...getServerWorkspace(), payeeDetails: [mine, { ...mine, ownerId: thief.id }] });
+    expect(openKeys(owner.id)).toEqual(KEYS);
+    expect(openKeys(thief.id)).toBeNull();
+    expect((await summaryFor(thief.cookie)).account.needsReconnect).toBe(true);
   });
 });
 
@@ -281,68 +282,57 @@ describe("paying a UPI ID", () => {
 
 describe("paying online", () => {
   const online = { isPaid: true, feeMethod: "online" as const, feeReceives: 500, ticketPrice: 1, maxTeams: 2 };
-  const phone = "98765 43210";
-  const start = async (id: string, ticketId: string, extra: Record<string, unknown> = { phone }) =>
-    team({ action: "start", teamId: id, ticketId, ...extra });
-  const orderOf = (session: string) => session.replace("session_", "");
+  const start = (id: string, ticketId: string) => team({ action: "start", teamId: id, ticketId });
+  const check = (id: string, ticketId: string) => team({ action: "check", teamId: id, ticketId, justPaid: true });
+  const open = async (id: string) => (await start(id, await register(id))).data.orderId as string;
 
-  it("needs a bank account, and Feztra's own gateway account", async () => {
+  it("needs a connected account", async () => {
     expect((await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie)).status).toBe(409);
-    vi.stubEnv("CASHFREE_SECRET_KEY", "");
-    expect((await setBank()).status).toBe(503);
-    expect((await summaryFor(owner.cookie)).onlineAvailable).toBe(false);
-  });
-
-  it("waits until the bank account is checked", async () => {
-    cashfree.newVendorStatus = "IN_BENE_CREATION";
-    await setBank();
-    await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie);
-    const ticketId = await register("t1");
-    expect((await start("t1", ticketId)).status).toBe(409);
-    cashfree.vendors.forEach((v) => (v.status = "ACTIVE"));
-    expect((await start("t1", ticketId)).status).toBe(200);
-    expect((await summaryFor(owner.cookie)).bank.status).toBe("active");
+    await connect();
+    expect((await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie)).status).toBe(200);
   });
 
   describe("with an open event", () => {
     beforeEach(async () => {
-      await setBank();
+      await connect();
       await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie);
     });
 
-    it("sends the college its whole fee and confirms the squad", async () => {
-      expect(savedEvent().ticketPrice).toBe(514);
+    it("takes the money into the college's account and confirms the squad", async () => {
+      expect(savedEvent().ticketPrice).toBe(513);
       const ticketId = await register("t1");
       expect((await start("t1", "")).status).toBe(404);
-      expect((await start("t1", ticketId, {})).status).toBe(400);
       const first = await start("t1", ticketId);
-      expect(first.data).toMatchObject({ way: "online", mode: "test", gateway: "cashfree" });
-      const id = orderOf(first.data.session);
-      const vendorId = Array.from(cashfree.vendors.keys())[0];
-      expect(cashfree.orders.get(id)?.body).toMatchObject({
-        order_amount: 514,
-        order_splits: [{ vendor_id: vendorId, amount: 500 }],
-        customer_details: { customer_phone: "9876543210" },
-      });
+      expect(first.data).toMatchObject({ way: "online", mode: "test", gateway: "razorpay", keyId: KEYS.keyId, amountPaise: 51300 });
+      expect(JSON.stringify(first.data)).not.toContain(KEYS.keySecret);
+      const id = first.data.orderId;
+      expect(razorpay.orders.get(id)).toMatchObject({ keyId: KEYS.keyId, body: { amount: 51300, payment: { capture: "automatic" } } });
       // A second press, or a second phone, gets the same order.
-      expect((await start("t1", ticketId)).data.session).toBe(first.data.session);
-      expect(cashfree.orders.size).toBe(1);
-      expect(JSON.stringify(getServerWorkspace())).not.toContain("9876543210");
+      expect((await start("t1", ticketId)).data.orderId).toBe(id);
+      expect(razorpay.orders.size).toBe(1);
 
-      expect((await team({ action: "check", teamId: "t1", ticketId, justPaid: true })).data.paid).toBe(false);
-      cashfree.pay(id);
-      expect((await team({ action: "check", teamId: "t1", ticketId, justPaid: true })).data.paid).toBe(true);
+      expect((await check("t1", ticketId)).data.paid).toBe(false);
+      razorpay.pay(id);
+      expect((await check("t1", ticketId)).data.paid).toBe(true);
       expect(savedTeam("t1")).toMatchObject({ paymentStatus: "verified", paidOnline: true });
       expect((await start("t1", ticketId)).data.paid).toBe(true);
-      expect((await summaryFor(owner.cookie)).payments[0]).toMatchObject({ amountPaise: 51400, collegePaise: 50000, method: "upi", extra: false });
+      // The exact charge replaces the estimate.
+      expect((await summaryFor(owner.cookie)).payments[0]).toMatchObject({ amountPaise: 51300, collegePaise: 50096, method: "upi", extra: false });
+    });
+
+    it("collects a payment that the bank only approved", async () => {
+      const ticketId = await register("t1");
+      razorpay.pay((await start("t1", ticketId)).data.orderId, "authorized");
+      expect((await check("t1", ticketId)).data.paid).toBe(true);
     });
 
     it("does not believe a webhook, a wrong amount or a sent reference", async () => {
       const ticketId = await register("t1");
-      const id = orderOf((await start("t1", ticketId)).data.session);
+      const id = (await start("t1", ticketId)).data.orderId;
       expect((await hook(id)).status).toBe(200);
-      cashfree.pay(id, "SUCCESS", 1);
-      cashfree.pay(id, "FAILED");
+      razorpay.pay(id, "captured", 100);
+      razorpay.pay(id, "failed");
+      razorpay.pay(id, "refunded");
       await hook(id);
       expect((await team({ action: "reference", teamId: "t1", ticketId, reference: "432190887123" })).status).toBe(409);
       expect(savedTeam("t1").paymentStatus).toBe("pending");
@@ -351,10 +341,12 @@ describe("paying online", () => {
       expect(res.data.team.utrNumber).toBeUndefined();
     });
 
-    it("refuses a webhook with a wrong signature, and counts a repeated one once", async () => {
-      const id = orderOf((await start("t1", await register("t1"))).data.session);
-      cashfree.pay(id);
+    it("refuses a webhook with a wrong signature or from another college, and counts a repeated one once", async () => {
+      const id = await open("t1");
+      razorpay.pay(id);
       expect((await hook(id, "a", "guess")).status).toBe(401);
+      expect((await hook(id, "b", webhookSecret("someone"))).status).toBe(401);
+      await hook(id, "c", webhookSecret("someone"), "someone");
       expect(savedTeam("t1").paymentStatus).toBe("pending");
       await hook(id, "same");
       const asked = vi.mocked(fetch).mock.calls.length;
@@ -365,47 +357,66 @@ describe("paying online", () => {
     });
 
     it("confirms by webhook or by the organiser when the phone went offline", async () => {
-      const one = orderOf((await start("t1", await register("t1"))).data.session);
-      const two = orderOf((await start("t2", await register("t2"))).data.session);
-      cashfree.pay(one);
-      cashfree.down = true;
+      const one = await open("t1");
+      const two = await open("t2");
+      razorpay.pay(one);
+      razorpay.down = true;
       expect((await hook(one)).status).toBe(503);
-      cashfree.down = false;
+      razorpay.down = false;
       await hook(one);
       await hook(one);
       expect(savedTeam("t1").paymentStatus).toBe("verified");
-      cashfree.pay(two);
+      razorpay.pay(two);
       expect((await account({ action: "refresh" }, owner.cookie)).data.found).toBe(1);
       expect(savedTeam("t2").paymentStatus).toBe("verified");
       expect(getServerWorkspace().feeOrders.every((o) => !o.extra)).toBe(true);
     });
 
-    it("makes a new order for a new bank account and flags a second payment", async () => {
+    it("finds a payment before the keys change, and makes new orders in the new account", async () => {
+      const one = await open("t1");
+      const ticketId = await register("t2");
+      const two = (await start("t2", ticketId)).data.orderId;
+      razorpay.pay(one);
+      expect((await connect(OTHER_KEYS)).status).toBe(200);
+      expect(savedTeam("t1").paymentStatus).toBe("verified");
+      const next = (await start("t2", ticketId)).data;
+      expect(next).toMatchObject({ keyId: OTHER_KEYS.keyId });
+      expect(next.orderId).not.toBe(two);
+      razorpay.pay(next.orderId);
+      expect((await check("t2", ticketId)).data.paid).toBe(true);
+    });
+
+    it("flags a second payment of the same squad", async () => {
       const ticketId = await register("t1");
-      const first = orderOf((await start("t1", ticketId)).data.session);
-      await setBank({ accountNumber: "00011020001772", ifsc: "HDFC0000001" });
-      const second = orderOf((await start("t1", ticketId)).data.session);
+      const first = (await start("t1", ticketId)).data.orderId;
+      await send({ action: "upsertEvent", event: { ...savedEvent(), feeReceives: 600 } }, owner.cookie);
+      const second = (await start("t1", ticketId)).data.orderId;
       expect(second).not.toBe(first);
-      cashfree.pay(first);
-      cashfree.pay(second);
+      razorpay.pay(first);
+      razorpay.pay(second);
       await hook(first);
       await hook(second);
       expect(getServerWorkspace().feeOrders.find((o) => o.id === second)?.extra).toBe(true);
     });
 
-    it("never uses a test bank account for real money", async () => {
+    it("never uses test keys for real money", async () => {
       const ticketId = await register("t1");
       vi.stubEnv("FESTRA_ALLOW_LIVE_FEES", "true");
       expect((await start("t1", ticketId)).status).toBe(409);
-      expect((await summaryFor(owner.cookie)).hasBank).toBe(false);
+      expect((await summaryFor(owner.cookie)).hasAccount).toBe(false);
+      expect((await connect()).status).toBe(409);
     });
 
-    it("says so when the gateway is down or the bank account was removed", async () => {
+    it("says so when the gateway is down, the keys were withdrawn or the account was disconnected", async () => {
       const ticketId = await register("t1");
-      cashfree.down = true;
+      razorpay.down = true;
       expect((await start("t1", ticketId)).status).toBe(502);
-      cashfree.down = false;
-      await account({ action: "removeBank" }, owner.cookie);
+      razorpay.down = false;
+      const { accounts } = razorpay;
+      razorpay.accounts = new Map();
+      expect((await start("t1", ticketId)).data.error).toContain("organiser's payment account");
+      razorpay.accounts = accounts;
+      await account({ action: "disconnect" }, owner.cookie);
       expect((await start("t1", ticketId)).status).toBe(409);
       // The event can still be edited.
       expect((await send({ action: "upsertEvent", event: { ...savedEvent(), venue: "Hall 2" } }, owner.cookie)).status).toBe(200);

@@ -1,5 +1,6 @@
 import { callAccounts } from "./accountsDb";
 import { raiseAlert } from "./alerts";
+import { GatewayKeysError } from "./gateways/types";
 import { flushMail } from "./mail";
 import { releaseDueMessages } from "./messages";
 import { findMismatches } from "./paymentRecords";
@@ -31,9 +32,10 @@ export async function runDailyJobs(reason: string): Promise<DailyReport> {
   for (const owner of owners) {
     try {
       found += await settleOpenOrders(owner, 100);
-    } catch {
+    } catch (error) {
       auditSecurityEvent("payment_comparison_failed", {});
-      break;
+      // Keys that one college withdrew say nothing about the others.
+      if (!(error instanceof GatewayKeysError)) break;
     }
   }
   const mismatches = await readWorkspace(findMismatches);

@@ -1,21 +1,21 @@
 const isProd = process.env.NODE_ENV === "production";
 
 // The payment window: its script, its frame, and the bank page it opens.
-const cashfree = "https://*.cashfree.com";
+const razorpay = "https://*.razorpay.com";
 
 const csp = [
   "default-src 'self'",
   // 'unsafe-eval' is only for React Fast Refresh in development.
-  `script-src 'self' 'unsafe-inline' ${isProd ? "" : "'unsafe-eval' "}https://www.googletagmanager.com ${cashfree}`,
+  `script-src 'self' 'unsafe-inline' ${isProd ? "" : "'unsafe-eval' "}https://www.googletagmanager.com ${razorpay}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://www.google-analytics.com ${cashfree}`,
+  `img-src 'self' data: blob: https://images.unsplash.com https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://www.google-analytics.com ${razorpay}`,
   "font-src 'self' data:",
-  `connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com ${cashfree}`,
-  `frame-src 'self' ${cashfree}`,
+  `connect-src 'self' https://api.github.com https://*.supabase.co https://www.google-analytics.com ${razorpay}`,
+  `frame-src 'self' ${razorpay}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
-  `form-action 'self' ${cashfree}`,
+  `form-action 'self' ${razorpay}`,
   "frame-ancestors 'none'",
 ].join("; ");
 

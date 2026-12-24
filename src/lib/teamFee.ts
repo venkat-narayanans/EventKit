@@ -2,7 +2,7 @@ import type { Event, RegisteredTeam } from "@/types";
 import { isAdmitted } from "./eventStage";
 import { DEFAULT_GATEWAY, GATEWAYS } from "./gateways/info";
 
-/** Taken from every online payment, before GST: the gateway's fee and its fee for splitting. */
+/** Taken from every online payment, before GST. */
 export const ONLINE_CHARGE_PERCENT = GATEWAYS[DEFAULT_GATEWAY].chargePercent;
 export const MAX_FEE_RUPEES = 100_000;
 const GST = 0.18;

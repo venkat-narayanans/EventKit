@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { NO_STORE } from "@/lib/apiSession";
-import { DEFAULT_GATEWAY } from "@/lib/gateways/info";
-import { getGateway } from "@/lib/gateways";
+import { realPaymentsAllowed } from "@/lib/gateways";
 import { SITE_NAME } from "@/lib/seo";
 import { allowsTestCheckout } from "@/lib/payments";
 import { readSettings } from "@/lib/siteSettings";
@@ -20,8 +19,7 @@ export const GET = adminRoute("settings.manage", async () => {
       connected: [
         { name: "Database and Google sign-in", isOn: has("SUPABASE_SERVICE_ROLE_KEY"), missing: "SUPABASE_SERVICE_ROLE_KEY" },
         { name: "Email service (Resend)", isOn: has("RESEND_API_KEY", "EMAIL_FROM_ADDRESS"), missing: "RESEND_API_KEY and EMAIL_FROM_ADDRESS" },
-        { name: "Online payments (Cashfree)", isOn: getGateway(DEFAULT_GATEWAY).isReady(), missing: "CASHFREE_APP_ID and CASHFREE_SECRET_KEY" },
-        { name: "Real money in online payments", isOn: process.env.FESTRA_ALLOW_LIVE_FEES === "true", missing: "FESTRA_ALLOW_LIVE_FEES" },
+        { name: "Real money through a college's Razorpay", isOn: realPaymentsAllowed(), missing: "FESTRA_ALLOW_LIVE_FEES" },
       ],
       warnings: allowsTestCheckout() && process.env.NODE_ENV === "production" ? ["Test checkout for organiser plans is on. Turn FESTRA_ALLOW_TEST_CHECKOUT off before you sell plans."] : [],
     },

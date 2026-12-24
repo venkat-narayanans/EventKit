@@ -3,8 +3,13 @@ import type { GatewayId } from "@/lib/gateways/info";
 /** The payment window of the gateway. Everything else about paying is the same. */
 export interface CheckoutRequest {
   gateway: GatewayId;
-  session: string;
-  mode: "test" | "live";
+  keyId: string;
+  orderId: string;
+  amountPaise: number;
+  title: string;
+  note: string;
+  name: string;
+  email: string;
 }
 
 interface CheckoutWindow {
@@ -13,28 +18,31 @@ interface CheckoutWindow {
   open: (request: CheckoutRequest) => Promise<boolean>;
 }
 
-type CashfreeWindow = Window & {
-  Cashfree?: (options: { mode: "sandbox" | "production" }) => {
-    checkout: (options: { paymentSessionId: string; redirectTarget: "_modal" }) => Promise<{
-      error?: unknown;
-      redirect?: boolean;
-      paymentDetails?: unknown;
-    }>;
-  };
+type RazorpayWindow = Window & {
+  Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
 };
 
 const WINDOWS: Record<GatewayId, CheckoutWindow> = {
-  cashfree: {
-    script: "https://sdk.cashfree.com/js/v3/cashfree.js",
-    open: async ({ session, mode }) => {
-      const Cashfree = (window as CashfreeWindow).Cashfree;
-      if (!Cashfree) throw new Error("The payment window did not load. Please try again.");
-      const result = await Cashfree({ mode: mode === "live" ? "production" : "sandbox" }).checkout({
-        paymentSessionId: session,
-        redirectTarget: "_modal",
-      });
-      return Boolean(result?.paymentDetails);
-    },
+  razorpay: {
+    script: "https://checkout.razorpay.com/v1/checkout.js",
+    open: (request) =>
+      new Promise((resolve, reject) => {
+        const Razorpay = (window as RazorpayWindow).Razorpay;
+        if (!Razorpay) return reject(new Error("The payment window did not load. Please try again."));
+        new Razorpay({
+          key: request.keyId,
+          order_id: request.orderId,
+          amount: request.amountPaise,
+          currency: "INR",
+          name: request.title,
+          description: request.note,
+          prefill: { name: request.name, email: request.email },
+          theme: { color: "#132126" },
+          // What the window says is only a reason to ask our server, which asks Razorpay.
+          handler: () => resolve(true),
+          modal: { confirm_close: true, ondismiss: () => resolve(false) },
+        }).open();
+      }),
   },
 };
 

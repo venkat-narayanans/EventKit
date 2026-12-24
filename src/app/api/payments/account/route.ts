@@ -2,16 +2,14 @@ import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
 import { getWorkspaceOwnerId, hasPermission } from "@/lib/permissions";
 import type { OwnerProof } from "@/lib/accountSettings";
-import { GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
+import { GatewayKeysError, GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
 import {
   activateUpiId,
   addUpiId,
+  connectAccount,
+  disconnectAccount,
   getPayeeSummary,
-  refreshBank,
-  removeBank,
   removeUpiId,
-  setBank,
-  usableBank,
   type PaymentRefusal,
 } from "@/lib/payees";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
@@ -73,8 +71,6 @@ export async function POST(request: Request) {
     if (me.accountRole === "volunteer") return refuse(403, "Only the organiser can change payments.");
 
     if (body.action === "refresh") {
-      const bank = await readWorkspace(() => usableBank(me.id));
-      await refreshBank(me.id, bank, runWorkspaceTransaction);
       const found = await settleOpenOrders(me.id);
       const summary = await readWorkspace(() => getPayeeSummary(me.id, true));
       return NextResponse.json({ ok: true, found, summary }, { headers: NO_STORE });
@@ -100,11 +96,11 @@ export async function POST(request: Request) {
       addUpi: (o, proof) => addUpiId(o, { upiId, name: read("name"), makeActive: body.makeActive === true }, proof),
       activateUpi: (o, proof) => activateUpiId(o, upiId, proof),
       removeUpi: (o, proof) => removeUpiId(o, upiId, proof),
-      removeBank: (o, proof) => removeBank(o, proof),
+      disconnect: (o, proof) => disconnectAccount(o, proof),
     };
     const action = String(body.action || "");
     const change = Object.prototype.hasOwnProperty.call(changes, action) ? changes[action] : null;
-    if (!change && action !== "setBank") return refuse(400, "Unsupported payment action.");
+    if (!change && action !== "connect") return refuse(400, "Unsupported payment action.");
 
     const email = me.email.toLowerCase();
     const google = isFresh(sessions.organizer);
@@ -115,35 +111,24 @@ export async function POST(request: Request) {
       if (!limit.allowed) return refuse(429, "Too many attempts. Please wait a minute and try again.");
     }
     const proof = { password, google };
+    // Payments made a moment ago can only be seen with the keys that are about to go.
+    if (action === "connect" || action === "disconnect") await settleOpenOrders(me.id).catch(() => 0);
     const result: Result = change
       ? await runWorkspaceTransaction(() => {
           const current = owner();
           return current ? change(current, proof) : { ok: false as const, status: 401, error: SIGN_IN_AGAIN };
         })
-      : await setBank(
-          owner,
-          {
-            name: read("name"),
-            phone: read("phone"),
-            ownedBy: body.ownedBy === "person" ? "person" : "organisation",
-            pan: read("pan"),
-            holder: read("holder"),
-            accountNumber: read("accountNumber"),
-            ifsc: read("ifsc"),
-          },
-          proof,
-          runWorkspaceTransaction
-        );
+      : await connectAccount(owner, { keyId: read("keyId"), keySecret: read("keySecret") }, proof, runWorkspaceTransaction);
     auditSecurityEvent(`payee_${action}`, { ip, email: maskEmail(email), ok: result.ok });
     if (!result.ok) return refuse(result.status, result.error, result.code);
     const summary = await readWorkspace(() => getPayeeSummary(me.id, true));
     return NextResponse.json({ ok: true, summary }, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof GatewayRefusedError) {
-      return refuse(400, `Cashfree did not accept these details. It said: ${error.message}`);
+    if (error instanceof GatewayKeysError) {
+      return refuse(400, "Razorpay did not accept the key ID and key secret. Generate a new pair there and paste both here.");
     }
-    if (error instanceof GatewayUnavailableError) {
-      return refuse(502, "Cashfree did not take this right now. Nothing was changed. Please try again later.");
+    if (error instanceof GatewayRefusedError || error instanceof GatewayUnavailableError) {
+      return refuse(502, "Razorpay is not answering. Nothing was changed. Please try again in a moment.");
     }
     return errorResponse(error, "Malformed payment request.");
   }

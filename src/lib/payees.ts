@@ -1,16 +1,15 @@
-import type { FeeOrder, PayeeBank, PayeeDetails } from "@/types";
+import type { FeeOrder, PayeeAccount, PayeeDetails } from "@/types";
 import { proveOrganizer, type OwnerProof } from "./accountSettings";
-import { getGateway } from "./gateways";
-import { realPaymentsAllowed } from "./gateways/cashfree";
-import { DEFAULT_GATEWAY, type GatewayMode } from "./gateways/info";
-import type { NewPayee } from "./gateways/types";
-import { newId } from "./ids";
+import { getGateway, realPaymentsAllowed } from "./gateways";
+import { DEFAULT_GATEWAY, GATEWAYS, type GatewayMode } from "./gateways/info";
+import type { GatewayKeys } from "./gateways/types";
+import { decryptSecret, encryptSecret, keyedHash } from "./serverKeys";
 import { getServerWorkspace, saveState } from "./serverStore";
 import { isUpiId, ONLINE_CHARGE_PERCENT, paysOnline } from "./teamFee";
 
 /**
  * Where an organiser's entry fees go: UPI IDs that squads pay themselves, and the
- * bank account that gets their share of online payments. A changed payee would send
+ * college's own gateway account. Feztra never holds the money. A changed payee would send
  * students' money to someone else, so every change needs the same proof as an
  * account edit and leaves a line in the account's history.
  */
@@ -21,19 +20,32 @@ export const refuse = (status: number, error: string): PaymentRefusal => ({ ok: 
 const MAX_UPI_IDS = 10;
 
 export const currentMode = (): GatewayMode => (realPaymentsAllowed() ? "live" : "test");
-/** Whether Feztra's own gateway account is set up on this server. */
-export const onlineAvailable = () => getGateway(DEFAULT_GATEWAY).isReady();
-
 type Owner = { id: string; email: string };
 
 export const findPayee = (ownerId: string | undefined): PayeeDetails | undefined =>
   ownerId ? getServerWorkspace().payeeDetails.find((p) => p.ownerId === ownerId) : undefined;
 
-/** The bank account for new payments. One that was added in test mode never gets real money. */
-export const usableBank = (ownerId: string | undefined): PayeeBank | undefined => {
-  const bank = findPayee(ownerId)?.bank;
-  return bank?.mode === currentMode() ? bank : undefined;
+/** The account for new payments. One with test keys never gets real money. */
+export const usableAccount = (ownerId: string | undefined): PayeeAccount | undefined => {
+  const account = findPayee(ownerId)?.account;
+  return account?.mode === currentMode() ? account : undefined;
 };
+
+const sealedFor = (ownerId: string) => `gateway-keys:${ownerId}`;
+
+/** Null when nothing is connected, or when the stored secret can no longer be read. */
+export function openKeys(ownerId: string | undefined): GatewayKeys | null {
+  const account = usableAccount(ownerId);
+  if (!account) return null;
+  try {
+    return { keyId: account.keyId, keySecret: decryptSecret(sealedFor(ownerId as string), account.sealedSecret) };
+  } catch {
+    return null;
+  }
+}
+
+/** What the college enters at the gateway, so that its messages can be told from forged ones. */
+export const webhookSecret = (ownerId: string): string => keyedHash("gateway-webhook", ownerId).slice(0, 40);
 
 export function savePayee(ownerId: string, change: Partial<Omit<PayeeDetails, "ownerId">>): void {
   const state = getServerWorkspace();
@@ -94,100 +106,67 @@ export function removeUpiId(me: Owner, upiId: string, proof: OwnerProof): { ok: 
   return { ok: true };
 }
 
-/* ---------- The bank account for online payments ---------- */
-
-export type BankInput = Pick<NewPayee, "name" | "phone" | "ownedBy" | "pan" | "holder" | "accountNumber" | "ifsc">;
-
-function readBank(input: BankInput): BankInput | string {
-  const bank: BankInput = {
-    ownedBy: input.ownedBy === "person" ? "person" : "organisation",
-    name: input.name.trim(),
-    holder: input.holder.trim(),
-    phone: input.phone.replace(/[\s-]/g, "").replace(/^\+91/, ""),
-    pan: input.pan.trim().toUpperCase(),
-    accountNumber: input.accountNumber.replace(/\s/g, ""),
-    ifsc: input.ifsc.trim().toUpperCase(),
-  };
-  const plainName = /^[\p{L}\p{N} ./&-]{2,100}$/u;
-  if (!plainName.test(bank.name) || !plainName.test(bank.holder)) {
-    return "Names can have letters, numbers, spaces and . / - & only.";
-  }
-  if (!/^[6-9]\d{9}$/.test(bank.phone)) return "Enter a 10-digit Indian mobile number.";
-  if (!/^\d{6,20}$/.test(bank.accountNumber)) return "Enter the whole account number.";
-  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank.ifsc)) return "An IFSC has 11 characters, such as SBIN0001234.";
-  if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(bank.pan)) return "A PAN has 10 characters, such as ABCDE1234F.";
-  return bank;
-}
+/* ---------- The college's own gateway account ---------- */
 
 export type WorkspaceTransaction = <T>(work: () => T) => Promise<T>;
 
-/**
- * Hands the bank details to the gateway and keeps only its id for them and the last
- * four digits. A new account is a new payee, so money already on its way is not moved.
- */
-export async function setBank(
+/** Checks the keys with the gateway and keeps the secret encrypted. */
+export async function connectAccount(
   me: () => Owner | null,
-  input: BankInput,
+  input: GatewayKeys,
   proof: OwnerProof,
   transaction: WorkspaceTransaction
 ): Promise<{ ok: true } | PaymentRefusal> {
-  const bank = readBank(input);
-  if (typeof bank === "string") return refuse(400, bank);
-  if (!onlineAvailable()) return refuse(503, "Card payments are not available on Feztra yet.");
-  // Proof first, so a stranger at the screen cannot add a payee at the gateway.
-  const owner = await transaction(() => {
-    const current = me();
-    return current ? proveOrganizer(current, proof) || { ok: true as const, ...current } : refuse(401, "Please sign in again.");
-  });
-  if (!owner.ok) return owner;
-  const payeeId = newId("fst").replace(/-/g, "_");
+  const keys: GatewayKeys = { keyId: input.keyId.trim(), keySecret: input.keySecret.trim() };
+  const gateway = getGateway(DEFAULT_GATEWAY);
+  const read = gateway.readKeys(keys);
+  if ("error" in read) return refuse(400, read.error);
   const mode = currentMode();
-  const status = await getGateway(DEFAULT_GATEWAY).addPayee({ ...bank, id: payeeId, email: owner.email });
-  const lastDigits = bank.accountNumber.slice(-4);
+  if (read.mode !== mode) {
+    return refuse(
+      409,
+      mode === "test"
+        ? `Feztra takes only test payments for now. Use the test keys, which start with ${GATEWAYS[DEFAULT_GATEWAY].keyPrefix.test}.`
+        : `These are test keys. Use the live keys, which start with ${GATEWAYS[DEFAULT_GATEWAY].keyPrefix.live}.`
+    );
+  }
+  // Proof first, so a stranger at the screen cannot test stolen keys here.
+  const refused = await transaction(() => {
+    const current = me();
+    return current ? proveOrganizer(current, proof) : refuse(401, "Please sign in again.");
+  });
+  if (refused) return refused;
+  await gateway.checkKeys(keys);
   return transaction(() => {
     const current = me();
     if (!current) return refuse(401, "Please sign in again.");
-    const before = findPayee(current.id)?.bank;
-    const refused = proveOrganizer(current, proof, {
+    const before = findPayee(current.id)?.account;
+    const stale = proveOrganizer(current, proof, {
       what: "payments",
-      ...(before ? { from: `bank account ending ${before.lastDigits}` } : {}),
-      to: `bank account ending ${lastDigits}`,
+      ...(before ? { from: before.keyId } : {}),
+      to: keys.keyId,
     });
-    if (refused) return refused;
+    if (stale) return stale;
     savePayee(current.id, {
-      bank: {
-        payeeId,
+      account: {
         gateway: DEFAULT_GATEWAY,
+        keyId: keys.keyId,
+        sealedSecret: encryptSecret(sealedFor(current.id), keys.keySecret),
         mode,
-        holder: bank.holder,
-        lastDigits,
-        status,
-        addedAt: new Date().toISOString(),
+        connectedAt: new Date().toISOString(),
       },
     });
     return { ok: true as const };
   });
 }
 
-export function removeBank(me: Owner, proof: OwnerProof): { ok: true } | PaymentRefusal {
-  const bank = findPayee(me.id)?.bank;
-  if (!bank) return refuse(404, "There is no bank account to remove.");
-  const refused = proveOrganizer(me, proof, { what: "payments", from: `bank account ending ${bank.lastDigits}` });
+export function disconnectAccount(me: Owner, proof: OwnerProof): { ok: true } | PaymentRefusal {
+  const account = findPayee(me.id)?.account;
+  if (!account) return refuse(404, "There is no account to disconnect.");
+  const refused = proveOrganizer(me, proof, { what: "payments", from: account.keyId });
   if (refused) return refused;
-  savePayee(me.id, { bank: undefined });
+  savePayee(me.id, { account: undefined });
   return { ok: true };
-}
-
-/** The gateway checks a new bank account for a while. Asks how far it is. */
-export async function refreshBank(ownerId: string, bank: PayeeBank | undefined, transaction: WorkspaceTransaction) {
-  if (!bank || bank.status === "active" || bank.mode !== currentMode() || !onlineAvailable()) return bank;
-  const status = await getGateway(bank.gateway).payeeStatus(bank.payeeId);
-  if (status === bank.status) return bank;
-  const next = { ...bank, status };
-  await transaction(() => {
-    if (findPayee(ownerId)?.bank?.payeeId === bank.payeeId) savePayee(ownerId, { bank: next });
-  });
-  return next;
 }
 
 /* ---------- What the screens show ---------- */
@@ -199,36 +178,48 @@ export type PaymentRow = Pick<
 
 export interface PayeeSummary {
   hasUpi: boolean;
-  hasBank: boolean;
-  /** False until Feztra's own gateway account is set up. */
-  onlineAvailable: boolean;
+  hasAccount: boolean;
   mode: GatewayMode;
   chargePercent: number;
   /** The rest is only for the owner. */
   upiIds?: PayeeDetails["upiIds"];
   activeUpi?: string;
-  bank?: Pick<PayeeBank, "holder" | "lastDigits" | "status">;
+  account?: {
+    keyId: string;
+    /** The stored secret can no longer be read, so the keys have to be entered again. */
+    needsReconnect: boolean;
+    webhookPath: string;
+    webhookSecret: string;
+  };
   payments?: PaymentRow[];
   waiting?: number;
 }
 
 export function getPayeeSummary(ownerId: string, isOwner: boolean): PayeeSummary {
   const payee = findPayee(ownerId);
-  const bank = usableBank(ownerId);
+  const account = usableAccount(ownerId);
   const summary: PayeeSummary = {
     hasUpi: Boolean(payee?.activeUpi),
-    hasBank: Boolean(bank),
-    onlineAvailable: onlineAvailable(),
+    hasAccount: Boolean(account),
     mode: currentMode(),
     chargePercent: ONLINE_CHARGE_PERCENT,
   };
   if (!isOwner) return summary;
-  const orders = getServerWorkspace().feeOrders.filter((o) => o.ownerId === ownerId && o.payeeId);
+  const orders = getServerWorkspace().feeOrders.filter((o) => o.ownerId === ownerId && o.mode === currentMode());
   return {
     ...summary,
     upiIds: payee?.upiIds || [],
     activeUpi: payee?.activeUpi,
-    ...(bank ? { bank: { holder: bank.holder, lastDigits: bank.lastDigits, status: bank.status } } : {}),
+    ...(account
+      ? {
+          account: {
+            keyId: account.keyId,
+            needsReconnect: !openKeys(ownerId),
+            webhookPath: `/api/payments/team/webhook/${encodeURIComponent(ownerId)}`,
+            webhookSecret: webhookSecret(ownerId),
+          },
+        }
+      : {}),
     waiting: orders.filter((o) => o.status === "created").length,
     payments: orders
       .filter((o) => o.status === "paid")

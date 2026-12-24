@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
-import { GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
+import { GatewayKeysError, GatewayRefusedError, GatewayUnavailableError } from "@/lib/gateways/types";
 import { checkRateLimit, getClientIp, stripControlChars, verifySameOrigin } from "@/lib/security";
 import { runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkTeamPayment, sendUpiReference, startTeamPayment } from "@/lib/teamPayments";
@@ -32,8 +32,7 @@ export async function POST(request: Request) {
 
     let result;
     if (body?.action === "start") {
-      const origin = request.headers.get("origin") || "";
-      result = await startTeamPayment(access, { phone: read("phone", 20).replace(/[\s-]/g, "").replace(/^\+91/, ""), origin });
+      result = await startTeamPayment(access);
     } else if (body?.action === "check") {
       result = await checkTeamPayment(access, body.justPaid === true);
     } else if (body?.action === "reference") {
@@ -44,7 +43,10 @@ export async function POST(request: Request) {
     if (!result.ok) return refuse(result.status, result.error);
     return NextResponse.json(result, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof GatewayRefusedError || error instanceof GatewayUnavailableError) {
+    if (error instanceof GatewayKeysError || error instanceof GatewayRefusedError) {
+      return refuse(409, "The organiser's payment account is not working. Please tell them.");
+    }
+    if (error instanceof GatewayUnavailableError) {
       return refuse(502, "The payment service is not answering. Please try again in a moment.", true);
     }
     return errorResponse(error, "Malformed payment request.");

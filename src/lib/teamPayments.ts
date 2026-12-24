@@ -2,8 +2,7 @@ import type { FeeOrder, RegisteredTeam } from "@/types";
 import { getGateway } from "./gateways";
 import { isGatewayId, type GatewayId } from "./gateways/info";
 import type { CapturedPayment } from "./gateways/types";
-import { newId } from "./ids";
-import { currentMode, findPayee, onlineAvailable, refreshBank, refuse, usableBank, type PaymentRefusal } from "./payees";
+import { currentMode, findPayee, openKeys, refuse, usableAccount, type PaymentRefusal } from "./payees";
 import {
   countPlacesTaken,
   getEventUpiId,
@@ -25,9 +24,9 @@ import type { WorkspaceActor } from "./workspaceActions";
  * A squad pays its entry fee in one of two ways.
  * To a UPI ID: the squad pays in its UPI app and sends the reference number. Nobody
  * confirms that payment to Feztra, so an organiser checks it.
- * Online: through Feztra's gateway account, which pays the college its share. What
- * counts as paid is always what the gateway's server says about an order we created,
- * never what a browser or a webhook claims.
+ * Online: into the college's own gateway account. What counts as paid is always what
+ * the gateway's server says about an order we created, never what a browser or a
+ * webhook claims.
  */
 
 /* ---------- Settling an online order ---------- */
@@ -48,6 +47,7 @@ function markPaid(orderId: string, payment: CapturedPayment): void {
             status: "paid" as const,
             paymentId: payment.id,
             ...(payment.method ? { method: payment.method } : {}),
+            ...(payment.chargePaise !== undefined ? { collegePaise: o.amountPaise - payment.chargePaise } : {}),
             paidAt: new Date().toISOString(),
             ...(extra ? { extra: true } : {}),
           }
@@ -70,13 +70,15 @@ function markPaid(orderId: string, payment: CapturedPayment): void {
 }
 
 /** Test orders are unknown to the live gateway, and the other way round. */
-const canAsk = (order: FeeOrder) => isGatewayId(order.gateway) && order.mode === currentMode() && onlineAvailable();
+const canAsk = (order: FeeOrder) => isGatewayId(order.gateway) && order.mode === currentMode();
 
 /** Asks the gateway about one order and records the answer. True when it is paid. */
 async function settle(order: FeeOrder): Promise<boolean> {
   if (order.status === "paid") return true;
   if (!canAsk(order)) return false;
-  const payment = await getGateway(order.gateway).findPayment(order);
+  const keys = await readWorkspace(() => openKeys(order.ownerId));
+  if (!keys) return false;
+  const payment = await getGateway(order.gateway).findPayment(keys, order);
   if (!payment) return false;
   await runWorkspaceTransaction(() => markPaid(order.id, payment));
   return true;
@@ -99,8 +101,10 @@ export async function settleOpenOrders(ownerId: string, limit = 25): Promise<num
 }
 
 /** A webhook is only a hint to look at one order. Its contents are never believed. */
-export async function settleByOrderId(orderId: string): Promise<void> {
-  const order = await readWorkspace(() => getServerWorkspace().feeOrders.find((o) => o.id === orderId));
+export async function settleByOrderId(ownerId: string, orderId: string): Promise<void> {
+  const order = await readWorkspace(() =>
+    getServerWorkspace().feeOrders.find((o) => o.id === orderId && o.ownerId === ownerId)
+  );
   if (order) await settle(order);
 }
 
@@ -177,14 +181,16 @@ export interface CheckoutDetails {
   paid: false;
   way: "online";
   gateway: GatewayId;
-  session: string;
+  /** The public half of the college's keys. The payment window needs it. */
+  keyId: string;
+  orderId: string;
+  amountPaise: number;
   mode: "test" | "live";
 }
 
 /** Shows a squad how to pay. An online payment that is already open is handed back, so nobody pays twice. */
 export async function startTeamPayment(
-  access: TeamAccess,
-  extra: { phone: string; origin: string }
+  access: TeamAccess
 ): Promise<UpiDetails | CheckoutDetails | (TeamPaymentState & { paid: true }) | PaymentRefusal> {
   const ctx = await runWorkspaceTransaction(() => openContext(access));
   if (!ctx.ok) return ctx;
@@ -208,8 +214,9 @@ export async function startTeamPayment(
     const fee = feeOf(team, event);
     const upiId = getEventUpiId(event.id, ownerId);
     if (!online && !upiId) return refuse(409, "The organiser has no UPI ID set up yet. Please ask them.");
-    const bank = usableBank(ownerId);
-    if (online && (!bank || !onlineAvailable())) {
+    const account = usableAccount(ownerId);
+    const keys = openKeys(ownerId);
+    if (online && (!account || !keys)) {
       return refuse(409, "The organiser has not finished setting up online payment.");
     }
     const now = new Date().toISOString();
@@ -226,38 +233,28 @@ export async function startTeamPayment(
       online,
       upiId,
       name: findPayee(ownerId)?.upiIds.find((u) => u.upiId === upiId)?.name || event.title,
-      bank,
+      account,
+      keys,
     };
   });
   if (!plan.ok) return plan;
-  if (!plan.online || !plan.bank) {
+  if (!plan.online || !plan.account || !plan.keys) {
     return { ok: true, paid: false, way: "upi", upiId: plan.upiId as string, name: plan.name, amountPaise: plan.amountPaise, code: squadCode(team.id) };
   }
 
-  const bank = await refreshBank(ownerId as string, plan.bank, runWorkspaceTransaction);
-  if (!bank || bank.status !== "active") {
-    return refuse(409, "The organiser's bank account is still being checked. Please try again later.");
-  }
-  const mode = currentMode();
+  const { account, keys } = plan;
   const reusable = (o: FeeOrder) =>
     o.teamId === team.id &&
     o.status === "created" &&
-    o.mode === mode &&
-    o.payeeId === bank.payeeId &&
+    o.keyId === keys.keyId &&
     o.amountPaise === plan.amountPaise &&
     o.collegePaise === plan.collegePaise;
   let order = ctx.orders.find(reusable);
   if (!order) {
-    if (!/^[6-9]\d{9}$/.test(extra.phone)) return refuse(400, "Enter your 10-digit mobile number.");
-    const id = newId("fee");
-    const { session } = await getGateway(bank.gateway).createOrder({
-      id,
+    const { id } = await getGateway(account.gateway).createOrder(keys, {
       amountPaise: plan.amountPaise,
-      collegePaise: plan.collegePaise,
-      payeeId: bank.payeeId,
+      eventId: team.eventId,
       teamId: team.id,
-      customer: { name: team.leaderName, email: team.leaderEmail, phone: extra.phone },
-      origin: extra.origin,
     });
     order = await runWorkspaceTransaction(() => {
       const state = getServerWorkspace();
@@ -266,14 +263,13 @@ export async function startTeamPayment(
       if (other) return other;
       const fresh: FeeOrder = {
         id,
-        gateway: bank.gateway,
-        session,
+        gateway: account.gateway,
         ownerId: ownerId as string,
         eventId: team.eventId,
         teamId: team.id,
         teamName: team.teamName,
-        payeeId: bank.payeeId,
-        mode,
+        keyId: keys.keyId,
+        mode: account.mode,
         amountPaise: plan.amountPaise,
         collegePaise: plan.collegePaise,
         status: "created",
@@ -283,7 +279,16 @@ export async function startTeamPayment(
       return fresh;
     });
   }
-  return { ok: true, paid: false, way: "online", gateway: order.gateway, session: order.session, mode: order.mode };
+  return {
+    ok: true,
+    paid: false,
+    way: "online",
+    gateway: order.gateway,
+    keyId: order.keyId,
+    orderId: order.id,
+    amountPaise: order.amountPaise,
+    mode: order.mode,
+  };
 }
 
 /**

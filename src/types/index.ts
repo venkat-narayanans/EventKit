@@ -209,8 +209,8 @@ export interface PayeeDetails {
   /** Squads pay these from a UPI app. Only the active one is shown to them. */
   upiIds: PayeeUpi[];
   activeUpi?: string;
-  /** The bank account that gets this organizer's share of card and online UPI payments. */
-  bank?: PayeeBank;
+  /** The college's own gateway account, for cards and UPI that confirm themselves. */
+  account?: PayeeAccount;
 }
 
 export interface PayeeUpi {
@@ -220,32 +220,28 @@ export interface PayeeUpi {
   addedAt: string;
 }
 
-/** The full account number is only at the gateway. Feztra keeps what the owner needs to recognise it. */
-export interface PayeeBank {
-  /** The gateway's own id for this bank account. */
-  payeeId: string;
+/** The key secret can move money, so only the server can read it. */
+export interface PayeeAccount {
   gateway: GatewayId;
+  keyId: string;
+  sealedSecret: string;
   mode: "test" | "live";
-  holder: string;
-  lastDigits: string;
-  status: "active" | "checking" | "problem";
-  addedAt: string;
+  connectedAt: string;
 }
 
 /** One gateway order for one squad's fee. */
 export interface FeeOrder {
   id: string;
   gateway: GatewayId;
-  /** Opens the gateway's payment window for this order. */
-  session: string;
   ownerId: string;
   eventId: string;
   teamId: string;
   teamName: string;
-  payeeId: string;
+  /** The gateway key that made this order. */
+  keyId: string;
   mode: "test" | "live";
   amountPaise: number;
-  /** The college's part. The gateway sends it to them, never through Feztra. */
+  /** What is left after the gateway's charge. Worked out first, exact once it is paid. */
   collegePaise: number;
   status: "created" | "paid";
   createdAt: string;
