@@ -536,6 +536,8 @@ function submitJudgeScore(body: WorkspaceActionBody, actor: WorkspaceActor): Act
   return ok({ judgeScore: saved });
 }
 
+const BATCH_TYPES: CertificateVerificationRecord["batchType"][] = ["participation", "winner", "judge", "mentor", "volunteer"];
+
 function syncCertificates(body: WorkspaceActionBody, actor: WorkspaceActor): ActionResult {
   const list = (Array.isArray(body.certificates) ? body.certificates : []).slice(0, 5000);
   const state = getServerWorkspace();
@@ -560,7 +562,7 @@ function syncCertificates(body: WorkspaceActionBody, actor: WorkspaceActor): Act
       id: text(cert.id, 200),
       eventId: cert.eventId,
       eventTitle: event?.title || text(cert.eventTitle, 200),
-      batchType: cert.batchType === "winner" ? "winner" : "participation",
+      batchType: BATCH_TYPES.includes(cert.batchType) ? cert.batchType : "participation",
       recipientName: text(cert.recipientName, 160),
       teamName: text(cert.teamName, 160),
       collegeName: text(cert.collegeName, 200),

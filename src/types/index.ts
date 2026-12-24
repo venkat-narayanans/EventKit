@@ -194,6 +194,8 @@ export interface Event {
   needsApproval?: boolean;
   /** Squads that come after the last place wait in line. */
   hasWaitlist?: boolean;
+  /** Only for the organiser's own screens: makes certificate numbers impossible to guess. */
+  certificateSeed?: string;
   /** Set by the server when the organiser shows the final results to everyone. */
   resultsPublishedAt?: string;
   /** Organizer's Date.getTimezoneOffset(), so servers read event times correctly. */

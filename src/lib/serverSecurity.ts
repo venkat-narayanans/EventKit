@@ -111,7 +111,7 @@ export function maskEmail(email: string | undefined | null): string {
 
 /** Events worth keeping for the security screen. The rest go only to the server log. */
 const KEPT_EVENTS =
-  /failed|locked|blocked|rate_limited|wrong_password|other_account|^staff_|^code_(limit|too_many)|suspended|^webhook_|^large_export|^unusual_refund|^payment_mismatch|^server_error/;
+  /failed|locked|blocked|rate_limited|wrong_password|other_account|^staff_|^code_|suspended|^webhook_|^large_export|^unusual_refund|^payment_mismatch|^server_error/;
 
 export function auditSecurityEvent(
   event: string,

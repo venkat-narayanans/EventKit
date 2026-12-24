@@ -18,13 +18,27 @@ const CACHE_MS = 15_000;
 
 export async function readSettings(isFresh = false): Promise<SiteSettings> {
   if (!isFresh && cached && Date.now() - cached.at < CACHE_MS && !process.env.VITEST) return cached.value;
-  const saved = await callAccounts<Record<string, unknown>>("app_settings_read", {});
+  let saved: Record<string, { v?: unknown }>;
+  try {
+    saved = await callAccounts("app_settings_read", {});
+  } catch (error) {
+    if (isFresh) throw error;
+    // A problem with the settings must not close the site. Emails stay off.
+    return cached?.value || DEFAULT_SETTINGS;
+  }
+  const get = <T>(name: keyof SiteSettings, fallback: T): T =>
+    typeof saved[name]?.v === typeof fallback ? (saved[name].v as T) : fallback;
   const value: SiteSettings = {
-    emails: typeof saved.emails === "boolean" ? saved.emails : DEFAULT_SETTINGS.emails,
-    registrations: typeof saved.registrations === "boolean" ? saved.registrations : DEFAULT_SETTINGS.registrations,
-    uploads: typeof saved.uploads === "boolean" ? saved.uploads : DEFAULT_SETTINGS.uploads,
-    supportEmail: typeof saved.supportEmail === "string" ? saved.supportEmail : "",
+    emails: get("emails", DEFAULT_SETTINGS.emails),
+    registrations: get("registrations", DEFAULT_SETTINGS.registrations),
+    uploads: get("uploads", DEFAULT_SETTINGS.uploads),
+    supportEmail: get("supportEmail", DEFAULT_SETTINGS.supportEmail),
   };
   cached = { at: Date.now(), value };
   return value;
 }
+
+/** After a change, so this server uses it at once. Others follow within seconds. */
+export const forgetSettings = (): void => {
+  cached = null;
+};

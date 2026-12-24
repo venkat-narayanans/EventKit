@@ -15,7 +15,7 @@ interface StaffRow {
 const ROLE = { platform_admin: "Admin", support: "Support" };
 const label = "block text-sm font-semibold text-slate-800";
 
-/** Who works on the site, and suspending an account. Each change asks first and is written down. */
+/** Who works on the site. Each change asks first and is written down. */
 export const StaffPanel: React.FC<{ ownEmail: string; onSignedOut: () => Promise<void> }> = ({ ownEmail, onSignedOut }) => {
   const [staff, setStaff] = useState<StaffRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,9 +23,6 @@ export const StaffPanel: React.FC<{ ownEmail: string; onSignedOut: () => Promise
   const [action, setAction] = useState<RiskyAction | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StaffRow["role"]>("support");
-  const [userEmail, setUserEmail] = useState("");
-  const [status, setStatus] = useState<"suspended" | "active">("suspended");
-  const [reason, setReason] = useState("");
 
   const reload = useCallback(async () => {
     const res = await callAdmin<{ staff: StaffRow[] }>("staff");
@@ -149,50 +146,6 @@ export const StaffPanel: React.FC<{ ownEmail: string; onSignedOut: () => Promise
         </form>
       </section>
 
-      <section className="ws-panel p-5">
-        <h2 className="font-semibold">Suspend an account</h2>
-        <p className="text-sm text-slate-600">
-          A suspended person is signed out everywhere and cannot sign in. Nothing of theirs is deleted.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const who = userEmail.trim().toLowerCase();
-            const isStop = status === "suspended";
-            ask({
-              title: isStop ? `Suspend ${who}?` : `Let ${who} back in?`,
-              text: isStop
-                ? "They are signed out on every device now. Their events and squads stay as they are."
-                : "They can sign in again as before.",
-              button: isStop ? "Suspend" : "Let back in",
-              path: "users",
-              body: { email: who, status, reason },
-              done: isStop ? `${who} is suspended.` : `${who} can sign in again.`,
-            });
-          }}
-          className="mt-4 grid gap-3 sm:grid-cols-2"
-        >
-          <label className={label}>
-            Account email
-            <input type="email" required maxLength={160} value={userEmail} onChange={(e) => setUserEmail(e.target.value)} className={`${field} mt-1.5`} />
-          </label>
-          <label className={label}>
-            What to do
-            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={`${field} mt-1.5`}>
-              <option value="suspended">Suspend</option>
-              <option value="active">Let back in</option>
-            </select>
-          </label>
-          <label className={`${label} sm:col-span-2`}>
-            Reason, for the log
-            <input type="text" required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={`${field} mt-1.5`} />
-          </label>
-          <div>
-            <button type="submit" className={btn.primary}>Continue</button>
-          </div>
-        </form>
-      </section>
-
       {action && (
         <ConfirmDialog
           action={action}
@@ -201,8 +154,6 @@ export const StaffPanel: React.FC<{ ownEmail: string; onSignedOut: () => Promise
             setAction(null);
             setSaved(action.done);
             setEmail("");
-            setUserEmail("");
-            setReason("");
             void reload();
           }}
         />

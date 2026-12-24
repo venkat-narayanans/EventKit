@@ -215,7 +215,7 @@ export function buildRecipientsFromEvent(
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
 
-      const code = certificateCodeFor("participation", eventId, `${team.id}|${member.id}`);
+      const code = certificateCodeFor("participation", eventId, `${team.id}|${member.id}`, event?.certificateSeed);
       recipients.push({
         id: `rec-reg-${team.id}-${member.id}`,
         name: member.name,
@@ -242,7 +242,7 @@ export function buildRecipientsFromEvent(
     if (seenKeys.has(key)) continue;
     seenKeys.add(key);
 
-    const code = certificateCodeFor("participation", eventId, `extra|${key}`);
+    const code = certificateCodeFor("participation", eventId, `extra|${key}`, event?.certificateSeed);
     recipients.push({
       ...extra,
       awardRole: uniformRole,
@@ -323,7 +323,7 @@ export function buildWinnerRecipientsFromLeaderboard(
           ];
 
     for (const member of members) {
-      const code = certificateCodeFor("winner", eventId, `${ranked.teamId}|${member.id}`);
+      const code = certificateCodeFor("winner", eventId, `${ranked.teamId}|${member.id}`, event?.certificateSeed);
       winners.push({
         id: `rec-win-${ranked.teamId}-${member.id}`,
         name: member.name,
@@ -573,6 +573,69 @@ export function buildWinnerTemplateFromBase(
   };
 }
 
+export const HELPER_ROLES = { judge: "Judge", mentor: "Mentor", volunteer: "Volunteer" } as const;
+
+/** People who are not in a squad: judges, mentors and volunteers. One name for each line. */
+export function buildHelperRecipients(type: keyof typeof HELPER_ROLES, lines: string, event: Event | undefined): CertificateRecipient[] {
+  const seen = new Set<string>();
+  return lines.split(/\r?\n/).flatMap((line) => {
+    const cells = line.split(",").map((p) => p.trim());
+    const name = cells[0];
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) return [];
+    seen.add(key);
+    const code = certificateCodeFor(type, event?.id || "", key, event?.certificateSeed);
+    return [
+      {
+        id: `rec-${type}-${code}`,
+        name,
+        email: cells.find((c) => isValidEmail(c)) || "",
+        teamName: "",
+        collegeName: "",
+        awardRole: HELPER_ROLES[type],
+        certificateType: type,
+        certificateCode: code,
+        verificationHash: generateVerificationHash(code, name, event?.id || "", HELPER_ROLES[type]),
+        issueDate: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+        source: "imported" as const,
+      },
+    ];
+  });
+}
+
+/** The same design, with words that fit someone who helped. */
+export function buildHelperTemplate(base: CertificateConfig, type: keyof typeof HELPER_ROLES): CertificateConfig {
+  return {
+    ...base,
+    elements: base.elements
+      // A helper has no squad, project or place.
+      .filter((el) => !/\{\{(team_name|project_title|leaderboard_\w+)\}\}/i.test(el.text))
+      .map((el) => ({
+        ...el,
+        text:
+          el.type === "role"
+            ? `for their work as a ${HELPER_ROLES[type].toLowerCase()} at {{event_title}}`
+            : el.text.replace(/certificate of (active )?participation/i, (found) =>
+                found === found.toUpperCase() ? "CERTIFICATE OF APPRECIATION" : "Certificate of Appreciation"
+              ),
+      })),
+  };
+}
+
+/** For the public check page, which knows only the name, event, role and date. */
+export function publicTemplate(): Omit<CertificateConfig, "eventId"> {
+  const { config } = CERTIFICATE_TEMPLATES[0];
+  return {
+    ...config,
+    elements: config.elements
+      .filter((el) => !["institution", "signatures", "signature_img", "logo"].includes(el.type) && !/\{\{(team_name|college_name|project_title)\}\}/i.test(el.text))
+      .map((el) => ({
+        ...el,
+        text: el.type === "role" ? "{{leaderboard_place}} at {{event_title}}" : el.text.replace(/certificate of participation/i, "CERTIFICATE"),
+      })),
+  };
+}
+
 /**
  * Generates N personalized certificate objects from 1 sample certificate template in a single batch.
  */
@@ -750,7 +813,8 @@ export function buildTeamLeadMailtoLink(
 export function parseRecipientsFromText(
   rawText: string,
   eventId: string,
-  defaultCollege: string = ""
+  defaultCollege: string = "",
+  seed = ""
 ): CertificateRecipient[] {
   const issueDate = new Date().toLocaleDateString("en-US", {
     month: "long",
@@ -782,7 +846,8 @@ export function parseRecipientsFromText(
     const code = certificateCodeFor(
       "participation",
       eventId,
-      `extra|${name.toLowerCase()}::${teamName.toLowerCase()}`
+      `extra|${name.toLowerCase()}::${teamName.toLowerCase()}`,
+      seed
     );
 
     results.push({
@@ -2858,7 +2923,8 @@ export async function renderCertificateToPngDataUrl(
   config: CertificateConfig,
   recipient: CertificateRecipient | null | undefined,
   eventTitle: string,
-  scale: number = 2
+  scale: number = 2,
+  type: "image/png" | "image/jpeg" = "image/png"
 ): Promise<string> {
   const svgString = renderCertificateToSvg(config, recipient, eventTitle);
   const W = (config.width || CERT_CANVAS_WIDTH) * scale;
@@ -2880,9 +2946,14 @@ export async function renderCertificateToPngDataUrl(
         reject(new Error("Canvas context unavailable"));
         return;
       }
+      // JPEG has no transparency, and black would show through.
+      if (type === "image/jpeg") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, H);
+      }
       ctx.drawImage(img, 0, 0, W, H);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/png"));
+      resolve(canvas.toDataURL(type, 0.92));
     };
 
     img.onerror = () => {

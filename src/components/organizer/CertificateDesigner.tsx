@@ -23,6 +23,7 @@ import {
 } from "@/lib/certificate";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import { CertificateGallery } from "./CertificateGallery";
+import { HelperCertificates } from "./HelperCertificates";
 import { compressImageFile } from "@/lib/media";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
@@ -254,6 +255,7 @@ export const CertificateDesigner: React.FC = () => {
   const replaceImgInputRef = useRef<HTMLInputElement>(null);
   const csvFileInputRef = useRef<HTMLInputElement>(null);
 
+  const [isHelpersOpen, setIsHelpersOpen] = useState(false);
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3200);
@@ -595,7 +597,7 @@ export const CertificateDesigner: React.FC = () => {
   // Import pasted names or CSV
   const handleImportCsvText = () => {
     if (!csvPasteText.trim()) return;
-    const parsed = parseRecipientsFromText(csvPasteText, eventId);
+    const parsed = parseRecipientsFromText(csvPasteText, eventId, "", currentEvent?.certificateSeed);
     if (parsed.length === 0) return;
     addCustomRecipients(eventId, parsed);
     setCsvPasteText("");
@@ -609,7 +611,7 @@ export const CertificateDesigner: React.FC = () => {
     reader.onload = (ev) => {
       const content = ev.target?.result as string;
       if (content) {
-        const parsed = parseRecipientsFromText(content, eventId);
+        const parsed = parseRecipientsFromText(content, eventId, "", currentEvent?.certificateSeed);
         if (parsed.length > 0) {
           addCustomRecipients(eventId, parsed);
           showToast(`Imported ${parsed.length} people from ${file.name}.`);
@@ -676,12 +678,25 @@ export const CertificateDesigner: React.FC = () => {
         </div>
       )}
 
+      {isHelpersOpen && (
+        <HelperCertificates
+          eventId={eventId}
+          onClose={() => setIsHelpersOpen(false)}
+          onDone={(count) => {
+            setIsHelpersOpen(false);
+            showToast(`Made ${count} certificates.`);
+          }}
+        />
+      )}
       <PageHeader
         title="Certificates"
         text={`Design one certificate, then make a copy for each of the ${allRecipients.length} people in ${eventTitle}.`}
       >
         <button type="button" onClick={() => setIsRosterModalOpen(true)} className={btn.quiet}>
           People
+        </button>
+        <button type="button" onClick={() => setIsHelpersOpen(true)} className={btn.secondary}>
+          Judges and helpers
         </button>
         <button type="button" onClick={handleGenerateWinnerCertificates} className={btn.secondary}>
           {isLeaderboardFinalized ? "Make winner certificates" : "Finish results for winners"}
@@ -715,6 +730,7 @@ export const CertificateDesigner: React.FC = () => {
           onGenerateWinners={handleGenerateWinnerCertificates}
           onGoToLeaderboard={() => setActiveSection("leaderboard")}
           onMarkEmailsSent={markCertificateEmailsSent}
+          onMakeHelpers={() => setIsHelpersOpen(true)}
         />
       ) : (
         /* VIEW 1: PRO 3-PANE DESIGN STUDIO SHELL */

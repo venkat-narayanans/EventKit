@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { btn } from "@/components/organizer/ui";
+import { btn, field } from "@/components/organizer/ui";
 import { Notice } from "@/components/portal/ui";
+import type { ActionField, OfferedAction } from "@/lib/admin/table";
 import { EnterCode } from "./SecondStep";
-import { callAdmin } from "./useAdmin";
+import { callAdmin, type AdminAnswer } from "./useAdmin";
 
 export interface RiskyAction {
   title: string;
@@ -14,10 +15,24 @@ export interface RiskyAction {
   path: string;
   body: Record<string, unknown>;
   done: string;
+  /** What the person fills in. It goes along as `values`. */
+  fields?: ActionField[];
+  /** Used instead of a plain call, such as for a download. */
+  run?: () => Promise<AdminAnswer<{ message?: string }>>;
 }
 
+export const fromOffer = (offer: OfferedAction): RiskyAction => ({
+  title: offer.title,
+  text: offer.text,
+  button: offer.button,
+  done: offer.done,
+  path: "action",
+  body: { name: offer.name, target: offer.target, values: offer.values || {} },
+  fields: offer.fields,
+});
+
 /** Says what will happen before a risky change, and asks for a new code when the last one is old. */
-export const ConfirmDialog: React.FC<{ action: RiskyAction; onClose: () => void; onDone: () => void }> = ({
+export const ConfirmDialog: React.FC<{ action: RiskyAction; onClose: () => void; onDone: (message: string) => void }> = ({
   action,
   onClose,
   onDone,
@@ -26,6 +41,9 @@ export const ConfirmDialog: React.FC<{ action: RiskyAction; onClose: () => void;
   const [needsCode, setNeedsCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries((action.fields || []).map((f) => [f.name, f.value || (f.kind === "choice" ? f.options?.[0]?.value || "" : "")]))
+  );
 
   useEffect(() => {
     ref.current?.showModal?.();
@@ -34,9 +52,10 @@ export const ConfirmDialog: React.FC<{ action: RiskyAction; onClose: () => void;
   const run = async () => {
     setIsBusy(true);
     setError(null);
-    const res = await callAdmin(action.path, action.body);
+    const body = action.fields ? { ...action.body, values: { ...(action.body.values as object), ...values } } : action.body;
+    const res = await (action.run ? action.run() : callAdmin<{ message?: string }>(action.path, body));
     setIsBusy(false);
-    if (res.ok) return onDone();
+    if (res.ok) return onDone(res.message || action.done);
     setNeedsCode(res.code === "confirm");
     if (res.code !== "confirm") setError(res.error);
   };
@@ -61,9 +80,38 @@ export const ConfirmDialog: React.FC<{ action: RiskyAction; onClose: () => void;
             }}
           />
         ) : (
-          <button type="button" disabled={isBusy} onClick={() => void run()} className={btn.primary}>
-            {isBusy ? "Saving" : action.button}
-          </button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run();
+            }}
+            className="space-y-4"
+          >
+            {(action.fields || []).map((f) => {
+              const props = {
+                value: values[f.name],
+                required: !f.isOptional,
+                onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+                  setValues((v) => ({ ...v, [f.name]: e.target.value })),
+                className: `${field} mt-1.5`,
+              };
+              return (
+                <label key={f.name} className="block text-sm font-semibold text-slate-800">
+                  {f.label}
+                  {f.kind === "choice" ? (
+                    <select {...props}>
+                      {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  ) : (
+                    <input type="text" inputMode={f.kind === "money" ? "decimal" : undefined} maxLength={300} {...props} />
+                  )}
+                </label>
+              );
+            })}
+            <button type="submit" disabled={isBusy} className={btn.primary}>
+              {isBusy ? "Saving" : action.button}
+            </button>
+          </form>
         )}
         <button type="button" onClick={() => ref.current?.close()} className={btn.quiet}>Cancel</button>
       </div>

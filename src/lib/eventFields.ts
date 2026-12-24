@@ -22,6 +22,7 @@ export function cleanEvent(event: Event, existing?: Event): Event {
     pauseReason: existing?.pauseReason,
     resultsPublishedAt: existing?.resultsPublishedAt,
     isHidden: undefined,
+    certificateSeed: undefined,
     orgId: undefined,
   };
   const extra: Partial<Event> = {};

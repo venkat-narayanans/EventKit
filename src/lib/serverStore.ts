@@ -61,6 +61,7 @@ import {
 import { cleanEvent } from "./eventFields";
 import { stageOf } from "./eventStage";
 import { newId, newTicketId } from "./ids";
+import { keyedHash } from "./serverKeys";
 import { buildEventStandings } from "./standings";
 import {
   holdsPlace,
@@ -621,10 +622,16 @@ export function getOrganizerWorkspaceSnapshot(
       ? new Set(caller.assignedEventIds)
       : null;
 
+  const canMakeCertificates =
+    !isVolunteer || getEffectivePermissions(caller).has("certificates") || getEffectivePermissions(caller).has("leaderboard");
   const events = canSee
     ? recalculateEventTeamCounts(state.events, state.teams).filter(
         (e) => e.ownerId === ownerId && (!assigned || assigned.has(e.id))
-      ).map((e) => ({ ...e, orgId: getEventOrgId(e), ...(isOwnerApproved(e.ownerId) ? {} : { isHidden: true }) }))
+      ).map((e) => ({ ...e,
+        orgId: getEventOrgId(e),
+        ...(canMakeCertificates ? { certificateSeed: keyedHash("certificates", e.id).slice(0, 32) } : {}),
+        ...(isOwnerApproved(e.ownerId) ? {} : { isHidden: true }),
+      }))
     : [];
   const eventIds = new Set(events.map((e) => e.id));
   const inScope = <T extends { eventId: string }>(items: T[]): T[] =>
@@ -1346,6 +1353,31 @@ export function upsertServerCertificateIndex(
     ...current,
     certificateIndex: Array.from(map.values()),
   });
+}
+
+/** All that a stranger with the number learns about a certificate. */
+export interface PublicCertificate {
+  certificateCode: string;
+  name: string;
+  event: string;
+  role: string;
+  date: string;
+  type: CertificateVerificationRecord["batchType"];
+  isRevoked: boolean;
+}
+export function getPublicCertificate(code: string): PublicCertificate | null {
+  const cert = lookupServerCertificateByCode(code);
+  return (
+    cert && {
+      certificateCode: cert.certificateCode,
+      name: cert.recipientName,
+      event: cert.eventTitle,
+      role: cert.leaderboardPlace || cert.awardRole,
+      date: cert.issueDate,
+      type: cert.batchType,
+      isRevoked: Boolean(cert.revokedAt),
+    }
+  );
 }
 
 export function lookupServerCertificateByCode(

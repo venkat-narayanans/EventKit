@@ -5,17 +5,19 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
-import { CERTIFICATE_TEMPLATES } from "@/lib/certificate";
-import { CertificateVerificationRecord, GeneratedCertificate } from "@/types";
+import type { GeneratedCertificate } from "@/types";
+import type { PublicCertificate } from "@/lib/serverStore";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CertificateCanvasRenderer } from "@/components/organizer/CertificateCanvasRenderer";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
   generateLinkedInCertificateUrl,
+  publicTemplate,
   renderCertificateToPngDataUrl,
   renderCertificateToSvg,
 } from "@/lib/certificate";
 import { buildCertificateVerifyUrl } from "@/lib/qr";
+import { SITE_NAME } from "@/lib/seo";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -26,7 +28,6 @@ import {
   Search,
   AlertCircle,
   ArrowLeft,
-  Building,
   Calendar,
   Hash,
   ExternalLink,
@@ -42,7 +43,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
   const [lookupInput, setLookupInput] = useState(rawCode === "LOOKUP" ? "" : rawCode);
   const [isDownloading, setIsDownloading] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
-  const [cloudRecord, setCloudRecord] = useState<CertificateVerificationRecord | null>(null);
+  const [cloudRecord, setCloudRecord] = useState<PublicCertificate | null>(null);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [isLookingUpCloud, setIsLookingUpCloud] = useState(false);
 
@@ -64,7 +65,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
         if (!res.ok) throw new Error("lookup failed");
         return res.json();
       })
-      .then((data: { ok?: boolean; certificate?: CertificateVerificationRecord | null } | null) => {
+      .then((data: { ok?: boolean; certificate?: PublicCertificate | null } | null) => {
         if (!cancelled && data?.ok && data.certificate) {
           setCloudRecord(data.certificate);
         }
@@ -80,39 +81,33 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
     };
   }, [rawCode]);
 
-  const matchedCert: GeneratedCertificate | undefined =
-    (cloudRecord
-      ? {
-          id: cloudRecord.id,
-          eventId: cloudRecord.eventId,
-          eventTitle: cloudRecord.eventTitle,
-          batchType: cloudRecord.batchType,
-          generatedAt: cloudRecord.issueDate,
-          revokedAt: cloudRecord.revokedAt,
-          revocationReason: cloudRecord.revocationReason,
-          // The original artwork is only on the organizer's device.
-          templateSnapshot: localCert?.templateSnapshot || {
-            eventId: cloudRecord.eventId,
-            ...CERTIFICATE_TEMPLATES[0].config,
-            elements: CERTIFICATE_TEMPLATES[0].config.elements.map((el) => ({ ...el })),
-          },
-          recipient: {
-            id: cloudRecord.id,
-            name: cloudRecord.recipientName,
+  // The original artwork is only on the organiser's device. Others see a plain design.
+  const matchedCert: GeneratedCertificate | undefined = cloudRecord
+    ? {
+        id: cloudRecord.certificateCode,
+        eventId: localCert?.eventId || "",
+        eventTitle: cloudRecord.event,
+        batchType: cloudRecord.type,
+        generatedAt: cloudRecord.date,
+        templateSnapshot: localCert?.templateSnapshot || { eventId: "", ...publicTemplate() },
+        recipient: {
+          ...(localCert?.recipient || {
+            id: cloudRecord.certificateCode,
             email: "",
-            teamName: cloudRecord.teamName,
-            collegeName: cloudRecord.collegeName,
-            awardRole: cloudRecord.awardRole,
-            projectTitle: cloudRecord.projectTitle,
-            leaderboardPlace: cloudRecord.leaderboardPlace,
-            certificateType: cloudRecord.batchType,
-            certificateCode: cloudRecord.certificateCode,
-            verificationHash: cloudRecord.verificationHash,
-            issueDate: cloudRecord.issueDate,
-            source: "registration",
-          },
-        }
-      : undefined);
+            teamName: "",
+            collegeName: "",
+            verificationHash: "",
+            source: "registration" as const,
+          }),
+          name: cloudRecord.name,
+          awardRole: cloudRecord.role,
+          leaderboardPlace: cloudRecord.role,
+          certificateType: cloudRecord.type,
+          certificateCode: cloudRecord.certificateCode,
+          issueDate: cloudRecord.date,
+        },
+      }
+    : undefined;
 
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +198,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
         </div>
 
         {matchedCert ? (
-          matchedCert.revokedAt ? (
+          cloudRecord?.isRevoked ? (
             <div className="rounded-3xl border border-rose-200 bg-white p-8 sm:p-10 text-center space-y-4 shadow-sm max-w-xl mx-auto">
               <div className="mx-auto h-12 w-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
                 <ShieldAlert className="h-6 w-6" />
@@ -217,14 +212,8 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 Credential <strong className="text-slate-900 tabular-nums">{matchedCert.recipient.certificateCode}</strong>{" "}
                 issued to <strong>{matchedCert.recipient.name}</strong> for{" "}
-                <strong>{matchedCert.eventTitle}</strong> was revoked on{" "}
-                {new Date(matchedCert.revokedAt).toLocaleDateString()}.
+                <strong>{matchedCert.eventTitle}</strong> is revoked and no longer valid.
               </p>
-              {matchedCert.revocationReason && (
-                <div className="rounded-xl border border-rose-100 bg-rose-50/70 px-4 py-2 text-xs text-rose-800">
-                  Reason: {matchedCert.revocationReason}
-                </div>
-              )}
             </div>
           ) : (
           <div className="space-y-6">
@@ -249,7 +238,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     href={generateLinkedInCertificateUrl({
                       certificateCode: matchedCert.recipient.certificateCode,
                       eventName: matchedCert.eventTitle,
-                      institutionName: matchedCert.recipient.collegeName || "FESTRA",
+                      institutionName: matchedCert.recipient.collegeName || SITE_NAME,
                       issueDate: matchedCert.recipient.issueDate,
                       verificationUrl: buildCertificateVerifyUrl(
                         matchedCert.recipient.certificateCode
@@ -311,7 +300,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                   <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Award className="h-3 w-3 text-blue-600" />
@@ -327,27 +316,11 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
 
                 <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
                   <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                    <Building className="h-3 w-3 text-blue-600" />
-                    Squad and college
-                  </div>
-                  <div className="font-bold text-slate-900">
-                    {matchedCert.recipient.teamName}
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {matchedCert.recipient.collegeName}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 space-y-1">
-                  <div className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Calendar className="h-3 w-3 text-blue-600" />
                     Issued on
                   </div>
                   <div className="font-bold text-slate-900">
                     {matchedCert.recipient.issueDate}
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {matchedCert.recipient.projectTitle}
                   </div>
                 </div>
 
@@ -358,9 +331,6 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                   </div>
                   <div className="font-bold text-slate-900 tabular-nums truncate">
                     {matchedCert.recipient.certificateCode}
-                  </div>
-                  <div className="text-xs font-medium text-emerald-700 tabular-nums truncate">
-                    {matchedCert.recipient.verificationHash}
                   </div>
                 </div>
               </div>

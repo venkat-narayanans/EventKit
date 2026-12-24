@@ -1,9 +1,9 @@
 import { generate } from "otplib";
 import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as actionPost } from "@/app/api/admin/action/route";
 import { DELETE as stepDelete, GET as stepGet, POST as stepPost } from "@/app/api/admin/session/route";
 import { GET as staffGet, POST as staffPost } from "@/app/api/admin/staff/route";
-import { POST as usersPost } from "@/app/api/admin/users/route";
 import { POST as organizerPost } from "@/app/api/auth/organizer/route";
 import { callAccounts, setAccountsDb } from "../accountsDb";
 import { openAccountsDbFor, startLocalPostgres } from "../localAccountsDb";
@@ -93,7 +93,7 @@ describe("The admin panel", () => {
     const routes: Array<[Route, unknown]> = [
       [staffGet, undefined],
       [staffPost, { email: "x@y.edu", role: "platform_admin" }],
-      [usersPost, { email: "x@y.edu", status: "suspended", reason: "r" }],
+      [actionPost, { name: "user.suspend", target: "x@y.edu", values: { reason: "r" } }],
     ];
     for (const [route, body] of routes) {
       for (const cookie of ["", organizer.cookie, student, disguised, halfway]) {
@@ -167,7 +167,7 @@ describe("The admin panel", () => {
     for (const [route, body] of [
       [staffGet, undefined],
       [staffPost, { email: HELPER, role: "platform_admin" }],
-      [usersPost, { email: "a@b.edu", status: "suspended", reason: "r" }],
+      [actionPost, { name: "user.suspend", target: "a@b.edu", values: { reason: "r" } }],
     ] as Array<[Route, unknown]>) {
       expect((await call(route, body, helper.cookie)).status).toBe(403);
     }
@@ -198,7 +198,7 @@ describe("The admin panel", () => {
     const admin = await enter(ADMIN);
     const owner = await makeOrganizer("owner@nitt.edu");
     const set = (status: string) =>
-      call(usersPost, { email: "owner@nitt.edu", status, reason: "Fake event" }, admin.cookie);
+      call(actionPost, { name: status === "active" ? "user.restore" : "user.suspend", target: "owner@nitt.edu", values: { reason: "Fake event" } }, admin.cookie);
     const login = () =>
       organizerPost(
         apiRequest("/api/auth/organizer", { action: "login", email: "owner@nitt.edu", password: "StrongPass#2026" })
@@ -212,7 +212,7 @@ describe("The admin panel", () => {
     expect((await refused.json()).organizer).toBeUndefined();
     expect((await set("active")).status).toBe(200);
     expect((await login()).status).toBe(200);
-    expect((await call(usersPost, { email: ADMIN, status: "suspended", reason: "r" }, admin.cookie)).status).toBe(409);
+    expect((await call(actionPost, { name: "user.suspend", target: ADMIN, values: { reason: "r" } }, admin.cookie)).status).toBe(409);
   });
 
   it("refuses changes sent from another website or without an address", async () => {

@@ -14,6 +14,7 @@ export async function startLocalPostgres() {
     create role authenticated nologin;
     create role service_role nologin bypassrls;
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on tables to service_role;
   `);
   const folder = path.join(process.cwd(), "supabase", "migrations");
   for (const file of ["002_workspace_sync_state.sql", "003_accounts_and_sessions.sql", "004_admin_panel.sql"]) {

@@ -1,3 +1,4 @@
+import type { CertificateBatchType } from "@/types";
 import { sha256Hex } from "./security";
 
 // No 0/O, 1/I/L or U, so a number read aloud at a gate is hard to get wrong.
@@ -33,22 +34,26 @@ export function newTicketId(): string {
   return `CF-TKT-${randomCode(10)}`;
 }
 
+const LETTER: Record<CertificateBatchType, string> = { participation: "P", winner: "W", judge: "J", mentor: "M", volunteer: "V" };
+
 /** Joins a squad, so it is as hard to guess as a pass number. */
 export const newInviteCode = (): string => randomCode(10);
 
 /**
  * The same person at the same event always gets the same certificate number,
  * so generating a batch again does not break certificates already handed out.
+ * The event's secret `seed` comes from the server, so nobody else can work the number out.
  */
 export function certificateCodeFor(
-  batchType: "participation" | "winner",
+  batchType: CertificateBatchType,
   eventId: string,
-  recipientKey: string
+  recipientKey: string,
+  seed = ""
 ): string {
-  const hash = sha256Hex(`${batchType}|${eventId}|${recipientKey}`);
+  const hash = sha256Hex(`${seed && `${seed}|`}${batchType}|${eventId}|${recipientKey}`);
   let code = "";
   for (let i = 0; i < 10; i++) {
     code += ALPHABET[parseInt(hash.slice(i * 6, i * 6 + 6), 16) % ALPHABET.length];
   }
-  return `FST-${batchType === "winner" ? "W" : "P"}-${code}`;
+  return `FST-${LETTER[batchType]}-${code}`;
 }

@@ -17,6 +17,7 @@ import {
   ticketProvesTeam,
 } from "@/lib/serverStore";
 import { checkSharedRateLimit } from "@/lib/sharedRateLimit";
+import { readSettings } from "@/lib/siteSettings";
 import { getSupabaseAdminClient } from "@/lib/workspaceDb";
 import { checkStaffAccess } from "@/lib/workspaceActions";
 import type { StoredFile } from "@/types";
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
     const phaseId = String(form?.get("phaseId") || "");
     const ticketId = String(form?.get("ticketId") || "");
     if (!(upload instanceof File) || !teamId) return refuse(400, "Choose a file.");
+    if (!(await readSettings()).uploads) return refuse(403, "File uploads are switched off for a short time.");
     const limit = await checkSharedRateLimit(`upload:${teamId.slice(0, 160)}`, 20, 60 * 60_000);
     if (!limit.allowed) return refuse(429, "Too many files in one hour. Please try again later.");
     if (upload.size > MAX_FILE_BYTES) return refuse(413, "This file is too large. The limit is 4 MB.");

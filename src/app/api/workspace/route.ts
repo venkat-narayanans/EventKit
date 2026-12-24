@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
-import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
+import { errorResponse, NO_STORE, readSessions, resolveActor, type RequestSessions } from "@/lib/apiSession";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
+import { auditSecurityEvent } from "@/lib/serverSecurity";
 import {
   getOrganizerWorkspaceSnapshot,
   getPortalSnapshot,
-  lookupServerCertificateByCode,
+  getPublicCertificate,
   readWorkspace,
   runWorkspaceTransaction,
 } from "@/lib/serverStore";
+import { checkSharedRateLimit } from "@/lib/sharedRateLimit";
+import { readSettings } from "@/lib/siteSettings";
 import {
   performWorkspaceAction,
   type WorkspaceActionBody,
@@ -21,7 +24,14 @@ export async function GET(request: Request) {
     const verifyCode = searchParams.get("verifyCode")?.trim();
 
     if (verifyCode) {
-      const certificate = await readWorkspace(() => lookupServerCertificateByCode(verifyCode));
+      const limit = await checkSharedRateLimit(`verify:${getClientIp(request)}`, 60, 60_000);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { ok: false, error: "Too many checks. Please wait a minute." },
+          { status: 429, headers: { ...NO_STORE, "Retry-After": String(limit.retryAfterSeconds) } }
+        );
+      }
+      const certificate = await readWorkspace(() => getPublicCertificate(verifyCode.slice(0, 120)));
       return NextResponse.json(
         { ok: Boolean(certificate), certificate },
         { headers: NO_STORE }
@@ -59,6 +69,31 @@ export async function GET(request: Request) {
   }
 }
 
+const LIMITS: Record<string, { max: number; minutes: number }> = {
+  // A whole college may register from one address in the same hour.
+  registerTeam: { max: 300, minutes: 10 },
+  checkCoupon: { max: 20, minutes: 10 },
+  readInvite: { max: 60, minutes: 10 },
+  joinWithInvite: { max: 60, minutes: 10 },
+};
+
+/** Counted in the database, so the limits hold across all servers. Staff at the desk are not limited. */
+async function checkLimits(body: WorkspaceActionBody, sessions: RequestSessions, ip: string): Promise<NextResponse | null> {
+  const name = String(body?.action || "");
+  const limit = Object.prototype.hasOwnProperty.call(LIMITS, name) ? LIMITS[name] : null;
+  if (!limit || (sessions.organizer && !body.asStudent)) return null;
+  if (name === "registerTeam" && !(await readSettings()).registrations) {
+    return NextResponse.json({ ok: false, error: "Registration is switched off for a short time. Please try again later." }, { status: 403, headers: NO_STORE });
+  }
+  const counted = await checkSharedRateLimit(`${name}:${ip}`, limit.max, limit.minutes * 60_000);
+  if (counted.allowed) return null;
+  auditSecurityEvent("action_rate_limited", { ip, action: name });
+  return NextResponse.json(
+    { ok: false, error: "Too many tries from your network. Please wait a few minutes." },
+    { status: 429, headers: { ...NO_STORE, "Retry-After": String(counted.retryAfterSeconds) } }
+  );
+}
+
 export async function POST(request: Request) {
   if (!verifySameOrigin(request)) {
     return NextResponse.json(
@@ -82,6 +117,8 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as WorkspaceActionBody;
+    const refused = await checkLimits(body, sessions, getClientIp(request));
+    if (refused) return refused;
     let result = await runWorkspaceTransaction(() =>
       performWorkspaceAction(body, resolveActor(sessions))
     );

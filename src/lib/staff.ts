@@ -18,11 +18,38 @@ import {
   type StaffRole,
 } from "./sessions";
 
-/** Who may do what in the admin panel. Every admin address checks this list on the server. */
+const BOTH = ["platform_admin", "support"] as const;
+const ADMIN = ["platform_admin"] as const;
+/**
+ * Who may do what in the admin panel. Every admin address checks this list on the server.
+ * Support looks at people, events and registrations and helps them. It never sees money,
+ * unpublished results or logs, and cannot refund, delete or change roles.
+ */
 export const STAFF_PERMISSIONS = {
-  "panel.open": ["platform_admin", "support"],
-  "staff.manage": ["platform_admin"],
-  "users.suspend": ["platform_admin"],
+  "panel.open": BOTH,
+  "staff.manage": ADMIN,
+  "users.read": BOTH,
+  "users.signOut": BOTH,
+  "users.suspend": ADMIN,
+  "notes.write": BOTH,
+  "organizers.decide": ADMIN,
+  "events.read": BOTH,
+  "events.manage": ADMIN,
+  "registrations.read": BOTH,
+  "registrations.manage": ADMIN,
+  "judging.read": ADMIN,
+  "results.publish": ADMIN,
+  "certificates.read": BOTH,
+  "certificates.manage": ADMIN,
+  "payments.read": ADMIN,
+  "payments.refund": ADMIN,
+  "messages.read": BOTH,
+  "messages.send": ADMIN,
+  "reports.read": ADMIN,
+  "data.export": ADMIN,
+  "security.read": ADMIN,
+  "audit.read": ADMIN,
+  "settings.manage": ADMIN,
 } as const satisfies Record<string, readonly StaffRole[]>;
 export type StaffPermission = keyof typeof STAFF_PERMISSIONS;
 
@@ -47,6 +74,26 @@ export async function findStaff(request: Request): Promise<StaffSession | null> 
   return staff?.role ? (staff as StaffSession) : null;
 }
 
+export const mayStaff = (staff: Pick<StaffSession, "role">, permission: StaffPermission): boolean =>
+  (STAFF_PERMISSIONS[permission] as readonly StaffRole[]).includes(staff.role);
+
+/** For an address that serves several things, each with its own permission. Null when allowed. */
+export function checkStaff(
+  request: Request,
+  staff: StaffSession,
+  permission: StaffPermission,
+  options: { confirm?: boolean } = {}
+): NextResponse | null {
+  if (!mayStaff(staff, permission)) {
+    auditSecurityEvent("staff_blocked", { permission, email: maskEmail(staff.email), ip: getClientIp(request) });
+    return refuse(403, "forbidden", "Your role does not allow this.");
+  }
+  if (options.confirm && !isFresh(staff)) {
+    return refuse(403, "confirm", "Enter a new code from your authenticator app to go on.");
+  }
+  return null;
+}
+
 /**
  * Wraps one admin address. It runs only for staff who passed the second step and hold the
  * permission. With `confirm`, the second step must also be recent.
@@ -64,18 +111,8 @@ export function adminRoute(
       const staff = await findStaff(request);
       if (!staff) return refuse(401, "signed_out", "Please sign in to the admin panel again.");
       if (!staff.secondStepAt) return refuse(401, "second_step", "Enter the code from your authenticator app first.");
-      const allowed: readonly StaffRole[] = STAFF_PERMISSIONS[permission];
-      if (!allowed.includes(staff.role)) {
-        auditSecurityEvent("staff_blocked", {
-          permission,
-          email: maskEmail(staff.email),
-          ip: getClientIp(request),
-        });
-        return refuse(403, "forbidden", "Your role does not allow this.");
-      }
-      if (options.confirm && !isFresh(staff)) {
-        return refuse(403, "confirm", "Enter a new code from your authenticator app to go on.");
-      }
+      const denied = checkStaff(request, staff, permission, options);
+      if (denied) return denied;
       return await handler(request, staff);
     } catch (error) {
       return errorResponse(error, "Invalid request.");

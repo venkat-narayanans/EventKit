@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { callAccounts } from "@/lib/accountsDb";
 import { errorResponse, NO_STORE } from "@/lib/apiSession";
 import { SITE_NAME } from "@/lib/seo";
+import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import { endSessions, isFresh, STAFF_COOKIE_NAME } from "@/lib/sessions";
 import {
   beginAuthenticator,
@@ -11,6 +13,8 @@ import {
   staffRoute,
   withStaffCookie,
   writeAudit,
+  whereFrom,
+  type StaffSession,
   type StepResult,
 } from "@/lib/staff";
 
@@ -47,6 +51,18 @@ const WHY_NOT: Record<Exclude<StepResult, { ok: true }>["reason"], [number, stri
   signed_out: [401, "Please sign in to the admin panel again."],
 };
 
+/** Tells the admins when someone gets in with a kind of device they have not used before. */
+async function noticeNewDevice(request: Request, staff: StaffSession) {
+  const { p_device, p_ip } = whereFrom(request);
+  const { rows } = await callAccounts<{ rows: Array<{ device: string }> }>("app_audit_page", {
+    p_search: "", p_action: "staff", p_record_type: "user", p_record_id: staff.personId,
+    p_from: null, p_to: null, p_down: true, p_offset: 0, p_limit: 500,
+  });
+  if (rows.length > 1 && rows.filter((r) => r.device === p_device).length === 1) {
+    auditSecurityEvent("staff_new_device", { email: maskEmail(staff.email), ip: p_ip, device: p_device });
+  }
+}
+
 export const POST = staffRoute(async (request, staff) => {
   const body = (await request.json()) as Record<string, unknown> | null;
   const code = String(body?.code || "").slice(0, 40);
@@ -79,6 +95,7 @@ export const POST = staffRoute(async (request, staff) => {
       : "staff.sign_in";
   if (action) {
     await writeAudit(request, staff, { action, recordType: "user", recordId: staff.personId });
+    await noticeNewDevice(request, staff);
   }
   return withStaffCookie(
     NextResponse.json({ ok: true, recoveryCodes: result.recoveryCodes }, { headers: NO_STORE }),

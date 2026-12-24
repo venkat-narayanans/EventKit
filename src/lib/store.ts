@@ -57,6 +57,8 @@ import {
   CERTIFICATE_TEMPLATES,
   CERT_CANVAS_HEIGHT,
   CERT_CANVAS_WIDTH,
+  buildHelperRecipients,
+  buildHelperTemplate,
   buildWinnerRecipientsFromLeaderboard,
   buildWinnerTemplateFromBase,
   generateBulkCertificates,
@@ -713,6 +715,8 @@ interface FestraStore {
     recipients: CertificateRecipient[],
     eventTitle: string
   ) => GeneratedCertificate[];
+  /** For judges, mentors and volunteers. One person for each line: name, email. */
+  generateHelperCertificates: (eventId: string, type: "judge" | "mentor" | "volunteer", lines: string) => GeneratedCertificate[];
   generateWinnerCertificatesFromLeaderboard: (eventId: string) => GeneratedCertificate[];
   markCertificateEmailsSent: (certIds: string[]) => void;
   revokeCertificate: (certificateCode: string, reason?: string) => void;
@@ -1723,6 +1727,25 @@ export const useStore = create<FestraStore>()(
           action: "syncCertificateIndex",
           certificates: toLightweightCertIndex(batch),
         });
+        return batch;
+      },
+      generateHelperCertificates: (eventId, type, lines) => {
+        const event = get().events.find((e) => e.id === eventId);
+        const batch = generateBulkCertificates(
+          buildHelperTemplate({ ...get().certConfig, eventId }, type),
+          buildHelperRecipients(type, lines, event),
+          event?.title || "Event",
+          type
+        );
+        set((state) => ({
+          generatedCertificates: [
+            ...state.generatedCertificates.filter((c) => !(c.eventId === eventId && c.batchType === type)),
+            ...batch,
+          ],
+          certStudioView: "gallery",
+          certGalleryTab: type,
+        }));
+        syncToServer({ action: "syncCertificateIndex", certificates: toLightweightCertIndex(batch) });
         return batch;
       },
       generateWinnerCertificatesFromLeaderboard: (eventId) => {

@@ -41,6 +41,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { cancelPdfJob, startPdfJob, usePdfJob } from "@/lib/pdfJob";
 
 interface CertificateGalleryProps {
   participationCerts: GeneratedCertificate[];
@@ -54,7 +55,14 @@ interface CertificateGalleryProps {
   onGenerateWinners: () => void;
   onGoToLeaderboard: () => void;
   onMarkEmailsSent: (certIds: string[]) => void;
+  onMakeHelpers: () => void;
 }
+
+const HELPER_TABS = [
+  ["judge", "Judges"],
+  ["mentor", "Mentors"],
+  ["volunteer", "Volunteers"],
+] as const;
 
 export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   participationCerts,
@@ -68,7 +76,9 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   onGenerateWinners,
   onGoToLeaderboard,
   onMarkEmailsSent,
+  onMakeHelpers,
 }) => {
+  const pdfJob = usePdfJob();
   const { revokeCertificate, reinstateCertificate } = useStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [columns, setColumns] = useState<2 | 3>(3);
@@ -83,7 +93,12 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   const [emailSubject, setEmailSubject] = useState("");
   const [emailToast, setEmailToast] = useState<string | null>(null);
 
-  const activeList = activeTab === "winner" ? winnerCerts : participationCerts;
+  const isHelperTab = activeTab !== "winner" && activeTab !== "participation";
+  const activeList = useMemo(
+    () => (activeTab === "winner" ? winnerCerts : participationCerts.filter((c) => c.batchType === activeTab)),
+    [activeTab, winnerCerts, participationCerts]
+  );
+  const countOf = (type: CertificateBatchType) => participationCerts.filter((c) => c.batchType === type).length;
   const teamLeadBatches = useMemo(
     () => buildTeamLeadCertificateBatches(activeList, teams),
     [activeList, teams]
@@ -415,7 +430,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              {participationCerts.length}
+              {countOf("participation")}
             </span>
           </button>
 
@@ -442,6 +457,23 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
               {winnerCerts.length}
             </span>
           </button>
+          {HELPER_TABS.map(([type, label]) => (
+            <button
+              key={type}
+              onClick={() => {
+                onChangeTab(type);
+                setLightboxIndex(null);
+              }}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === type ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <span>{label}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${activeTab === type ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                {countOf(type)}
+              </span>
+            </button>
+          ))}
         </div>
 
         <button
@@ -506,15 +538,17 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
             <>
               <div className="space-y-1">
                 <h3 className="font-semibold tracking-tight text-2xl text-slate-900">
-                  No participation certificates yet
+                  {isHelperTab ? "No certificates here yet" : "No participation certificates yet"}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                  Everyone gets the same design with their own name and certificate number.
+                  {isHelperTab
+                    ? "Add the names of the people who helped."
+                    : "Everyone gets the same design with their own name and certificate number."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 <button
-                  onClick={onRegenerateParticipation}
+                  onClick={isHelperTab ? onMakeHelpers : onRegenerateParticipation}
                   className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-slate-700 "
                 >
                   <Sparkles className="h-4 w-4" />
@@ -547,13 +581,15 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   <span>
                     {activeTab === "winner"
                       ? "From the final results"
+                      : isHelperTab
+                      ? "For the people who helped"
                       : "One for each participant"}
                   </span>
                 </div>
                 <h3 className="font-semibold tracking-tight text-2xl sm:text-3xl leading-none">
                   {activeTab === "winner"
                     ?`${winnerCerts.length} winner certificates`
-                    : `${participationCerts.length} participation certificates`}
+                    : `${activeList.length} ${isHelperTab ? "" : "participation "}certificates`}
                 </h3>
                 <p
                   className={`text-xs max-w-2xl ${
@@ -562,14 +598,14 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 >
                   {activeTab === "winner"
                     ? `${sentCount} of ${winnerCerts.length} emailed.`
-                    : `All ${participationCerts.length} certificates are ready. ${sentCount}/${participationCerts.length} emailed.`}
+                    : `All ${activeList.length} certificates are ready. ${sentCount}/${activeList.length} emailed.`}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={
-                    activeTab === "winner" ? onGenerateWinners : onRegenerateParticipation
+                    activeTab === "winner" ? onGenerateWinners : isHelperTab ? onMakeHelpers : onRegenerateParticipation
                   }
                   className={`flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                     activeTab === "winner"
@@ -612,10 +648,33 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-blue-800 hover:bg-blue-50 transition "
                 >
                   <Printer className="h-4 w-4" />
-                  <span>Print or PDF ({filtered.length})</span>
+                  <span>Print ({filtered.length})</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={pdfJob.state === "running" || filtered.length === 0}
+                  onClick={() => void startPdfJob(filtered, `certificates-${activeTab}.pdf`)}
+                  className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-blue-800 hover:bg-blue-50 transition disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>One PDF ({filtered.length})</span>
                 </button>
               </div>
             </div>
+            {pdfJob.state !== "idle" && (
+              <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-white px-4 py-3 text-sm text-slate-900">
+                {pdfJob.state === "running" ? (
+                  <>
+                    <span className="tabular-nums">Making the PDF: {pdfJob.done} of {pdfJob.total}. You can use other pages meanwhile. Keep this window open.</span>
+                    <button type="button" onClick={cancelPdfJob} className="font-semibold underline underline-offset-4">Stop</button>
+                  </>
+                ) : pdfJob.state === "done" ? (
+                  `The PDF with ${pdfJob.total} certificates is ready.`
+                ) : (
+                  "The PDF could not be made. Please try again."
+                )}
+              </div>
+            )}
           </div>
 
           {/* SEARCH & GRID CONTROLS */}
