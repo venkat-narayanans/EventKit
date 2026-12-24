@@ -315,6 +315,9 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
         </p>
       )}
 
+      <p className="text-base text-slate-600">
+        The organiser sees what you enter here. If you are under 18, ask a parent or guardian before you register.
+      </p>
       {error && <Notice tone="bad">{error}</Notice>}
 
       <button type="submit" disabled={isRegistering || !canRegister} className={`${pbtn.primary} w-full`}>

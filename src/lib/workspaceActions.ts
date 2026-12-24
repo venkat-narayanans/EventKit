@@ -66,6 +66,7 @@ import {
   participantOwnsTeam,
   registerServerTeam,
   removeServerTeam,
+  saveState,
   respondServerJoinRequest,
   revokeServerCertificate,
   setServerJudgeAssignments,
@@ -537,6 +538,22 @@ function submitJudgeScore(body: WorkspaceActionBody, actor: WorkspaceActor): Act
   return ok({ judgeScore: saved });
 }
 
+/** After a criterion changes, earlier marks count with the new weights too. Final results stay as they are. */
+function recountScores(eventId: string): void {
+  const state = getServerWorkspace();
+  const rubrics = state.rubrics.filter((r) => r.eventId === eventId);
+  if (state.finalizedLeaderboards[eventId] || rubrics.length === 0) return;
+  let isChanged = false;
+  const judgeScores = state.judgeScores.map((s) => {
+    if (s.eventId !== eventId || Object.keys(s.scores).length === 0) return s;
+    const totalRaw = Math.min(100, Math.max(0, Math.round(calculateWeightedScore(s.scores, rubrics))));
+    if (totalRaw === s.totalRaw) return s;
+    isChanged = true;
+    return { ...s, totalRaw, normalizedScore: totalRaw };
+  });
+  if (isChanged) saveState({ ...state, judgeScores });
+}
+
 const BATCH_TYPES: CertificateVerificationRecord["batchType"][] = ["participation", "winner", "judge", "mentor", "volunteer"];
 
 function syncCertificates(body: WorkspaceActionBody, actor: WorkspaceActor): ActionResult {
@@ -810,7 +827,18 @@ export function performWorkspaceAction(
       if (!existing && wasDeleted(state, "rubrics", rubric.id)) {
         return refuse(410, "This rubric was deleted on another device.");
       }
-      upsertServerRubric({ ...rubric, eventId: existing?.eventId || rubric.eventId });
+      const within = (value: unknown, least: number, most: number, usual: number) =>
+        Number.isFinite(Number(value)) && value !== null ? Math.min(most, Math.max(least, Number(value))) : usual;
+      const eventId = existing?.eventId || rubric.eventId;
+      upsertServerRubric({
+        id: rubric.id,
+        eventId,
+        name: text(rubric.name, 120),
+        description: text(rubric.description, 500),
+        weightPercentage: within(rubric.weightPercentage, 0, 100, 25),
+        maxPoints: within(rubric.maxPoints, 1, 1000, 10),
+      });
+      recountScores(eventId);
       return ok();
     }
     case "deleteRubric": {
@@ -819,6 +847,7 @@ export function performWorkspaceAction(
       const denied = staff(rubric.eventId);
       if (denied) return denied;
       deleteServerRubric(rubric.id);
+      recountScores(rubric.eventId);
       return ok();
     }
     case "submitJudgeScore":

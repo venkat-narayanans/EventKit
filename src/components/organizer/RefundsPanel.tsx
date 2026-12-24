@@ -29,7 +29,7 @@ const SendRefund: React.FC<{ refund: Refund }> = ({ refund }) => {
         UPI reference of the payment you sent back
         <span className="mt-1.5 flex gap-2">
           <input required inputMode="numeric" value={reference} placeholder="12 digits" onChange={(e) => setReference(e.target.value)} className={field} />
-          <button type="submit" disabled={isBusy} className={btn.primary}>Mark as sent</button>
+          <button type="submit" disabled={isBusy} className={`${btn.primary} shrink-0 whitespace-nowrap`}>Mark as sent</button>
         </span>
       </label>
       {problem && <Notice tone="bad">{problem}</Notice>}

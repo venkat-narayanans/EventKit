@@ -228,7 +228,7 @@ describe("Judging and results", () => {
 
   it("shows results to nobody before they are published, and writes down each later change", async () => {
     await open();
-    await send({ action: "upsertRubric", rubric: { id: "r1", eventId: "e1", name: "Build", description: "", weightPercentage: 100, maxScore: 100 } }, owner.cookie);
+    await send({ action: "upsertRubric", rubric: { id: "r1", eventId: "e1", name: "Build", description: "", weightPercentage: 100, maxPoints: 100 } }, owner.cookie);
     await register("t1");
     await register("t2");
     await mark("t1", 91);
