@@ -1027,13 +1027,14 @@ export function getParticipantWorkspaceSnapshot(
   return { teams, submissions };
 }
 
+/** Both must match. An email alone never opens an account. */
 export function getServerParticipantByIdentity(identity: {
   participantId: string;
   email: string;
 }): Omit<ParticipantAccount, "password"> | null {
   const email = identity.email.trim().toLowerCase();
   const match = getServerWorkspace().participants.find(
-    (p) => p.email.toLowerCase() === email
+    (p) => p.id === identity.participantId && p.email.toLowerCase() === email
   );
   if (!match) return null;
   return sanitizeParticipant(match);
@@ -1226,13 +1227,15 @@ function findOrganizer(
   return sameEmail.find((a) => a.id === organizerId) || sameEmail[0];
 }
 
+/** Both must match. An email alone never opens an account. */
 export function getServerOrganizerByIdentity(identity: {
-  organizerId?: string;
-  email?: string;
+  organizerId: string;
+  email: string;
 }): Omit<OrganizerAccount, "password"> | null {
-  const current = getServerWorkspace();
-  const normalizedEmail = (identity.email || "").trim().toLowerCase();
-  const match = findOrganizer(current, identity.organizerId, normalizedEmail);
+  const email = identity.email.trim().toLowerCase();
+  const match = getServerWorkspace().organizers.find(
+    (a) => a.id === identity.organizerId && a.email.toLowerCase() === email
+  );
   return match ? sanitizeOrganizer(match) : null;
 }
 

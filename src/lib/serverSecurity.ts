@@ -44,6 +44,15 @@ function getSessionSecret(): string {
 }
 
 /**
+ * The key for login cookies. Previews are public and hold the same secret as the live
+ * site, so each environment gets its own key and refuses logins made in another.
+ */
+function getLoginKey(): Buffer {
+  const place = process.env.VERCEL_ENV || "local";
+  return crypto.createHmac("sha256", getSessionSecret()).update(`login:${place}`).digest();
+}
+
+/**
  * OWASP A02: Memory-hard scrypt password hashing with 16-byte CSPRNG salt.
  */
 export function hashServerPassword(password: string): string {
@@ -132,7 +141,7 @@ export function signSessionToken(
   };
   const encoded = Buffer.from(JSON.stringify(full), "utf8").toString("base64url");
   const sig = crypto
-    .createHmac("sha256", getSessionSecret())
+    .createHmac("sha256", getLoginKey())
     .update(encoded)
     .digest("base64url");
   return `${encoded}.${sig}`;
@@ -146,7 +155,7 @@ export function verifySessionToken(token: string | undefined): SignedSessionPayl
   if (!encoded || !sig) return null;
 
   const expectedSig = crypto
-    .createHmac("sha256", getSessionSecret())
+    .createHmac("sha256", getLoginKey())
     .update(encoded)
     .digest("base64url");
 
