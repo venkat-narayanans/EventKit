@@ -43,6 +43,8 @@ export interface Gateway {
   }): Promise<{ session: string }>;
   /** The payment that settled this order, or null. Asks the gateway's own server. */
   findPayment(order: { id: string; amountPaise: number }): Promise<CapturedPayment | null>;
+  /** True when the gateway's own signature fits the message exactly as it arrived. */
+  isGenuineWebhook(rawBody: string, headers: Headers): boolean;
   /** The order a webhook is about. It is only a hint, so it needs no secret. */
   webhookOrderId(event: unknown): string | null;
 }

@@ -1,3 +1,4 @@
+import { ADMISSION_LABELS, admissionOf, isAdmitted } from "./eventStage";
 import type {
   CheckpointScan,
   CheckpointType,
@@ -117,6 +118,15 @@ export function evaluateCheckpointScan(params: {
       status: "invalid",
       checkpoint,
       message: `No squad in this event has that pass number.`,
+    };
+  }
+
+  if (!isAdmitted(matched)) {
+    return {
+      status: "invalid",
+      team: matched,
+      checkpoint,
+      message: `${matched.teamName} has no place: ${ADMISSION_LABELS[admissionOf(matched)].toLowerCase()}.`,
     };
   }
 

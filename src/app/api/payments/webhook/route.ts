@@ -7,6 +7,7 @@ import {
   type RazorpayOrder,
 } from "@/lib/payments";
 import { auditSecurityEvent } from "@/lib/serverSecurity";
+import { oncePerWebhook } from "@/lib/webhooks";
 import {
   runWorkspaceTransaction,
   verifyServerOrganizerSubscription,
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
   }
 
   if (!verifyRazorpaySignature(rawBody, signature, webhookSecret)) {
-    auditSecurityEvent("webhook_invalid_signature", {});
+    auditSecurityEvent("webhook_invalid_signature", { provider: "razorpay" });
     return NextResponse.json(
       { ok: false, error: "Invalid webhook signature" },
       { status: 401 }
@@ -71,17 +72,17 @@ export async function POST(request: Request) {
       }
       if (paid && order.id === paymentEntity.order_id) {
         const { id: paymentId, order_id: orderId } = paymentEntity;
-        const saved = await runWorkspaceTransaction(() =>
-          verifyServerOrganizerSubscription({
-            organizerId: paid.organizerId,
-            plan: paid.plan,
-            orderId,
-            paymentId,
-          })
-        );
-        auditSecurityEvent("webhook_payment_captured", {
-          organizerId: paid.organizerId,
-          saved: Boolean(saved),
+        const id = request.headers.get("x-razorpay-event-id");
+        await oncePerWebhook("razorpay", { id, type: event.event || "", rawBody }, async () => {
+          const saved = await runWorkspaceTransaction(() =>
+            verifyServerOrganizerSubscription({
+              organizerId: paid.organizerId,
+              plan: paid.plan,
+              orderId,
+              paymentId,
+            })
+          );
+          console.info("[PAYMENT] plan", paid.organizerId, Boolean(saved));
         });
       } else {
         auditSecurityEvent("webhook_payment_unmatched", { orderId: paymentEntity.order_id });

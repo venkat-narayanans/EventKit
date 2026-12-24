@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as accountGet, POST as accountPost } from "@/app/api/payments/account/route";
 import { POST as teamPost } from "@/app/api/payments/team/route";
@@ -62,13 +63,21 @@ const account = async (body: Record<string, unknown>, cookie: string, ip = `10.0
 };
 const summaryFor = async (cookie: string) =>
   (await (await accountGet(apiRequest("/api/payments/account", undefined, cookie))).json()).summary;
-const hook = (orderId: string) =>
-  webhookPost(
-    apiRequest("/api/payments/team/webhook", {
-      type: "PAYMENT_SUCCESS_WEBHOOK",
-      data: { order: { order_id: orderId, order_amount: 1 }, payment: { payment_status: "SUCCESS" } },
+const hook = (orderId: string, id = crypto.randomUUID(), secret = "testSecret") => {
+  const body = JSON.stringify({
+    type: "PAYMENT_SUCCESS_WEBHOOK",
+    data: { order: { order_id: orderId, order_amount: 1 }, payment: { payment_status: "SUCCESS" } },
+  });
+  const time = String(Date.now());
+  const signature = createHmac("sha256", secret).update(time + body).digest("base64");
+  return webhookPost(
+    new Request("https://festra.app/api/payments/team/webhook", {
+      method: "POST",
+      headers: { "x-webhook-signature": signature, "x-webhook-timestamp": time, "x-idempotency-header": id },
+      body,
     })
   );
+};
 const savedTeam = (id: string) => getServerWorkspace().teams.find((t) => t.id === id)!;
 const savedEvent = (id = "e1") => getServerWorkspace().events.find((e) => e.id === id)!;
 const makeLate = (id: string) =>
@@ -340,6 +349,19 @@ describe("paying online", () => {
       // A reference in the registration itself does not hold a place either.
       const res = await send({ action: "registerTeam", team: makeTeam("t2", "e1", { utrNumber: "432190887123" }) });
       expect(res.data.team.utrNumber).toBeUndefined();
+    });
+
+    it("refuses a webhook with a wrong signature, and counts a repeated one once", async () => {
+      const id = orderOf((await start("t1", await register("t1"))).data.session);
+      cashfree.pay(id);
+      expect((await hook(id, "a", "guess")).status).toBe(401);
+      expect(savedTeam("t1").paymentStatus).toBe("pending");
+      await hook(id, "same");
+      const asked = vi.mocked(fetch).mock.calls.length;
+      expect((await hook(id, "same")).status).toBe(200);
+      // The second one did not even ask the gateway.
+      expect(vi.mocked(fetch).mock.calls.length).toBe(asked);
+      expect(savedTeam("t1").paymentStatus).toBe("verified");
     });
 
     it("confirms by webhook or by the organiser when the phone went offline", async () => {

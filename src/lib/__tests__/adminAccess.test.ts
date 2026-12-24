@@ -64,7 +64,8 @@ describe("The admin panel", () => {
   beforeEach(async () => {
     resetServerWorkspace();
     await pg.exec(`reset role;
-      truncate app.users, app.user_roles, app.sessions, app.second_steps, app.recovery_codes, app.rate_limits;
+      truncate app.users, app.user_roles, app.sessions, app.second_steps, app.recovery_codes, app.rate_limits,
+        app.staff_notes, app.alerts, app.settings;
       set role service_role`);
     expect(await callAccounts("app_first_admin", { p_email: ADMIN })).toEqual({ ok: true });
   });

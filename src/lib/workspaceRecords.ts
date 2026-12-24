@@ -25,16 +25,20 @@ export function submissionKey(s: {
   teamId: string;
   phase: number;
   phaseId?: string;
+  isDraft?: boolean;
 }): string {
-  return `${s.teamId}|${s.phaseId || `phase-${s.phase}`}`;
+  // A draft lies next to the work that was handed in, and never replaces it.
+  return `${s.teamId}|${s.phaseId || `phase-${s.phase}`}${s.isDraft ? "|draft" : ""}`;
 }
 
 export function judgeScoreKey(s: {
   eventId: string;
   teamId: string;
   judgeName: string;
+  judgeId?: string;
 }): string {
-  return `${s.eventId}|${s.teamId}|${(s.judgeName || "").trim().toLowerCase()}`;
+  // Two judges can share a name, so the account counts where it is known.
+  return `${s.eventId}|${s.teamId}|${s.judgeId ? `id:${s.judgeId}` : (s.judgeName || "").trim().toLowerCase()}`;
 }
 
 export const COLLECTIONS: CollectionSpec[] = [
@@ -83,6 +87,13 @@ export const COLLECTIONS: CollectionSpec[] = [
   { name: "payeeDetails", kind: "list", key: (a) => String(a?.ownerId ?? "") },
   { name: "usedReferences", kind: "list", key: (u) => `${u?.ownerId ?? ""}|${u?.reference ?? ""}` },
   { name: "feeOrders", kind: "list", newestFirst: true, key: byId },
+  { name: "refunds", kind: "list", newestFirst: true, key: byId },
+  { name: "coupons", kind: "list", newestFirst: true, key: byId },
+  { name: "paymentEvents", kind: "list", newestFirst: true, key: byId },
+  { name: "messages", kind: "list", newestFirst: true, key: byId },
+  { name: "deliveries", kind: "list", newestFirst: true, key: byId },
+  { name: "resultChanges", kind: "list", newestFirst: true, key: byId },
+  { name: "storedFiles", kind: "list", newestFirst: true, key: byId },
 ];
 
 const SPEC_BY_NAME = new Map(COLLECTIONS.map((c) => [c.name as string, c]));

@@ -11,6 +11,39 @@ export type EventCategory =
 
 export type EventStatus = "draft" | "registration_open" | "in_progress" | "judging" | "completed";
 
+/** Where an event stands. "registration_open" moves on by itself with the event's dates. */
+export type EventStage =
+  | "draft"
+  | "published"
+  | "registration_open"
+  | "running"
+  | "judging"
+  | "results"
+  | "archived";
+
+export interface EventTrack {
+  id: string;
+  name: string;
+}
+export interface EventFaq {
+  question: string;
+  answer: string;
+}
+export interface EventScheduleItem {
+  /** Local campus time, like the event's own dates. */
+  at: string;
+  title: string;
+  place?: string;
+}
+/** Something extra the organiser asks when a squad registers. */
+export interface RegistrationQuestion {
+  id: string;
+  label: string;
+  kind: "text" | "choice" | "yes_no";
+  options?: string[];
+  required?: boolean;
+}
+
 export type StationRole = "all" | "scanner" | "judging" | "certificates" | "events";
 
 export type VolunteerPermission =
@@ -90,6 +123,9 @@ export interface OrganizerAccount extends AccountSecurity {
   authProvider?: "email" | "google";
   passwordConfigured?: boolean;
   createdAt: string;
+  /** Set by the site's admins. Missing means approved: everyone from before approvals existed. */
+  approval?: "waiting" | "approved" | "declined";
+  approvalReason?: string;
   accountRole?: "owner" | "volunteer";
   parentOrganizerId?: string;
   volunteerRole?: VolunteerRoleId;
@@ -142,6 +178,24 @@ export interface Event {
   };
   rules: string[];
   phases?: EventPhase[];
+  /** Missing means "registration_open", as for every event from before stages existed. */
+  stage?: EventStage;
+  /** Set only by the site's admins. Nobody can register while an event is paused. */
+  pausedAt?: string;
+  pauseReason?: string;
+  /** Only in what the server sends: the organiser is not approved yet, so students cannot see it. */
+  isHidden?: boolean;
+  onlineLink?: string;
+  tracks?: EventTrack[];
+  faq?: EventFaq[];
+  schedule?: EventScheduleItem[];
+  questions?: RegistrationQuestion[];
+  /** The organiser says yes or no to every squad. */
+  needsApproval?: boolean;
+  /** Squads that come after the last place wait in line. */
+  hasWaitlist?: boolean;
+  /** Set by the server when the organiser shows the final results to everyone. */
+  resultsPublishedAt?: string;
   /** Organizer's Date.getTimezoneOffset(), so servers read event times correctly. */
   timezoneOffsetMinutes?: number;
   updatedAt?: string;
@@ -255,6 +309,131 @@ export interface RegisteredTeam {
   registeredAt: string;
   checkedIn: boolean;
   checkedInAt?: string;
+  /** Missing means approved. Only an approved squad has a place, pays and gets in. */
+  admission?: "waiting" | "waitlisted" | "approved" | "declined";
+  admissionAt?: string;
+  cancelledAt?: string;
+  cancelReason?: string;
+  /** Answers to the event's own questions, by question id. */
+  answers?: Record<string, string>;
+  trackId?: string;
+  /** Lets a friend join with a link. Only the squad sees it. */
+  inviteCode?: string;
+  couponCode?: string;
+  /** What the coupon takes off, in rupees. */
+  discount?: number;
+  /** Set by the server from the refunds. */
+  refundedPaise?: number;
+  disputedAt?: string;
+}
+
+/** Money that has to go back, or went back, to a squad. The organiser sends it, never this site. */
+export interface Refund {
+  id: string;
+  ownerId: string;
+  eventId: string;
+  teamId: string;
+  teamName: string;
+  amountPaise: number;
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  status: "to_send" | "sent";
+  /** The 12-digit number of the payment that went back. */
+  reference?: string;
+  sentAt?: string;
+}
+
+export interface Coupon {
+  id: string;
+  ownerId: string;
+  eventId: string;
+  code: string;
+  kind: "percent" | "amount";
+  value: number;
+  maxUses: number;
+  expiresAt?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** One line in the history of a payment. */
+export interface PaymentEvent {
+  id: string;
+  teamId: string;
+  eventId: string;
+  at: string;
+  what: string;
+  by: string;
+  amountPaise?: number;
+}
+
+export type MessageAudience = "everyone" | "approved" | "waitlisted" | "not_submitted" | "winners" | "unpaid";
+
+/** A message from an organiser to the people of one event. */
+export interface EventMessage {
+  id: string;
+  ownerId: string;
+  eventId: string;
+  audience: MessageAudience;
+  subject: string;
+  body: string;
+  status: "scheduled" | "sent" | "cancelled";
+  sendAt: string;
+  createdBy: string;
+  createdAt: string;
+  finishedAt?: string;
+}
+
+/** One email. "held" means that no email service is connected yet, so nothing was sent. */
+export interface EmailDelivery {
+  id: string;
+  messageId?: string;
+  ownerId?: string;
+  eventId?: string;
+  kind: "message" | "registered" | "admission" | "paid" | "payment_problem" | "refunded" | "cancelled" | "certificate";
+  to: string;
+  subject: string;
+  body: string;
+  status: "waiting" | "sent" | "failed" | "held";
+  tries: number;
+  createdAt: string;
+  sentAt?: string;
+  /** Which server is sending it now. */
+  claimedAt?: number;
+}
+
+/** A change of an event's results after everyone could see them. */
+export interface ResultChange {
+  id: string;
+  eventId: string;
+  at: string;
+  by: string;
+  what: "published" | "hidden" | "changed";
+  before?: StandingRow[];
+  after?: StandingRow[];
+}
+
+/** A file in private storage. It is opened only through a link that soon stops working. */
+export interface StoredFile {
+  id: string;
+  eventId: string;
+  teamId: string;
+  name: string;
+  type: "application/pdf" | "image/png" | "image/jpeg";
+  size: number;
+  uploadedAt: string;
+}
+
+export interface SubmissionVersion {
+  savedAt: string;
+  problemStatement: string;
+  githubRepoUrl: string;
+  liveDemoUrl?: string;
+  presentationDeckUrl?: string;
+  videoUrl?: string;
+  submissionNotes?: string;
+  fileIds?: string[];
 }
 
 export interface MilestoneSubmission {
@@ -274,6 +453,13 @@ export interface MilestoneSubmission {
   presentationDeckUrl?: string;
   commitsCount: number;
   submittedAt: string;
+  videoUrl?: string;
+  trackId?: string;
+  fileIds?: string[];
+  /** Work that the squad has saved but not handed in. Judges do not see it. */
+  isDraft?: boolean;
+  /** Earlier versions, newest first. */
+  versions?: SubmissionVersion[];
 }
 
 export interface RubricDimension {
@@ -291,11 +477,23 @@ export interface JudgeScore {
   teamId: string;
   teamName: string;
   judgeName: string;
+  /** The judge's account. Missing on scores from before it was saved. */
+  judgeId?: string;
   scores: Record<string, number>; // rubricId -> score
   totalRaw: number;
   normalizedScore?: number;
   feedback?: string;
+  /** Only the judge who wrote it can read it. */
+  privateNotes?: string;
   evaluatedAt: string;
+}
+
+/** One judge's part of a squad's final score. */
+export interface ScorePart {
+  judgeName: string;
+  raw: number;
+  /** After evening out strict and generous judges. */
+  normalized: number;
 }
 
 /** One team's place in an event's results. */
@@ -310,6 +508,18 @@ export interface StandingRow {
   normalized: number;
   feedback: string;
   rank: number;
+  parts?: ScorePart[];
+  /** What decided between squads with the same score. */
+  tieNote?: string;
+}
+
+/** What everyone may see of published results. */
+export interface PublicResult {
+  rank: number;
+  teamName: string;
+  collegeName: string;
+  projectTitle: string;
+  score: number;
 }
 
 export interface JudgeEvaluation {
@@ -404,7 +614,7 @@ export interface CertificateConfig {
   height: number;
 }
 
-export type CertificateBatchType = "participation" | "winner";
+export type CertificateBatchType = "participation" | "winner" | "judge" | "mentor" | "volunteer";
 
 export interface CertificateRecipient {
   id: string;

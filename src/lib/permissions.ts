@@ -312,6 +312,8 @@ export function canVolunteerPerformWorkspaceAction(
   const perms = new Set(user.assignedPermissions || []);
   switch (action) {
     case "upsertEvent":
+    case "setEventStage":
+    case "saveCoupon":
     case "deleteEvent":
       return perms.has("manage_events")
         ? { allowed: true }
@@ -320,6 +322,8 @@ export function canVolunteerPerformWorkspaceAction(
       return perms.has("on_spot_register") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit on-spot registration." };
+    case "decideRegistration":
+    case "cancelRegistration":
     case "setPaymentStatus":
       return perms.has("on_spot_register") || perms.has("manage_events")
         ? { allowed: true }
@@ -339,6 +343,10 @@ export function canVolunteerPerformWorkspaceAction(
       return perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Only organizers can manage event checkpoints." };
+    case "readSubmissions":
+      return perms.has("submissions") || perms.has("judging") || perms.has("manage_events")
+        ? { allowed: true }
+        : { allowed: false, error: "Your volunteer role does not permit reading submissions." };
     case "submitMilestone":
       return perms.has("submissions") || perms.has("manage_events")
         ? { allowed: true }
@@ -349,10 +357,14 @@ export function canVolunteerPerformWorkspaceAction(
         : { allowed: false, error: "Only organizers can choose who judges which squad." };
     case "upsertRubric":
     case "deleteRubric":
+      return perms.has("manage_events") || (perms.has("judging") && !isJudgeOnly(user))
+        ? { allowed: true }
+        : { allowed: false, error: "Only the organizer can change how squads are scored." };
     case "submitJudgeScore":
       return perms.has("judging") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit judging or rubric changes." };
+    case "publishResults":
     case "finalizeLeaderboard":
       return (perms.has("leaderboard") && !isJudgeOnly(user)) || perms.has("manage_events")
         ? { allowed: true }

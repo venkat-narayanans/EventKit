@@ -8,7 +8,14 @@ import {
   Event,
   EventAlert,
   EventCheckpoint,
+  Coupon,
+  EmailDelivery,
+  EventMessage,
   FeeOrder,
+  PaymentEvent,
+  Refund,
+  ResultChange,
+  StoredFile,
   UsedReference,
   JudgeAssignment,
   JudgeScore,
@@ -20,6 +27,7 @@ import {
   ParticipantAccount,
   PayeeDetails,
   PortalOrg,
+  PublicResult,
   PushSubscriptionRecord,
   QueuedOfflineScan,
   RegisteredTeam,
@@ -50,6 +58,8 @@ import {
   needsPasswordRehash,
   validatePasswordStrength,
 } from "./serverSecurity";
+import { cleanEvent } from "./eventFields";
+import { stageOf } from "./eventStage";
 import { newId, newTicketId } from "./ids";
 import { buildEventStandings } from "./standings";
 import {
@@ -107,6 +117,13 @@ export interface ServerWorkspaceState {
   feeOrders: FeeOrder[];
   /** UPI payments that already confirmed a squad. */
   usedReferences: UsedReference[];
+  refunds: Refund[];
+  coupons: Coupon[];
+  paymentEvents: PaymentEvent[];
+  messages: EventMessage[];
+  deliveries: EmailDelivery[];
+  resultChanges: ResultChange[];
+  storedFiles: StoredFile[];
 }
 
 const EMPTY_WORKSPACE: ServerWorkspaceState = {
@@ -135,6 +152,13 @@ const EMPTY_WORKSPACE: ServerWorkspaceState = {
   payeeDetails: [],
   feeOrders: [],
   usedReferences: [],
+  refunds: [],
+  coupons: [],
+  paymentEvents: [],
+  messages: [],
+  deliveries: [],
+  resultChanges: [],
+  storedFiles: [],
 };
 
 const globalForWorkspace = globalThis as typeof globalThis & {
@@ -200,6 +224,13 @@ function normalizeWorkspacePayload(
     payeeDetails: Array.isArray(parsed?.payeeDetails) ? parsed.payeeDetails : [],
     feeOrders: Array.isArray(parsed?.feeOrders) ? parsed.feeOrders : [],
     usedReferences: Array.isArray(parsed?.usedReferences) ? parsed.usedReferences : [],
+    refunds: Array.isArray(parsed?.refunds) ? parsed.refunds : [],
+    coupons: Array.isArray(parsed?.coupons) ? parsed.coupons : [],
+    paymentEvents: Array.isArray(parsed?.paymentEvents) ? parsed.paymentEvents : [],
+    messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
+    deliveries: Array.isArray(parsed?.deliveries) ? parsed.deliveries : [],
+    resultChanges: Array.isArray(parsed?.resultChanges) ? parsed.resultChanges : [],
+    storedFiles: Array.isArray(parsed?.storedFiles) ? parsed.storedFiles : [],
   };
 }
 
@@ -419,10 +450,19 @@ export function getEventOrgId(event: Pick<Event, "id" | "ownerId">): string {
 
 function toPublicEvents(events: Event[]): Event[] {
   return recalculateEventTeamCounts(events, getServerWorkspace().teams).map((event) => {
-    const { ownerId: _ownerId, ...publicEvent } = event;
+    const { ownerId: _ownerId, pauseReason: _reason, ...publicEvent } = event;
     return { ...publicEvent, orgId: getEventOrgId(event) };
   });
 }
+
+/** Students see nothing of an organiser that the site's admins have not approved. */
+export function isOwnerApproved(ownerId: string | undefined): boolean {
+  const owner = getServerWorkspace().organizers.find((o) => o.id === ownerId);
+  return !owner?.approval || owner.approval === "approved";
+}
+
+/** Events that students may find through a poster. */
+const isPublic = (event: Event): boolean => !["draft", "archived"].includes(stageOf(event)) && isOwnerApproved(event.ownerId);
 
 /** The newest alerts of these events, at most 25 each. */
 function getPublicAlerts(eventIds: Set<string>): EventAlert[] {
@@ -440,6 +480,27 @@ export interface PortalSnapshot {
   events: Event[];
   sponsorBounties: SponsorBounty[];
   eventAlerts: EventAlert[];
+  /** Only of events whose organiser has published them. */
+  results: Record<string, PublicResult[]>;
+}
+
+/** Published results, without judges, marks per judge or feedback. Nothing before publishing. */
+function getPublicResults(events: Event[]): Record<string, PublicResult[]> {
+  const { frozenLeaderboards } = getServerWorkspace();
+  return Object.fromEntries(
+    events
+      .filter((e) => e.resultsPublishedAt && frozenLeaderboards[e.id])
+      .map((e) => [
+        e.id,
+        frozenLeaderboards[e.id].map((row) => ({
+          rank: row.rank,
+          teamName: row.teamName,
+          collegeName: row.collegeName,
+          projectTitle: row.projectTitle,
+          score: row.normalized,
+        })),
+      ])
+  );
 }
 
 /**
@@ -453,9 +514,9 @@ export function getPortalSnapshot(scope: {
   const state = getServerWorkspace();
   const scanned = scope.eventId ? state.events.find((e) => e.id === scope.eventId) : undefined;
   const orgId = scope.eventId ? scanned && getEventOrgId(scanned) : scope.orgId;
-  const own = orgId ? state.events.filter((e) => getEventOrgId(e) === orgId) : [];
+  const own = orgId ? state.events.filter((e) => getEventOrgId(e) === orgId && isPublic(e)) : [];
   if (!orgId || own.length === 0) {
-    return { org: null, events: [], sponsorBounties: [], eventAlerts: [] };
+    return { org: null, events: [], sponsorBounties: [], eventAlerts: [], results: {} };
   }
   const owner = state.organizers.find((o) => o.id === own[0].ownerId);
   const ids = new Set(own.map((e) => e.id));
@@ -467,6 +528,7 @@ export function getPortalSnapshot(scope: {
       .filter((b) => ids.has(b.eventId))
       .map(({ contactEmail: _email, ...b }) => b),
     eventAlerts: getPublicAlerts(ids),
+    results: getPublicResults(own),
   };
 }
 
@@ -488,6 +550,9 @@ export interface OrganizerWorkspaceSnapshot {
   sponsorBounties: SponsorBounty[];
   eventAlerts: EventAlert[];
   volunteers?: Array<Omit<OrganizerAccount, "password">>;
+  coupons?: Coupon[];
+  refunds?: Refund[];
+  storedFiles?: StoredFile[];
 }
 
 /** What a judge may know about a squad: enough to score it, and no way to contact or pass as it. */
@@ -519,6 +584,7 @@ function limitToJudge(judge: OrganizerAccount, all: OrganizerWorkspaceSnapshot):
       .map((team) => team.id)
   );
   const own = judge.name.trim().toLowerCase();
+  const isMine = (s: JudgeScore) => (s.judgeId ? s.judgeId === judge.id : s.judgeName.trim().toLowerCase() === own);
   const perms = getEffectivePermissions(judge);
   // The same person may also work at the gate, where every squad must be known.
   const worksAtDesk = (["gate_scanner", "on_spot_register", "name_list"] as const).some((p) => perms.has(p));
@@ -526,11 +592,14 @@ function limitToJudge(judge: OrganizerAccount, all: OrganizerWorkspaceSnapshot):
     ...all,
     teams: worksAtDesk ? all.teams : all.teams.filter((t) => mine.has(t.id) || isFinal(t.eventId)).map(forJudge),
     submissions: all.submissions.filter((s) => mine.has(s.teamId)),
+    storedFiles: all.storedFiles?.filter((f) => mine.has(f.teamId)),
     judgeScores: all.judgeScores
-      .filter((s) => isFinal(s.eventId) || s.judgeName.trim().toLowerCase() === own)
-      .map((s) => (s.judgeName.trim().toLowerCase() === own ? s : { ...s, feedback: undefined })),
+      .filter((s) => isFinal(s.eventId) || isMine(s))
+      .map((s) => (isMine(s) ? s : { ...s, feedback: undefined })),
     frozenLeaderboards: Object.fromEntries(
-      Object.entries(all.frozenLeaderboards).filter(([eventId]) => isFinal(eventId))
+      Object.entries(all.frozenLeaderboards)
+        .filter(([eventId]) => isFinal(eventId))
+        .map(([eventId, rows]) => [eventId, rows.map((row) => ({ ...row, feedback: "", parts: undefined }))])
     ),
     judgeAssignments: worksAtDesk
       ? all.judgeAssignments
@@ -555,7 +624,7 @@ export function getOrganizerWorkspaceSnapshot(
   const events = canSee
     ? recalculateEventTeamCounts(state.events, state.teams).filter(
         (e) => e.ownerId === ownerId && (!assigned || assigned.has(e.id))
-      ).map((e) => ({ ...e, orgId: getEventOrgId(e) }))
+      ).map((e) => ({ ...e, orgId: getEventOrgId(e), ...(isOwnerApproved(e.ownerId) ? {} : { isHidden: true }) }))
     : [];
   const eventIds = new Set(events.map((e) => e.id));
   const inScope = <T extends { eventId: string }>(items: T[]): T[] =>
@@ -598,9 +667,11 @@ export function getOrganizerWorkspaceSnapshot(
   const snapshot: OrganizerWorkspaceSnapshot = {
     events,
     teams: canReadTeams ? inScope(state.teams) : [],
-    submissions: canReadSubmissions ? inScope(state.submissions) : [],
+    submissions: canReadSubmissions ? inScope(state.submissions).filter((s) => !s.isDraft) : [],
     rubrics: canReadJudging ? inScope(state.rubrics) : [],
-    judgeScores: canReadJudging ? inScope(state.judgeScores) : [],
+    judgeScores: canReadJudging
+      ? inScope(state.judgeScores).map((s) => (s.judgeId === caller?.id ? s : { ...s, privateNotes: undefined }))
+      : [],
     finalizedLeaderboards: canReadJudging
       ? flagsInScope(state.finalizedLeaderboards)
       : {},
@@ -614,7 +685,11 @@ export function getOrganizerWorkspaceSnapshot(
     teamJoinRequests: canReadCommunity ? inScope(state.teamJoinRequests) : [],
     sponsorBounties: inScope(state.sponsorBounties),
     eventAlerts: inScope(state.eventAlerts),
-    ...(caller && !isVolunteer ? { volunteers: listServerVolunteers(caller.id) } : {}),
+    ...(canReadSubmissions ? { storedFiles: inScope(state.storedFiles) } : {}),
+    ...(may("manage_events") ? { coupons: inScope(state.coupons) } : {}),
+    ...(caller && !isVolunteer
+      ? { volunteers: listServerVolunteers(caller.id), refunds: state.refunds.filter((r) => r.ownerId === caller.id) }
+      : {}),
   };
   return caller && isJudgeOnly(caller) ? limitToJudge(caller, snapshot) : snapshot;
 }
@@ -651,6 +726,9 @@ export interface StudentWorkspaceSnapshot {
   /** The events of their squads, whichever organisation runs them. */
   events: Event[];
   eventAlerts: EventAlert[];
+  results: Record<string, PublicResult[]>;
+  /** Names of the squads' own files. Opening one needs a fresh link from /api/files. */
+  storedFiles: StoredFile[];
 }
 
 /**
@@ -682,6 +760,8 @@ export function getStudentWorkspaceSnapshot(
     teams: teams.map(({ paymentConfirmed: _by, ...t }) => t),
     events: toPublicEvents(state.events.filter((e) => squadEventIds.has(e.id))),
     eventAlerts: getPublicAlerts(squadEventIds),
+    results: getPublicResults(state.events.filter((e) => squadEventIds.has(e.id))),
+    storedFiles: state.storedFiles.filter((f) => teamIds.has(f.teamId)),
     submissions: state.submissions.filter((s) => teamIds.has(s.teamId)),
     mentorTickets: state.mentorTickets.filter((t) => teamIds.has(t.teamId)),
     matchmakingProfiles: known
@@ -848,9 +928,11 @@ export function submitServerMilestone(
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
   const key = submissionKey(sub);
+  // Handing in replaces the draft too.
+  const draft = submissionKey({ ...sub, isDraft: true });
   return saveState({
     ...current,
-    submissions: [sub, ...current.submissions.filter((s) => submissionKey(s) !== key)],
+    submissions: [sub, ...current.submissions.filter((s) => submissionKey(s) !== key && submissionKey(s) !== draft)],
   });
 }
 
@@ -878,16 +960,22 @@ export function deleteServerRubric(rubricId: string): ServerWorkspaceState {
 export function submitServerJudgeScore(score: JudgeScore): ServerWorkspaceState {
   const current = getServerWorkspace();
   const key = judgeScoreKey(score);
+  // The same judge's score from before accounts were saved with it.
+  const older = score.judgeId ? judgeScoreKey({ ...score, judgeId: undefined }) : key;
   return saveState({
     ...current,
-    judgeScores: [score, ...current.judgeScores.filter((s) => judgeScoreKey(s) !== key)],
+    judgeScores: [
+      score,
+      ...current.judgeScores.filter((s) => judgeScoreKey(s) !== key && judgeScoreKey(s) !== older),
+    ],
   });
 }
 
 /** Locks or unlocks the results. Locking stores the standings for every device. */
 export function setServerLeaderboardFinalized(
   eventId: string,
-  finalized: boolean
+  finalized: boolean,
+  changedBy = ""
 ): ServerWorkspaceState {
   const current = getServerWorkspace();
   const frozen = { ...current.frozenLeaderboards };
@@ -897,8 +985,26 @@ export function setServerLeaderboardFinalized(
     const standings = buildEventStandings(eventId, current);
     if (standings.length > 0) frozen[eventId] = standings;
   }
+  const isPublished = current.events.some((e) => e.id === eventId && e.resultsPublishedAt);
   return saveState({
     ...current,
+    // Results that are being changed must not stay in public.
+    ...(!finalized && isPublished
+      ? {
+          events: current.events.map((e) => (e.id === eventId ? { ...e, resultsPublishedAt: undefined } : e)),
+          resultChanges: [
+            {
+              id: newId("res"),
+              eventId,
+              at: new Date().toISOString(),
+              by: changedBy,
+              what: "hidden" as const,
+              before: current.frozenLeaderboards[eventId],
+            },
+            ...current.resultChanges,
+          ],
+        }
+      : {}),
     finalizedLeaderboards: { ...current.finalizedLeaderboards, [eventId]: finalized },
     frozenLeaderboards: frozen,
   });
@@ -941,13 +1047,13 @@ export function mergeClientWorkspace(
     if (allowed && !allowed.has(incoming.id)) continue;
     const index = events.findIndex((e) => e.id === incoming.id);
     if (index === -1) {
-      if (!allowed) events.unshift({ ...withServerFee(incoming, ownerId), ownerId });
+      if (!allowed) events.unshift({ ...withServerFee(cleanEvent(incoming), ownerId), ownerId });
     } else if (
       events[index].ownerId === ownerId &&
       incoming.updatedAt &&
       incoming.updatedAt > (events[index].updatedAt || "")
     ) {
-      events[index] = { ...events[index], ...withServerFee(incoming, ownerId), ownerId };
+      events[index] = { ...events[index], ...withServerFee(cleanEvent(incoming, events[index]), ownerId), ownerId };
     }
   }
 
@@ -1340,6 +1446,7 @@ export function registerServerOrganizer(data: {
     authProvider: "email",
     passwordConfigured: true,
     createdAt: new Date().toISOString(),
+    approval: "waiting",
   };
 
   saveState(
@@ -1755,6 +1862,7 @@ export function upsertOAuthServerOrganizer(data: {
     emailProven: true,
     passwordConfigured: false,
     createdAt: new Date().toISOString(),
+    approval: "waiting",
   };
 
   saveState(

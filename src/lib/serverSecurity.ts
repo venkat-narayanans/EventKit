@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { after } from "next/server";
 import { callAccounts } from "./accountsDb";
+import { alertFor } from "./alerts";
 import { verifyPassword as verifyLegacyClientPassword } from "./security";
 
 const SCRYPT_PREFIX = "festra$scrypt$";
@@ -110,7 +111,7 @@ export function maskEmail(email: string | undefined | null): string {
 
 /** Events worth keeping for the security screen. The rest go only to the server log. */
 const KEPT_EVENTS =
-  /failed|locked|blocked|rate_limited|wrong_password|other_account|^staff_|^code_(limit|too_many)|suspended/;
+  /failed|locked|blocked|rate_limited|wrong_password|other_account|^staff_|^code_(limit|too_many)|suspended|^webhook_|^large_export|^unusual_refund|^payment_mismatch|^server_error/;
 
 export function auditSecurityEvent(
   event: string,
@@ -127,7 +128,9 @@ export function auditSecurityEvent(
       p_email: String(email || ""),
       p_ip: String(ip || ""),
       p_details: rest,
-    }).catch(() => undefined);
+    })
+      .then(() => alertFor(event, { ...rest, ...(email ? { email } : {}) }))
+      .catch(() => undefined);
   try {
     // After the answer is sent, so that writing it down never slows anyone.
     after(save);

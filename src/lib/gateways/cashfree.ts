@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { GatewayRefusedError, GatewayUnavailableError, type Gateway, type PayeeStatus } from "./types";
 
 /** Real money stays off until the site owner turns it on. */
@@ -124,6 +125,15 @@ export const cashfree: Gateway = {
     if (!paid) return null;
     const method = METHODS.find(([group]) => group.test(paid.payment_group || ""))?.[1];
     return { id: String(paid.cf_payment_id), ...(method ? { method } : {}) };
+  },
+
+  isGenuineWebhook(rawBody, headers) {
+    const given = Buffer.from(headers.get("x-webhook-signature") || "");
+    const time = headers.get("x-webhook-timestamp") || "";
+    const secret = process.env.CASHFREE_SECRET_KEY;
+    if (!secret || !time) return false;
+    const wanted = Buffer.from(createHmac("sha256", secret).update(time + rawBody).digest("base64"));
+    return given.length === wanted.length && timingSafeEqual(given, wanted);
   },
 
   webhookOrderId(event) {

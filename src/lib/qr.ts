@@ -1,3 +1,4 @@
+import { ADMISSION_LABELS, admissionOf, isAdmitted } from "./eventStage";
 import QRCode from "qrcode";
 import type { RegisteredTeam } from "@/types";
 
@@ -180,6 +181,13 @@ export function evaluateGateScan(
       message: `Ticket belongs to another track (${matchedTeam.eventId}), not ${
         activeEventTitle || activeEventId
       }.`,
+    };
+  }
+
+  if (!isAdmitted(matchedTeam)) {
+    return {
+      status: "invalid",
+      message: `${matchedTeam.teamName} has no place: ${ADMISSION_LABELS[admissionOf(matchedTeam)].toLowerCase()}.`,
     };
   }
 

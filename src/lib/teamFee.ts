@@ -1,4 +1,5 @@
 import type { Event, RegisteredTeam } from "@/types";
+import { isAdmitted } from "./eventStage";
 import { DEFAULT_GATEWAY, GATEWAYS } from "./gateways/info";
 
 /** Taken from every online payment, before GST: the gateway's fee and its fee for splitting. */
@@ -8,6 +9,8 @@ const GST = 0.18;
 
 /** An unpaid squad keeps its place this long, so nobody can fill an event for free. */
 export const PLACE_HELD_MS = 30 * 60_000;
+/** An approved squad may only see that it was approved the next day. */
+export const ADMITTED_HELD_MS = 48 * 60 * 60_000;
 /** Longer after the organiser could not find a payment, because the squad may have paid. */
 export const REJECTED_HELD_MS = 24 * 60 * 60_000;
 
@@ -36,22 +39,38 @@ export const paysOnline = (event: FeeEvent): boolean =>
 
 /** True while this squad still has to pay, or has to send its payment reference. */
 export const owesFee = (team: RegisteredTeam, event: FeeEvent): boolean =>
-  Boolean(event?.isPaid && team.paymentStatus === "pending" && !team.utrNumber);
+  Boolean(event?.isPaid && isAdmitted(team) && team.paymentStatus === "pending" && !team.utrNumber);
 
 /** False once a squad has registered for a paid event but left without paying. */
 export function holdsPlace(team: RegisteredTeam, event: FeeEvent, now: number = Date.now()): boolean {
+  if (!isAdmitted(team)) return false;
   if (team.registrationSource === "on_spot") return true;
   // A made-up number must not keep a place for ever.
   if (team.paymentStatus === "pending" && team.paymentCheck && team.paymentCheck.result !== "amount") {
     if (now - Date.parse(team.paymentCheck.at) < REJECTED_HELD_MS) return true;
   } else if (!owesFee(team, event)) return true;
   if (team.paymentRejectedAt && now - Date.parse(team.paymentRejectedAt) < REJECTED_HELD_MS) return true;
+  if (team.admissionAt && now - Date.parse(team.admissionAt) < ADMITTED_HELD_MS) return true;
   const since = Math.max(Date.parse(team.registeredAt) || 0, Date.parse(team.payingSince || "") || 0);
   return now - since < PLACE_HELD_MS;
 }
 
-/** Nobody gets in, by any way of checking in, while the fee is not confirmed. */
-export const mayEnter = (team: Pick<RegisteredTeam, "paymentStatus">): boolean => team.paymentStatus !== "pending";
+/** Nobody gets in, by any way of checking in, without a place or while the fee is not confirmed. */
+export const mayEnter = (team: Pick<RegisteredTeam, "paymentStatus" | "admission" | "cancelledAt">): boolean =>
+  isAdmitted(team) && team.paymentStatus !== "pending";
+
+/** What this squad pays, in rupees, after its coupon. */
+export function feeOf(
+  team: Pick<RegisteredTeam, "discount">,
+  event: Pick<Event, "ticketPrice" | "isPaid" | "feeMethod" | "feeReceives">
+): number {
+  const discount = team.discount || 0;
+  if (discount && paysOnline(event) && event.feeReceives) {
+    const receives = event.feeReceives - discount;
+    return receives > 0 ? squadPrice(receives, ONLINE_CHARGE_PERCENT) : 0;
+  }
+  return Math.max(0, event.ticketPrice - discount);
+}
 
 /** What an organiser can say about a squad's payment. */
 export type PaymentDecision = "verified" | "pending" | "not_received";

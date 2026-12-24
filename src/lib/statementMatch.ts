@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import type { Event, PaymentCheck, RegisteredTeam } from "@/types";
 import { getServerWorkspace, saveState } from "./serverStore";
 import type { StatementEntry } from "./statement/parse";
-import { paymentChange } from "./teamFee";
+import { emailTeam, notePayment } from "./eventActions";
+import { feeOf, formatRupees, paymentChange } from "./teamFee";
 
 /**
  * Confirms squads from the payments that an organiser's statement shows. The statement
@@ -87,7 +88,7 @@ export function waitingReferences(ownerId: string): string[] {
   );
 }
 
-export const duePaise = (team: RegisteredTeam, event: Event) => Math.round((team.feeDue ?? event.ticketPrice) * 100);
+export const duePaise = (team: RegisteredTeam, event: Event) => Math.round((team.feeDue ?? feeOf(team, event)) * 100);
 
 /** Running this again with the same statement changes nothing. */
 export function applyStatement(ownerId: string, confirmedBy: string, upload: StatementUpload, now = new Date()): StatementReport {
@@ -231,6 +232,18 @@ export function applyStatement(ownerId: string, confirmedBy: string, upload: Sta
         ...state.usedReferences.filter((u) => u.ownerId !== ownerId || !usedNow.has(u.reference)),
       ],
     });
+    for (const paid of report.confirmed) {
+      notePayment({ teamId: paid.teamId, eventId: paid.eventId, what: "Confirmed from the statement", by: confirmedBy, amountPaise: paid.paidPaise });
+      const team = teams.find((t) => t.id === paid.teamId);
+      if (team) emailTeam(team, "paid", "payment received", `We received ${formatRupees(paid.paidPaise || paid.duePaise)}. Your pass number is ${team.ticketId}.`);
+    }
+    for (const found of report.problems) {
+      const team = teams.find((t) => t.id === found.teamId);
+      // The same statement again must not send the same bad news again.
+      if (!team || found.kind === "paid_twice" || found.kind === "unclear" || team.paymentCheck?.result === found.kind) continue;
+      notePayment({ teamId: found.teamId, eventId: found.eventId, what: `Statement check failed: ${found.kind.replace(/_/g, " ")}`, by: confirmedBy, amountPaise: found.paidPaise });
+      emailTeam(team, "payment_problem", "a problem with your payment", `We could not confirm the payment of ${team.teamName}. Open your pass to see what to do.`);
+    }
   }
   return report;
 }

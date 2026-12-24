@@ -16,7 +16,7 @@ export async function startLocalPostgres() {
     alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   `);
   const folder = path.join(process.cwd(), "supabase", "migrations");
-  for (const file of ["002_workspace_sync_state.sql", "003_accounts_and_sessions.sql"]) {
+  for (const file of ["002_workspace_sync_state.sql", "003_accounts_and_sessions.sql", "004_admin_panel.sql"]) {
     await pg.exec(await readFile(path.join(folder, file), "utf8"));
   }
   return pg;

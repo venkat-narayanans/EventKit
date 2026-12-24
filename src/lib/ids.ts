@@ -33,6 +33,9 @@ export function newTicketId(): string {
   return `CF-TKT-${randomCode(10)}`;
 }
 
+/** Joins a squad, so it is as hard to guess as a pass number. */
+export const newInviteCode = (): string => randomCode(10);
+
 /**
  * The same person at the same event always gets the same certificate number,
  * so generating a batch again does not break certificates already handed out.

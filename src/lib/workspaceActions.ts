@@ -1,4 +1,5 @@
 import type {
+  Coupon,
   CertificateVerificationRecord,
   CheckpointScan,
   Event,
@@ -18,6 +19,18 @@ import type {
   TeamJoinRequest,
   TeamMember,
 } from "@/types";
+import {
+  emailTeam,
+  findCoupon,
+  isCouponOverUsed,
+  isOverCapacity,
+  notePayment,
+  performEventAction,
+  readAnswers,
+  whyNoRegistration,
+} from "./eventActions";
+import { cleanEvent } from "./eventFields";
+import { ADMISSION_LABELS, admissionOf, isAdmitted } from "./eventStage";
 import { hasPassed } from "./eventTime";
 import { newId, newTicketId } from "./ids";
 import { canJudgeAccessTeam } from "./judgingAccess";
@@ -30,6 +43,7 @@ import {
 import { isValidEmail, stripControlChars } from "./security";
 import { isSafeHttpUrl } from "./serverSecurity";
 import {
+  feeOf,
   isPaymentDecision,
   MAX_FEE_RUPEES,
   mayEnter,
@@ -74,6 +88,7 @@ import {
   withServerFee,
   type ClientWorkspacePayload,
 } from "./serverStore";
+import { submissionKey } from "./workspaceRecords";
 
 /**
  * The rules for every change to a workspace: who may do it, and what the server
@@ -121,6 +136,18 @@ export interface WorkspaceActionBody {
   bountyId?: string;
   alert?: EventAlert;
   workspace?: ClientWorkspacePayload;
+  stage?: string;
+  published?: boolean;
+  decision?: string;
+  reason?: string;
+  /** The person is on their own squad's page, not in the organiser's workspace. */
+  asStudent?: boolean;
+  renew?: boolean;
+  inviteCode?: string;
+  couponCode?: string;
+  coupon?: Partial<Coupon> & { eventId: string };
+  refundId?: string;
+  reference?: string;
 }
 
 export interface ActionResult {
@@ -218,6 +245,7 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
   if (isStaff) {
     const denied = checkStaffAccess(actor, "registerTeam", event.id);
     if (denied) return denied;
+    if (event.stage === "archived") return refuse(403, "This event is archived.");
   }
 
   const leaderEmail = text(incoming.leaderEmail, 160).toLowerCase();
@@ -257,6 +285,10 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
 
   let utrNumber = text(incoming.utrNumber, 40);
   let paymentStatus: RegisteredTeam["paymentStatus"] = "free";
+  let admission: RegisteredTeam["admission"];
+  let discount = 0;
+  let couponCode = "";
+  let answers: RegisteredTeam["answers"];
   if (isStaff) {
     if (event.isPaid) {
       const isOwner = actor.organizer?.accountRole !== "volunteer";
@@ -270,18 +302,29 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
       }
     }
   } else {
-    if (hasPassed(event.registrationDeadline, event.timezoneOffsetMinutes)) {
-      return refuse(403, "Registration for this event has closed.");
-    }
+    const closed = whyNoRegistration(event);
+    if (closed) return refuse(403, closed);
     const minMembers = Math.max(1, event.teamSizeMin || 1);
     if (members.length < minMembers) {
       return refuse(400, `A squad needs at least ${minMembers} members for this event.`);
     }
-    if (event.maxTeams > 0 && countPlacesTaken(event) >= event.maxTeams) {
-      return refuse(409, "This event is full.");
-    }
+    const isFull = event.maxTeams > 0 && countPlacesTaken(event) >= event.maxTeams;
+    if (isFull && !event.hasWaitlist) return refuse(409, "This event is full.");
+    if (isFull) admission = "waitlisted";
+    else if (event.needsApproval) admission = "waiting";
+    const read = readAnswers(event, incoming.answers);
+    if (!read.ok) return refuse(400, read.error);
+    answers = read.answers;
     if (event.isPaid) paymentStatus = "pending";
+    if (event.isPaid && text(incoming.couponCode, 40)) {
+      const found = findCoupon(event, incoming.couponCode);
+      if (!found.ok) return refuse(409, found.error);
+      discount = found.discount;
+      couponCode = found.coupon.code;
+      if (feeOf({ discount }, event) === 0) paymentStatus = "free";
+    }
     // Squads register first and pay after. Older app versions send the reference right away.
+    if (admission) utrNumber = "";
     if (event.isPaid && !paysOnline(event) && utrNumber) {
       const reference = readUpiReference(utrNumber);
       if (!reference) return refuse(400, "Enter the 12-digit reference number of your payment.");
@@ -311,14 +354,35 @@ function registerTeam(body: WorkspaceActionBody, actor: WorkspaceActor): ActionR
       : {}),
     registeredAt: new Date().toISOString(),
     checkedIn: false,
+    ...(admission ? { admission } : {}),
+    ...(answers ? { answers } : {}),
+    ...(couponCode ? { couponCode, discount } : {}),
+    ...(event.tracks?.some((t) => t.id === incoming.trackId) ? { trackId: incoming.trackId } : {}),
   };
   registerServerTeam(team);
+  if (event.isPaid) notePayment({ teamId: team.id, eventId: event.id, what: "Registered", by: team.leaderName });
+  if (!isStaff) {
+    emailTeam(
+      team,
+      "registered",
+      admission ? "registration received" : "you are registered",
+      admission === "waitlisted"
+        ? `${team.teamName} is on the waitlist. You hear from us when a place becomes free.`
+        : admission === "waiting"
+        ? `The organiser looks at every registration. You hear from us when they decide about ${team.teamName}.`
+        : `${team.teamName} is registered.${paymentStatus === "pending" ? " Pay the entry fee to get your pass." : ` Your pass number is ${team.ticketId}.`}`
+    );
+  }
 
   return {
     ...ok({ team }),
     recheck: () => {
-      if (isStaff || !(event.maxTeams > 0)) return null;
-      if (countPlacesTaken(event) <= event.maxTeams) return null;
+      if (isStaff) return null;
+      if (couponCode && isCouponOverUsed(team)) {
+        removeServerTeam(team.id);
+        return refuse(409, "This coupon was just used up. Register again without it.");
+      }
+      if (admission || !isOverCapacity(event, team.id)) return null;
       removeServerTeam(team.id);
       return refuse(409, "This event just filled up. Please try again in a moment.");
     },
@@ -331,7 +395,8 @@ function submitMilestone(body: WorkspaceActionBody, actor: WorkspaceActor): Acti
   if (
     !isSafeHttpUrl(sub.githubRepoUrl) ||
     !isSafeHttpUrl(sub.liveDemoUrl) ||
-    !isSafeHttpUrl(sub.presentationDeckUrl)
+    !isSafeHttpUrl(sub.presentationDeckUrl) ||
+    !isSafeHttpUrl(sub.videoUrl)
   ) {
     return refuse(400, "Submission URLs must use http:// or https://.");
   }
@@ -345,6 +410,8 @@ function submitMilestone(body: WorkspaceActionBody, actor: WorkspaceActor): Acti
   );
 
   if (isSquadMember(actor, team, body.ticketId)) {
+    if (!isAdmitted(team)) return refuse(403, "Your squad has no place in this event yet.");
+    if (["results", "archived"].includes(event.stage || "")) return refuse(403, "This event is over.");
     if (sub.phaseId && !phase) return refuse(404, "This submission phase no longer exists.");
     if (hasPassed(phase?.deadline, event.timezoneOffsetMinutes)) {
       return refuse(403, "The deadline for this phase has passed.");
@@ -358,6 +425,32 @@ function submitMilestone(body: WorkspaceActionBody, actor: WorkspaceActor): Acti
     }
   }
 
+  const isDraft = Boolean(sub.isDraft);
+  const fileIds = (Array.isArray(sub.fileIds) ? sub.fileIds : [])
+    .filter((id) => getServerWorkspace().storedFiles.some((f) => f.id === id && f.teamId === team.id))
+    .slice(0, 5);
+  const links = [sub.githubRepoUrl, sub.liveDemoUrl, sub.presentationDeckUrl, sub.videoUrl].map((v) => text(v, 500));
+  if (!isDraft && !links.some(Boolean) && fileIds.length === 0) return refuse(400, "Add at least one link or file.");
+  const saved = getServerWorkspace().submissions.find(
+    (s) => submissionKey(s) === submissionKey({ teamId: team.id, phase: phase?.order ?? (Number(sub.phase) || 1), phaseId: phase?.id, isDraft })
+  );
+  // What was handed in before stays readable, with its time.
+  const versions =
+    saved && !isDraft
+      ? [
+          {
+            savedAt: saved.submittedAt,
+            problemStatement: saved.problemStatement,
+            githubRepoUrl: saved.githubRepoUrl,
+            liveDemoUrl: saved.liveDemoUrl,
+            presentationDeckUrl: saved.presentationDeckUrl,
+            videoUrl: saved.videoUrl,
+            submissionNotes: saved.submissionNotes,
+            fileIds: saved.fileIds,
+          },
+          ...(saved.versions || []),
+        ].slice(0, 20)
+      : undefined;
   submitServerMilestone({
     id: sub.id,
     teamId: team.id,
@@ -376,6 +469,11 @@ function submitMilestone(body: WorkspaceActionBody, actor: WorkspaceActor): Acti
     presentationDeckUrl: text(sub.presentationDeckUrl, 500) || undefined,
     commitsCount: Math.max(0, Number(sub.commitsCount) || 0),
     submittedAt: new Date().toISOString(),
+    videoUrl: text(sub.videoUrl, 500) || undefined,
+    ...(event.tracks?.some((t) => t.id === sub.trackId) ? { trackId: sub.trackId } : {}),
+    ...(fileIds.length > 0 ? { fileIds } : {}),
+    ...(isDraft ? { isDraft } : {}),
+    ...(versions ? { versions } : {}),
   });
   return ok();
 }
@@ -391,6 +489,9 @@ function submitJudgeScore(body: WorkspaceActionBody, actor: WorkspaceActor): Act
   const team = findTeam(score.teamId);
   if (!team || team.eventId !== score.eventId) return refuse(404, "This squad no longer exists.");
 
+  if (state.finalizedLeaderboards[score.eventId]) {
+    return refuse(409, "The results are final. The organiser has to unlock them first.");
+  }
   const access = canJudgeAccessTeam({
     user: actor.organizer,
     eventId: score.eventId,
@@ -421,10 +522,14 @@ function submitJudgeScore(body: WorkspaceActionBody, actor: WorkspaceActor): Act
       actor.organizer?.accountRole === "volunteer"
         ? actor.organizer.name
         : text(score.judgeName, 120) || actor.organizer?.name || "Jury Panel",
+    ...(actor.organizer?.accountRole === "volunteer" ? { judgeId: actor.organizer.id } : {}),
     scores,
     totalRaw,
     normalizedScore: totalRaw,
     feedback: longText(score.feedback, 2000) || undefined,
+    ...(actor.organizer?.accountRole === "volunteer" && longText(score.privateNotes, 2000)
+      ? { privateNotes: longText(score.privateNotes, 2000) }
+      : {}),
     evaluatedAt: new Date().toISOString(),
   };
   submitServerJudgeScore(saved);
@@ -474,7 +579,10 @@ function syncCertificates(body: WorkspaceActionBody, actor: WorkspaceActor): Act
   return ok({ count: records.length });
 }
 
-const notPaid = (team: RegisteredTeam) => `${team.teamName} has not paid yet. Confirm the payment first.`;
+const notPaid = (team: RegisteredTeam) =>
+  isAdmitted(team)
+    ? `${team.teamName} has not paid yet. Confirm the payment first.`
+    : `${team.teamName} has no place: ${ADMISSION_LABELS[admissionOf(team)].toLowerCase()}.`;
 
 function recordScans(body: WorkspaceActionBody, actor: WorkspaceActor): ActionResult {
   const incoming = (body.scans || (body.scan ? [body.scan] : [])).slice(0, 2000);
@@ -615,7 +723,7 @@ export function performWorkspaceAction(
           return refuse(409, "Add a UPI ID under Payments before you charge an entry fee.");
         }
       }
-      upsertServerEvent({ ...withServerFee(event, ownerId), ownerId });
+      upsertServerEvent({ ...withServerFee(cleanEvent(event, existing), ownerId), ownerId });
       return ok();
     }
     case "deleteEvent": {
@@ -673,7 +781,17 @@ export function performWorkspaceAction(
       if (!isPaymentDecision(body.paymentStatus)) {
         return refuse(400, "Invalid payment status.");
       }
+      if (body.paymentStatus === "verified" && !isAdmitted(team)) return refuse(409, notPaid(team));
+      if (team.paymentStatus === body.paymentStatus) return ok();
       setServerPaymentStatus(team.id, body.paymentStatus, actor.organizer?.name || "");
+      notePayment({
+        teamId: team.id,
+        eventId: team.eventId,
+        what: body.paymentStatus === "verified" ? "Confirmed by hand" : body.paymentStatus === "not_received" ? "Marked as not received" : "Set back to waiting",
+        by: actor.organizer?.name || "",
+      });
+      if (body.paymentStatus === "verified") emailTeam(team, "paid", "payment confirmed", `The organiser confirmed your payment. Your pass number is ${team.ticketId}.`);
+      if (body.paymentStatus === "not_received") emailTeam(team, "payment_problem", "a problem with your payment", "The organiser could not find your payment. Open your pass and send the payment number again.");
       return ok();
     }
     case "submitMilestone":
@@ -706,7 +824,7 @@ export function performWorkspaceAction(
       if (typeof body.finalized !== "boolean") return refuse(400, "Missing finalized flag.");
       const denied = staff(body.eventId);
       if (denied) return denied;
-      setServerLeaderboardFinalized(body.eventId as string, body.finalized);
+      setServerLeaderboardFinalized(body.eventId as string, body.finalized, actor.organizer?.name);
       return ok();
     }
     case "syncCertificateIndex":
@@ -926,7 +1044,7 @@ export function performWorkspaceAction(
       return ok();
     }
     default:
-      return refuse(400, "Unsupported workspace action.");
+      return performEventAction(body, actor, staff) || refuse(400, "Unsupported workspace action.");
   }
 }
 

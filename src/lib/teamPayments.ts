@@ -16,7 +16,9 @@ import {
   ticketProvesTeam,
 } from "./serverStore";
 import { squadCode } from "./statementMatch";
-import { paysOnline, readUpiReference } from "./teamFee";
+import { emailTeam, notePayment } from "./eventActions";
+import { isAdmitted } from "./eventStage";
+import { feeOf, formatRupees, paysOnline, readUpiReference } from "./teamFee";
 import type { WorkspaceActor } from "./workspaceActions";
 
 /**
@@ -57,6 +59,14 @@ function markPaid(orderId: string, payment: CapturedPayment): void {
           t.id === order.teamId ? { ...t, paymentStatus: "verified" as const, paidOnline: true } : t
         ),
   });
+  notePayment({
+    teamId: order.teamId,
+    eventId: order.eventId,
+    what: extra ? "Paid online again. This money should go back" : "Paid online",
+    by: "the payment provider",
+    amountPaise: order.amountPaise,
+  });
+  if (team && !extra) emailTeam(team, "paid", "payment received", `We received ${formatRupees(order.amountPaise)}. Your pass number is ${team.ticketId}.`);
 }
 
 /** Test orders are unknown to the live gateway, and the other way round. */
@@ -192,7 +202,10 @@ export async function startTeamPayment(
     if (event.maxTeams > 0 && countPlacesTaken(event, team.id) >= event.maxTeams) {
       return refuse(409, "This event filled up before you paid.");
     }
+    if (!isAdmitted(team)) return refuse(409, "This squad has no place yet, so there is nothing to pay.");
+    if (event.stage === "archived") return refuse(409, "This event is over.");
     const online = paysOnline(event);
+    const fee = feeOf(team, event);
     const upiId = getEventUpiId(event.id, ownerId);
     if (!online && !upiId) return refuse(409, "The organiser has no UPI ID set up yet. Please ask them.");
     const bank = usableBank(ownerId);
@@ -203,13 +216,13 @@ export async function startTeamPayment(
     saveState({
       ...state,
       teams: state.teams.map((t) =>
-        t.id === team.id ? { ...t, payingSince: now, ...(online ? {} : { paidTo: upiId, feeDue: event.ticketPrice }) } : t
+        t.id === team.id ? { ...t, payingSince: now, ...(online ? {} : { paidTo: upiId, feeDue: fee }) } : t
       ),
     });
     return {
       ok: true as const,
-      amountPaise: event.ticketPrice * 100,
-      collegePaise: Math.round((event.feeReceives || event.ticketPrice) * 100),
+      amountPaise: fee * 100,
+      collegePaise: Math.round(((event.feeReceives || event.ticketPrice) - (team.discount || 0)) * 100),
       online,
       upiId,
       name: findPayee(ownerId)?.upiIds.find((u) => u.upiId === upiId)?.name || event.title,
@@ -304,5 +317,6 @@ export function sendUpiReference(access: TeamAccess, value: string): { ok: true;
           } : t
     ),
   });
+  notePayment({ teamId: team.id, eventId: team.eventId, what: `Sent payment number ${reference}`, by: team.leaderName });
   return { ok: true, reference };
 }

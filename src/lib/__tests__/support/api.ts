@@ -6,7 +6,7 @@ import {
   startSession,
   type SessionKind,
 } from "../../sessions";
-import { registerServerOrganizer, runWorkspaceTransaction } from "../../serverStore";
+import { getServerWorkspace, registerServerOrganizer, runWorkspaceTransaction, saveState } from "../../serverStore";
 import type { Event, RegisteredTeam } from "@/types";
 
 const BASE = "http://localhost:3000";
@@ -58,7 +58,14 @@ export async function load(query: string, cookie = "") {
   return { status: res.status, data: await res.json() };
 }
 
-/** Creates a real organizer account and returns it with a login cookie. */
+/** What a site admin does for every new organiser: lets students see their events. */
+export const approveOrganizers = () =>
+  runWorkspaceTransaction(() => {
+    const state = getServerWorkspace();
+    saveState({ ...state, organizers: state.organizers.map((o) => ({ ...o, approval: "approved" as const })) });
+  });
+
+/** Creates a real, approved organizer account and returns it with a login cookie. */
 export async function makeOrganizer(email: string) {
   const result = await runWorkspaceTransaction(() =>
     registerServerOrganizer({
@@ -69,6 +76,7 @@ export async function makeOrganizer(email: string) {
     })
   );
   if (!result.ok) throw new Error(result.error);
+  await approveOrganizers();
   return { ...result.organizer, cookie: await cookieFor("organizer", result.organizer) };
 }
 

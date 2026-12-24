@@ -4,6 +4,7 @@ import {
   getServerOrganizerByIdentity,
   getServerParticipantByIdentity,
 } from "./serverStore";
+import { auditSecurityEvent } from "./serverSecurity";
 import { isSignInRevoked } from "./accountSettings";
 import type { WorkspaceActor } from "./workspaceActions";
 import { WorkspaceConflictError, WorkspaceStorageError } from "./workspaceDb";
@@ -91,6 +92,8 @@ export function errorResponse(error: unknown, badRequest: string): NextResponse 
     return NextResponse.json({ ok: false, error: badRequest }, { status: 400 });
   }
   console.error("[API_ERROR]", error);
+  // Only the kind of error. A message can hold what someone typed.
+  auditSecurityEvent("server_error", { kind: (error as Error)?.name || "unknown" });
   return NextResponse.json(
     { ok: false, retry: true, error: "Something went wrong on the server. Please try again." },
     { status: 500, headers: NO_STORE }

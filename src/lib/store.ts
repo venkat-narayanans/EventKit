@@ -28,6 +28,7 @@ import {
   OpenTeamSummary,
   PortalOrg,
   StandingRow,
+  CertificateBatchType,
   CertificateConfig,
   CanvasElement,
   CertificateRecipient,
@@ -688,8 +689,8 @@ interface FestraStore {
   // Certificate Studio (Canva-Grade BYOD + Bulk Generation)
   certStudioView: "editor" | "gallery";
   setCertStudioView: (view: "editor" | "gallery") => void;
-  certGalleryTab: "participation" | "winner";
-  setCertGalleryTab: (tab: "participation" | "winner") => void;
+  certGalleryTab: CertificateBatchType;
+  setCertGalleryTab: (tab: CertificateBatchType) => void;
 
   certConfig: CertificateConfig;
   updateCertConfig: (updates: Partial<CertificateConfig>) => void;
