@@ -590,7 +590,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 <h3 className="font-semibold tracking-tight text-2xl sm:text-3xl leading-none">
                   {activeTab === "winner"
                     ?`${winnerCerts.length} winner certificates`
-                    : `${activeList.length} ${isHelperTab ? "" : "participation "}certificates`}
+                    : `${activeList.length} ${isHelperTab ? "" : "participation "}certificate${activeList.length === 1 ? "" : "s"}`}
                 </h3>
                 <p
                   className={`text-xs max-w-2xl ${
@@ -599,7 +599,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 >
                   {activeTab === "winner"
                     ? `${sentCount} of ${winnerCerts.length} emailed.`
-                    : `All ${activeList.length} certificates are ready. ${sentCount}/${activeList.length} emailed.`}
+                    : `${sentCount} of ${activeList.length} emailed.`}
                 </p>
               </div>
 
@@ -809,7 +809,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                           >
                             {isWinnerCard
                               ? `#${cert.recipient.leaderboardRank || 1} Winner`
-                              : "Participant"}
+                              : { participation: "Participant", winner: "Winner", judge: "Judge", mentor: "Mentor", volunteer: "Volunteer" }[activeTab]}
                           </span>
                         </div>
 
@@ -835,7 +835,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                           </div>
                         ) : (
                           <div className="text-xs text-slate-500 truncate">
-                            {cert.recipient.teamName}, {cert.recipient.collegeName}
+                            {[cert.recipient.teamName, cert.recipient.collegeName].filter((x) => x && x !== ".").join(", ")}
                           </div>
                         )}
 

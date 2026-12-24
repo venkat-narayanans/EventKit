@@ -2,12 +2,11 @@ import { FestraWordmark } from "@/components/FestraMark";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
-import { ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How FESTRA collects, encrypts, stores locally via IndexedDB, and protects organizer, judge, and student participant data.",
+    "What FESTRA saves about students and organisers, who can see it, and how to download or delete it.",
   alternates: {
     canonical: "/privacy",
   },
@@ -42,56 +41,53 @@ export default function PrivacyPolicyPage() {
 
         <article className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-sm space-y-6 text-sm text-slate-700 leading-relaxed">
           <div className="border-b border-slate-100 pb-5 space-y-2">
-            <div className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 border border-blue-200 px-3 py-0.5 text-xs font-bold text-blue-700">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>DATA GOVERNANCE &amp; NAAC COMPLIANCE</span>
-            </div>
-            <h1 className="font-extrabold tracking-tight text-3xl sm:text-4xl text-blue-950">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
               Privacy Policy
             </h1>
-            <p className="text-xs text-slate-500">Last updated: November 30, 2026</p>
+            <p className="text-xs text-slate-500">Last updated: December 24, 2026</p>
           </div>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">1. Data We Collect</h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              FESTRA collects only the minimum operational information required to run college hackathons, technical symposiums, and accreditation audits: organizer institution details, participant names, institutional emails, squad rosters, submission repository links, judging rubrics, and issued certificate metadata.
-            </p>
+            <h2 className="text-lg font-semibold text-slate-900">1. What we save</h2>
+            <p>For students: name, email, college, the squad, answers to the organiser&apos;s questions, projects and files that were handed in, attendance and certificates. For organisers: name, college, email, events and the UPI ID or bank account that receives fees. For everyone who signs in: the address and type of the device, so that you can see and end your logins.</p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">2. Local-First Device Storage</h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              To minimize bandwidth usage and support offline gate scanning in auditoriums, compressed certificate artwork and working event rosters may be stored locally on your browser using IndexedDB. Organizers retain full ownership of exported CSVs, QR rosters, and IQAC PDF dossiers.
-            </p>
+            <h2 className="text-lg font-semibold text-slate-900">2. Payments</h2>
+            <p>You pay the organiser directly from your own UPI app. We save the amount and the 12-digit reference. We never see or save card numbers, UPI PINs or passwords of your bank.</p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">3. Cryptography &amp; Access Security</h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Account passwords use scrypt hashing with timing-safe verification and HttpOnly signed session cookies. Ticket QR codes use cryptographic signatures to verify gate entry without exposing private contact details.
-            </p>
+            <h2 className="text-lg font-semibold text-slate-900">3. Who can see it</h2>
+            <p>The organiser of an event sees the squads of that event. Other organisers and students do not. People who run this site can look at records to help you, and what they change is written to a log that nobody can edit.</p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">4. Public Certificate Verification</h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Only the recipient name, award role, team name, project title, issue date, and verification hash associated with an issued certificate code are displayed on public <code>/verify/[code]</code> lookup pages. Private emails and phone details are never exposed publicly.
-            </p>
+            <h2 className="text-lg font-semibold text-slate-900">4. Certificates</h2>
+            <p>Anyone with a certificate number can check it. The check page shows the name, event, role, date and whether the certificate is still valid. It never shows an email or phone number.</p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-slate-900">5. Contact &amp; Data Deletion Requests</h2>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Institutions or students requesting export or deletion of event data can submit a request anytime via our{" "}
-              <Link href="/contact" className="text-blue-600 font-semibold hover:underline">
-                Contact Form
-              </Link>{" "}
-              or review our{" "}
-              <Link href="/terms" className="text-blue-600 font-semibold hover:underline">
-                Terms of Service
-              </Link>
-              .
+            <h2 className="text-lg font-semibold text-slate-900">5. If you are under 18</h2>
+            <p>Ask a parent or guardian before you register, and give only what the form asks for. A parent can write to us to see or delete what we have.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-slate-900">6. On your device</h2>
+            <p>Organisers&apos; phones keep a copy of the squad list, so that the gate works without internet. Logging out removes it.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-slate-900">7. How we protect it</h2>
+            <p>Passwords and login keys are saved only as one-way codes. Files that squads hand in are private and open through links that stop working after two minutes. Backups are kept for 14 days.</p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold text-slate-900">8. Download or delete your data</h2>
+            <p>
+              Open Account, then choose Download my data or Delete my account. A deleted account disappears from the backups
+              after 14 days. Payment records of a squad stay with the organiser without your name. For anything else,{" "}
+              <Link href="/contact" className="font-semibold text-blue-700 hover:underline">write to us</Link>.
             </p>
           </section>
         </article>

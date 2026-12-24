@@ -314,9 +314,9 @@ export const LeaderboardManager: React.FC = () => {
                             <button
                               type="button" aria-expanded={openTeam === st.teamId}
                               onClick={() => setOpenTeam(openTeam === st.teamId ? null : st.teamId)}
-                              className="min-h-8 text-sm font-semibold text-blue-700"
+                              className="min-h-8 text-left text-sm font-semibold text-blue-700"
                             >
-                              How this score was made
+                              How it was scored
                             </button>
                           )}
                           {openTeam === st.teamId && (

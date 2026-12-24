@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AccountEdit, AccountRole, AccountSettings } from "@/lib/accountSettings";
 import type { DeviceRow } from "@/lib/sessions";
+import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import { useStore } from "@/lib/store";
 import type { OrganizerAccount, ParticipantAccount } from "@/types";
 
@@ -21,6 +22,8 @@ export interface AccountState {
   /** Resolves to an error message, or null once it is saved. */
   save: (edit: AccountEdit, currentPassword: string) => Promise<string | null>;
   signOutDevice: (id: string) => Promise<void>;
+  /** Saves everything about this account as a file, or deletes the account. Resolves to an error message or null. */
+  ownData: (action: "downloadData" | "deleteAccount", currentPassword: string) => Promise<string | null>;
 }
 
 export function useAccountSettings(role: AccountRole): AccountState {
@@ -98,7 +101,37 @@ export function useAccountSettings(role: AccountRole): AccountState {
     }
   };
 
-  return { settings, googleConfirmed, devices, error, reload, save, signOutDevice };
+  const ownData: AccountState["ownData"] = async (action, currentPassword) => {
+    try {
+      const res = await fetch("/api/account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, action, currentPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        if (data?.code === "confirm") await reload();
+        return data?.error || UNREACHABLE;
+      }
+      if (action === "downloadData") {
+        await saveOrShareGeneratedFile({
+          filename: "my-data.json",
+          textContent: JSON.stringify(data.data, null, 2),
+          mimeType: "application/json",
+          shareTitle: "My data",
+        });
+      } else if (role === "participant") {
+        useStore.getState().logoutParticipant();
+      } else {
+        useStore.getState().logout();
+      }
+      return null;
+    } catch {
+      return UNREACHABLE;
+    }
+  };
+
+  return { settings, googleConfirmed, devices, error, reload, save, signOutDevice, ownData };
 }
 
 /** What happened at Google, for someone who has just come back from it. */

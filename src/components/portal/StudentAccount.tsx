@@ -27,6 +27,8 @@ export const StudentAccount: React.FC<StudentAccountProps> = ({ account, onLogOu
     { id: "details", label: "Edit details" },
     { id: "password", label: settings?.hasPassword === false ? "Set a password" : "Change password" },
     { id: "devices", label: "Signed-in devices" },
+    { id: "download", label: "Download my data" },
+    { id: "delete", label: "Delete my account" },
     ...(settings?.changes.length ? [{ id: "history" as const, label: "Recent changes" }] : []),
   ];
   const title = rows.find((r) => r.id === open)?.label || "";

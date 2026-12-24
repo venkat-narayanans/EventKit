@@ -10,7 +10,7 @@ import type { AccountChange } from "@/types";
 import { startGoogleOAuth } from "@/lib/authClient";
 import type { AccountState } from "./useAccountSettings";
 
-export type AccountTask = "details" | "password" | "devices";
+export type AccountTask = "details" | "password" | "devices" | "download" | "delete";
 
 interface AccountFormProps {
   role: AccountRole;
@@ -22,7 +22,7 @@ interface AccountFormProps {
 
 /** Changes one thing about an account, once the person has shown that it is theirs. */
 export const AccountForm: React.FC<AccountFormProps> = ({ role, task, state, onSaved, onCancel }) => {
-  const { settings, googleConfirmed, save } = state;
+  const { settings, googleConfirmed, save, ownData } = state;
   const isPortal = role === "participant";
   const [name, setName] = useState(settings?.name || "");
   const [organisation, setOrganisation] = useState(settings?.organisation || "");
@@ -79,7 +79,10 @@ export const AccountForm: React.FC<AccountFormProps> = ({ role, task, state, onS
       return;
     }
     setIsBusy(true);
-    const problem = await save(
+    const problem =
+      task === "download" || task === "delete"
+        ? await ownData(task === "download" ? "downloadData" : "deleteAccount", currentPassword)
+        : await save(
       task === "details"
         ? { action: "updateDetails", name, organisation }
         : task === "password"
@@ -98,6 +101,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({ role, task, state, onS
         details: "Your details are saved.",
         password: "Your new password is saved. Your other devices are signed out.",
         devices: "Your other devices are signed out.",
+        download: "The file with your data is saved on this device.",
+        delete: "Your account is deleted.",
       }[task]
     );
   };
@@ -143,6 +148,20 @@ export const AccountForm: React.FC<AccountFormProps> = ({ role, task, state, onS
         <p className={text}>Every other phone and computer has to sign in again. This one stays signed in.</p>
       )}
 
+      {task === "download" && (
+        <p className={text}>
+          One file with your account{isPortal ? ", squads, projects and emails" : ", events and payment details"}. Keep it somewhere safe.
+        </p>
+      )}
+
+      {task === "delete" && (
+        <p className={text}>
+          {isPortal
+            ? "Your account is deleted and your name and email are taken out of old squads. This cannot be undone. Certificates you received keep your name, so that the people you showed them to can still check them."
+            : "Your account, the logins of your volunteers and your events without squads are deleted. This cannot be undone."}
+        </p>
+      )}
+
       {!googleConfirmed && (
         <div>
           <label className={labelClass}>
@@ -158,7 +177,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ role, task, state, onS
       <div className={isPortal ? "grid gap-3" : "flex flex-wrap gap-2"}>
         <button type="submit" disabled={isBusy} className={buttons.primary}>
           {isBusy && <Loader2 className="h-4 w-4 animate-spin" />}
-          {{ details: "Save", password: "Save new password", devices: "Sign out other devices" }[task]}
+          {{ details: "Save", password: "Save new password", devices: "Sign out other devices", download: "Download my data", delete: "Delete my account" }[task]}
         </button>
         <button type="button" onClick={onCancel} className={buttons.secondary}>
           Cancel

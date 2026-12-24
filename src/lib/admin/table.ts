@@ -142,6 +142,7 @@ export function filterRows(rows: Row[], query: TableQuery, columns: Column[], fi
     if (!active.every((f) => matchesFilter(row, f.key, query.filters[f.key]))) return false;
     if (words.length === 0) return true;
     const text = [row.id, ...Object.values(row.cells), ...Object.values(row.tags?.search ? [row.tags.search].flat() : [])]
+      .filter((v) => !/^\d{4}-\d\d-\d\dT/.test(String(v)))
       .join(" ")
       .toLowerCase();
     // "Squad 7" must not find every pass number with a 7 in it.

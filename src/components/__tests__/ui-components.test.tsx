@@ -442,7 +442,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(container.innerHTML).not.toContain("font-fortnite");
   });
 
-  it("renders redesigned LeaderboardManager with a ranked table and a final state", () => {
+  it("renders redesigned LeaderboardManager with a ranked table and a final state", async () => {
     if (!window.matchMedia) {
       window.matchMedia = ((query: string) =>
         ({
@@ -504,7 +504,9 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getAllByText(/Nexus Protocol/i).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Make results final" }));
-    expect(screen.getByText("Results are final, students cannot see them yet")).toBeTruthy();
+    expect(screen.queryByText(/students cannot see them yet/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Make final", hidden: true }));
+    expect(await screen.findByText("Results are final, students cannot see them yet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make winner certificates" })).toBeTruthy();
   });
 

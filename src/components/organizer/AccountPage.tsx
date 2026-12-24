@@ -119,6 +119,18 @@ export const AccountPage: React.FC = () => {
               </>
             )}
           </Row>
+          <Row title="Your data">
+            {task === "download" || task === "delete" ? (
+              form(task)
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => open("download")} className={btn.secondary}>Download my data</button>
+                {settings.canEditDetails && (
+                  <button type="button" onClick={() => open("delete")} className={btn.quiet}>Delete my account</button>
+                )}
+              </div>
+            )}
+          </Row>
           {settings.changes.length > 0 && (
             <Row title="Recent changes">
               <AccountHistory changes={settings.changes} />
