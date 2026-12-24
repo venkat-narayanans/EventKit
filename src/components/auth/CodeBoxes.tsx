@@ -61,7 +61,7 @@ export const CodeBoxes: React.FC<CodeBoxesProps> = ({
           required
           pattern="[0-9]{6}"
           title="6 digits"
-          disabled={disabled}
+          readOnly={disabled}
           aria-invalid={Boolean(errorId)}
           aria-describedby={errorId}
           value={value}

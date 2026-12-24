@@ -155,7 +155,7 @@ export const EmailCodeSignIn: React.FC<EmailCodeSignInProps> = ({ role, onSigned
       className="space-y-3 rounded-xl border border-slate-300 p-4"
     >
       <p role="status" className="text-sm text-slate-700 [overflow-wrap:anywhere]">
-        {notice} ({email}) It works for 10 minutes.
+        {notice} It works for 10 minutes. Address: {email}
       </p>
       {problem}
       <CodeBoxes

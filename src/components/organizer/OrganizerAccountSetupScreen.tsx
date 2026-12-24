@@ -116,7 +116,7 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 rounded-md bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" />
-              <span>Signed in with Google</span>
+              <span>{currentUser.authProvider === "email" ? "Email confirmed" : "Signed in with Google"}</span>
             </div>
             <h1 className="font-semibold tracking-tight text-2xl sm:text-3xl text-slate-900">
               Finish your account
