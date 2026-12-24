@@ -1,19 +1,12 @@
 import type { EmailDelivery, EventMessage, MessageAudience, RegisteredTeam } from "@/types";
+import { AUDIENCE_LABELS } from "./audiences";
 import { isAdmitted } from "./eventStage";
 import { newId } from "./ids";
 import { isValidEmail } from "./security";
 import { getServerWorkspace, saveState } from "./serverStore";
 
-export const AUDIENCES: Record<MessageAudience, string> = {
-  everyone: "Everyone who registered",
-  approved: "Squads with a place",
-  waitlisted: "Squads on the waitlist",
-  not_submitted: "Squads that have not handed in",
-  winners: "Winners (first three places)",
-  unpaid: "Squads that have not paid",
-};
 export const isAudience = (value: unknown): value is MessageAudience =>
-  typeof value === "string" && Object.prototype.hasOwnProperty.call(AUDIENCES, value);
+  typeof value === "string" && Object.prototype.hasOwnProperty.call(AUDIENCE_LABELS, value);
 
 /** Who gets it now. Worked out when it is sent, not when it was written. */
 export function recipients(eventId: string, audience: MessageAudience): string[] {

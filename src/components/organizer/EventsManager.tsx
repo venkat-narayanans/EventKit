@@ -1,22 +1,27 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
+import { Notice } from "@/components/portal/ui";
+import { admissionOf, EVENT_STAGES, isAdmitted } from "@/lib/eventStage";
+import { askServer, useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { mayEnter } from "@/lib/teamFee";
+import { feeOf, mayEnter } from "@/lib/teamFee";
 import { Event, type PaymentCheck } from "@/types";
 import { OnSpotRegistrationModal } from "./OnSpotRegistrationModal";
 import { EventPhasesEditor } from "./EventPhasesEditor";
 import { CheckpointManagerPanel } from "./CheckpointManagerPanel";
 import { ArrivalMap } from "./ArrivalMap";
+import { Ask } from "./Ask";
+import { CouponsPanel } from "./CouponsPanel";
+import { SquadDecision, SquadFacts, StageBar } from "./SquadDecision";
 import { carryOver, eventCountdown, EventStub } from "./eventLook";
 import { OPEN_SQUAD, takeWaitingSquad } from "./QuickFind";
 import { Avatar, Bar, btn, Count, Empty, field, PageHeader, PresentButton, Ring, Tabs, Tick } from "./ui";
 import { ChevronLeft, ChevronDown, Pencil, Plus, QrCode, ScanLine, Search, Trash2 } from "lucide-react";
 
-type EventTab = "people" | "squads" | "checkpoints" | "phases";
+type EventTab = "people" | "squads" | "coupons" | "checkpoints" | "phases";
 
 interface EventsManagerProps {
   onOpenCreate: () => void;
@@ -44,6 +49,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
     setActiveSection,
     deleteEvent,
     teams,
+    coupons,
     toggleCheckIn,
     setPaymentStatus,
     toggleMemberPresence,
@@ -68,6 +74,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   const [attendanceFilter, setAttendanceFilter] = useState<"all" | "present" | "absent">("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [isOnSpotModalOpen, setIsOnSpotModalOpen] = useState(false);
+  const [asking, setAsking] = useState<Omit<React.ComponentProps<typeof Ask>, "onClose"> | null>(null);
 
   const openedEvent = openedEventId
     ? myEvents.find((e) => e.id === openedEventId) || null
@@ -178,6 +185,11 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           )}
         </PageHeader>
 
+        {asking && <Ask {...asking} onClose={() => setAsking(null)} />}
+        {myEvents.some((e) => e.isHidden) && (
+          <Notice>Your account is waiting for approval. You can prepare everything now. Students see your events once a Festra admin has approved you.</Notice>
+        )}
+
         {myEvents.length === 0 ? (
           <Empty
             title="No events yet"
@@ -201,7 +213,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                 <li key={ev.id} className="ws-panel ws-ticket group relative flex min-h-40">
                   <EventStub event={ev} all={myEvents} className="w-[5.5rem] sm:w-28" />
                   <div className="flex min-w-0 flex-1 flex-col p-4 pl-5 sm:p-5 sm:pl-6">
-                    <p className="text-sm font-semibold text-blue-600">{eventCountdown(ev)}</p>
+                    <p className="text-sm font-semibold text-blue-600">
+                      {eventCountdown(ev)}
+                      {ev.stage && ev.stage !== "registration_open" && <span className="font-normal text-slate-600">, {EVENT_STAGES[ev.stage].label.toLowerCase()}</span>}
+                    </p>
                     <h2 className="mt-0.5 text-xl font-semibold leading-snug">
                       {/* The link covers the whole ticket. The buttons sit above it. */}
                       <button
@@ -243,19 +258,26 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                           >
                             <Pencil className="h-[18px] w-[18px]" strokeWidth={1.75} />
                           </button>
-                          {events.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (confirm(`Delete "${ev.title}"?`)) deleteEvent(ev.id);
-                              }}
-                              aria-label={`Delete ${ev.title}`}
-                              title="Delete"
-                              className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}
-                            >
-                              <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setAsking({
+                              title: squads > 0 ? "Archive this event?" : "Delete this event?",
+                              text: squads > 0
+                                ? `${ev.title} disappears from the student portal. Its ${squads} squads, payments and certificates stay, and you can bring it back by changing its stage.`
+                                : `${ev.title} has no squads. Deleting it cannot be undone.`,
+                              button: squads > 0 ? "Archive event" : "Delete event",
+                              run: async () => {
+                                if (squads > 0) return askServer({ action: "setEventStage", eventId: ev.id, stage: "archived" });
+                                deleteEvent(ev.id);
+                                return { ok: true };
+                              },
+                            })}
+                            aria-label={`${squads > 0 ? "Archive" : "Delete"} ${ev.title}`}
+                            title={squads > 0 ? "Archive" : "Delete"}
+                            className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}
+                          >
+                            <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
+                          </button>
                         </div>
                       )}
                     </div>
@@ -275,6 +297,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   const eventTeams = teams.filter((t) => t.eventId === openedEvent.id);
   /** Squads that paid a UPI ID and wait for someone to find the money. */
   const toCheck = eventTeams.filter((t) => t.paymentStatus === "pending" && t.utrNumber);
+  const inLine = eventTeams.filter((t) => !t.cancelledAt && (t.admission === "waiting" || t.admission === "waitlisted"));
   const checkedInCount = eventTeams.filter((t) => t.checkedIn).length;
   const allParticipantRows = eventTeams.flatMap((team) =>
     getTeamMembers(team).map((member) => ({
@@ -335,12 +358,17 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
           { id: "squads" as const, label: "Squads", count: eventTeams.length },
         ]
       : []),
+    ...(canManageEvents && openedEvent.isPaid
+      ? [{ id: "coupons" as const, label: "Coupons", count: coupons.filter((c) => c.eventId === openedEvent.id).length }]
+      : []),
     ...(canSeeCheckpoints ? [{ id: "checkpoints" as const, label: "Check-in points" }] : []),
     ...(canManageEvents
       ? [{ id: "phases" as const, label: "Submission phases", count: openedEvent.phases?.length ?? 0 }]
       : []),
   ];
   const shownTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]?.id;
+
+  const urgency = (t: (typeof eventTeams)[number]) => (inLine.includes(t) ? 2 : toCheck.includes(t) ? 1 : t.cancelledAt || t.admission === "declined" ? -1 : 0);
 
   const nothingRegistered = (
     <Empty title="Nobody has registered yet" text="Share the registration QR code, or add people who walk in.">
@@ -457,6 +485,20 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         </section>
       )}
 
+      {asking && <Ask {...asking} onClose={() => setAsking(null)} />}
+      {openedEvent.pausedAt && (
+        <Notice tone="bad">A Festra admin paused registration for this event.{openedEvent.pauseReason && ` Reason: ${openedEvent.pauseReason}`}</Notice>
+      )}
+      {canManageEvents && <StageBar event={openedEvent} />}
+      {inLine.length > 0 && (canManageEvents || canOnSpotRegister) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-amber-900">
+          <p className="font-semibold">
+            {inLine.length === 1 ? "1 squad waits" : `${inLine.length} squads wait`} for your answer.
+          </p>
+          <button type="button" onClick={() => showSquad(inLine[0].id)} className={btn.secondary}>See squads</button>
+        </div>
+      )}
+
       {toCheck.length > 0 && (canManageEvents || canOnSpotRegister) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-amber-900">
           <p className="font-semibold">
@@ -484,6 +526,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
       {tabs.length > 1 && shownTab && <Tabs label="Event details" value={shownTab} onChange={setTab} items={tabs} />}
 
+      {shownTab === "coupons" && <CouponsPanel event={openedEvent} />}
       {shownTab === "phases" && <EventPhasesEditor event={openedEvent} />}
       {shownTab === "checkpoints" && (
         <CheckpointManagerPanel eventId={openedEvent.id} canEdit={canManageEvents} />
@@ -573,7 +616,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
               <Empty title="No squads match" text="Try another name." />
             ) : (
               <ul className="ws-panel divide-y divide-slate-200 overflow-hidden">
-                {[...filteredTeams].sort((a, b) => Number(toCheck.includes(b)) - Number(toCheck.includes(a))).map((team) => {
+                {[...filteredTeams].sort((a, b) => urgency(b) - urgency(a)).map((team) => {
                   const members = getTeamMembers(team);
                   const presentInSquad = members.filter((m) => Boolean(m.present)).length;
                   const isExpanded = selectedTeamId === team.id;
@@ -605,7 +648,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                             {presentInSquad} of {members.length} here
                             <Bar part={presentInSquad} whole={members.length} tone="bg-emerald-500" className="mt-1.5 h-1.5" />
                           </span>
-                          {team.paymentStatus === "verified" && (canManageEvents || canOnSpotRegister) && (
+                          {team.paymentStatus === "verified" && isAdmitted(team) && (canManageEvents || canOnSpotRegister) && (
                             <button type="button" onClick={() => setPaymentStatus(team.id, "pending")} className={btn.quiet}>
                               Undo payment
                             </button>
@@ -626,12 +669,15 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                         </div>
                       </div>
 
-                      {team.paymentStatus === "pending" && (
+                      {admissionOf(team) !== "approved" && (
+                        <SquadDecision team={team} canDecide={canManageEvents || canOnSpotRegister} />
+                      )}
+                      {team.paymentStatus === "pending" && isAdmitted(team) && (
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3.5 pl-11 sm:px-5 sm:pl-12">
                           <p className="text-sm text-amber-800 [overflow-wrap:anywhere]">
                             {team.utrNumber ? (
                               <>
-                                Says it paid ₹{team.feeDue ?? openedEvent.ticketPrice}
+                                Says it paid ₹{team.feeDue ?? feeOf(team, openedEvent)}
                                 {team.paidTo && ` to ${team.paidTo}`}, UPI reference{" "}
                                 <span className="font-semibold tabular-nums">{team.utrNumber}</span>
                                 {team.paymentCheck && `. ${CHECK_NOTES[team.paymentCheck.result]}`}
@@ -668,6 +714,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                               </>
                             )}
                           </p>
+                          <SquadFacts team={team} event={openedEvent} />
                           <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white px-4">
                             {members.map((member, idx) => (
                               <li key={member.id || idx} className="flex items-center justify-between gap-3 py-3 text-sm">
@@ -691,6 +738,21 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                               </li>
                             ))}
                           </ul>
+                          {isAdmitted(team) && (canManageEvents || canOnSpotRegister) && (
+                            <button
+                              type="button"
+                              className={`${btn.quiet} mt-3 text-rose-700`}
+                              onClick={() => setAsking({
+                                title: "Cancel this registration?",
+                                text: `${team.teamName} loses its place and its pass stops working.${team.paymentStatus === "verified" ? " It has paid, so write down a refund under Payments afterwards." : ""}`,
+                                button: "Cancel registration",
+                                reason: "Reason, sent to the squad",
+                                run: (reason) => askServer({ action: "cancelRegistration", teamId: team.id, reason }),
+                              })}
+                            >
+                              Cancel registration
+                            </button>
+                          )}
                         </div>
                       )}
                     </li>

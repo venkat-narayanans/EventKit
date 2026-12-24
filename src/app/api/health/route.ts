@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { sendDueMail } from "@/lib/background";
 import { checkRateLimit, getClientIp } from "@/lib/security";
+import { readWorkspace } from "@/lib/serverStore";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +105,9 @@ export async function GET(request: Request) {
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   );
   const healthy = !configured || supabase.dbOk;
+  if (configured && healthy && forceKeepAlive && !process.env.VITEST) {
+    await readWorkspace(() => sendDueMail()).catch(() => {});
+  }
 
   return NextResponse.json(
     {

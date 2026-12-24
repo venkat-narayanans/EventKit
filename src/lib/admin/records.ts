@@ -1,7 +1,8 @@
 import type { Event, RegisteredTeam } from "@/types";
 import { callAccounts } from "../accountsDb";
 import { ADMISSION_LABELS, admissionOf, EVENT_STAGES, stageOf } from "../eventStage";
-import { AUDIENCES, deliveryCounts } from "../messages";
+import { AUDIENCE_LABELS } from "../audiences";
+import { deliveryCounts } from "../messages";
 import { listPayments, PAYMENT_STATES } from "../paymentRecords";
 import { buildCertificateVerifyUrl } from "../qr";
 import { maskEmail } from "../serverSecurity";
@@ -521,7 +522,7 @@ const message = (id: string, staff: StaffSession): Found | null => {
     auditType: "message",
     facts: [
       ...text("Event", eventTitle(m.eventId), { kind: "link", href: page("events", m.eventId) }),
-      ...text("To", AUDIENCES[m.audience]),
+      ...text("To", AUDIENCE_LABELS[m.audience]),
       ...text("Written by", m.createdBy),
       ...text("Send at", m.sendAt, { kind: "date" }),
       ...text("Text", m.body, { kind: "long" }),

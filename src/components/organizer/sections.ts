@@ -6,6 +6,7 @@ import {
   IndianRupee,
   LifeBuoy,
   ListChecks,
+  Mail,
   Megaphone,
   ScanLine,
   Trophy,
@@ -45,6 +46,7 @@ export const SECTION_GROUPS: Array<{ label: string; items: WorkspaceSection[] }>
     items: [
       { id: "volunteers", label: "Volunteers", icon: Users },
       { id: "payments", label: "Payments", icon: IndianRupee },
+      { id: "messages", label: "Messages", icon: Mail },
       { id: "sponsors", label: "Sponsors and alerts", icon: Megaphone },
     ],
   },

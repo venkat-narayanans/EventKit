@@ -256,6 +256,9 @@ export function getAllowedSections(
   if (perms.has("sponsor_portal")) {
     sections.push("sponsors");
   }
+  if (perms.has("manage_events")) {
+    sections.push("messages");
+  }
 
   return sections;
 }
@@ -314,6 +317,9 @@ export function canVolunteerPerformWorkspaceAction(
     case "upsertEvent":
     case "setEventStage":
     case "saveCoupon":
+    case "sendMessage":
+    case "testMessage":
+    case "cancelMessage":
     case "deleteEvent":
       return perms.has("manage_events")
         ? { allowed: true }
@@ -361,6 +367,7 @@ export function canVolunteerPerformWorkspaceAction(
         ? { allowed: true }
         : { allowed: false, error: "Only the organizer can change how squads are scored." };
     case "submitJudgeScore":
+    case "declareConflict":
       return perms.has("judging") || perms.has("manage_events")
         ? { allowed: true }
         : { allowed: false, error: "Your volunteer role does not permit judging or rubric changes." };

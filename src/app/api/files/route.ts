@@ -4,12 +4,13 @@ import { isAdmitted, isTeamLocked } from "@/lib/eventStage";
 import { hasPassed } from "@/lib/eventTime";
 import { newId } from "@/lib/ids";
 import { canJudgeAccessTeam } from "@/lib/judgingAccess";
-import { isJudgeOnly } from "@/lib/permissions";
+import { getWorkspaceOwnerId, isJudgeOnly } from "@/lib/permissions";
 import { linkTo, MAX_FILE_BYTES, MAX_FILES_PER_TEAM, readLocalFile, realFileType, saveFile } from "@/lib/privateFiles";
 import { getClientIp, stripControlChars, verifySameOrigin } from "@/lib/security";
 import { auditSecurityEvent } from "@/lib/serverSecurity";
 import {
   getServerWorkspace,
+  isPublic,
   participantOwnsTeam,
   readWorkspace,
   runWorkspaceTransaction,
@@ -26,10 +27,34 @@ export const dynamic = "force-dynamic";
 
 const refuse = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers: NO_STORE });
 
+/** The cover of an event. Before students may see the event, only its organisers get the picture. */
+async function sendCover(request: Request, eventId: string): Promise<NextResponse> {
+  const sessions = await readSessions(request);
+  const found = await readWorkspace(() => {
+    const event = getServerWorkspace().events.find((e) => e.id === eventId);
+    if (!event?.bannerUrl) return null;
+    if (isPublic(event)) return { picture: event.bannerUrl, isOpen: true };
+    const { organizer } = resolveActor(sessions);
+    return organizer && getWorkspaceOwnerId(organizer) === event.ownerId ? { picture: event.bannerUrl, isOpen: false } : null;
+  });
+  const [, type, data] = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(found?.picture || "") || [];
+  if (!found || !data) return refuse(404, "This picture was not found.");
+  return new NextResponse(Buffer.from(data, "base64"), {
+    headers: {
+      "Content-Type": type,
+      "X-Content-Type-Options": "nosniff",
+      // The address changes with the picture.
+      "Cache-Control": found.isOpen ? "public, max-age=86400" : "private, max-age=300",
+    },
+  });
+}
+
 /** Sends the caller to the file through a link that works for two minutes. */
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+    const coverOf = searchParams.get("cover");
+    if (coverOf) return await sendCover(request, coverOf);
     const id = searchParams.get("id") || "";
     const key = searchParams.get("key");
     if (key) {

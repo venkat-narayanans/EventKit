@@ -6,10 +6,18 @@ import { PassTear } from "@/components/PassTear";
 import { QrMatrix } from "@/components/QrMatrix";
 import { buildTicketQrPayload } from "@/lib/qr";
 import type { Event, RegisteredTeam } from "@/types";
+import { ADMISSION_LABELS, admissionOf, isAdmitted } from "@/lib/eventStage";
 import { mayEnter, owesFee } from "@/lib/teamFee";
 import { PayPanel } from "./PayPanel";
 import { Sheet } from "./Sheet";
 import { formatDay, pbtn } from "./ui";
+
+export const ADMISSION_TEXT: Record<string, string> = {
+  waiting: "The organiser looks at every squad. Your entry QR appears here when they approve yours.",
+  waitlisted: "The event is full. Your entry QR appears here if a place becomes free.",
+  declined: "The organiser could not give your squad a place.",
+  cancelled: "This registration was cancelled, so there is no entry QR.",
+};
 
 /** The pass a squad shows at the gate. */
 export const PassCard: React.FC<{ team: RegisteredTeam; event?: Event }> = ({ team, event }) => (
@@ -17,7 +25,7 @@ export const PassCard: React.FC<{ team: RegisteredTeam; event?: Event }> = ({ te
     <div className="flex items-center justify-between gap-3 bg-amber-400 px-5 py-3">
       <span className="text-sm font-semibold">Festra admit pass</span>
       <span className="text-sm font-semibold">
-        {team.paymentStatus === "pending" ? "Payment pending" : team.checkedIn ? "Checked in" : "Ready to scan"}
+        {!isAdmitted(team) ? ADMISSION_LABELS[admissionOf(team)] : team.paymentStatus === "pending" ? "Payment pending" : team.checkedIn ? "Checked in" : "Ready to scan"}
       </span>
     </div>
     <div className="flex flex-col items-center gap-3 px-5 pb-5 pt-6 text-center">
@@ -30,7 +38,9 @@ export const PassCard: React.FC<{ team: RegisteredTeam; event?: Event }> = ({ te
         />
       ) : (
         <p className="max-w-[17rem] py-6 text-base text-slate-700">
-          Your entry QR appears here when the payment is confirmed. Keep this number to find your squad again.
+          {isAdmitted(team)
+            ? "Your entry QR appears here when the payment is confirmed. Keep this number to find your squad again."
+            : ADMISSION_TEXT[admissionOf(team)]}
         </p>
       )}
       <p className="break-all text-lg font-semibold tabular-nums">{team.ticketId}</p>
@@ -88,6 +98,8 @@ export const PassSheet: React.FC<{ team: RegisteredTeam; event?: Event; onClose:
       <p className="text-center text-sm text-slate-600 print:hidden">
         {owesFee(team, event)
           ? "The pass works at the gate once the fee is paid."
+          : !isAdmitted(team)
+          ? ""
           : team.paymentStatus === "pending"
           ? "The pass works at the gate after the organiser confirms your payment."
           : "One scan checks in the whole squad."}

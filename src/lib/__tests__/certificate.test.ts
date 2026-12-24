@@ -462,8 +462,9 @@ Priya Nair`;
     const verifyData = await verifyRes.json();
     expect(verifyRes.status).toBe(200);
     expect(verifyData.ok).toBe(true);
-    expect(verifyData.certificate.recipientName).toBe("Sneha Nair");
-    expect(verifyData.certificate.templateSnapshot).toBeUndefined();
+    // The public answer holds these fields and nothing else.
+    expect(verifyData.certificate.name).toBe("Sneha Nair");
+    expect(Object.keys(verifyData.certificate).sort()).toEqual(["certificateCode", "date", "event", "isRevoked", "name", "role", "type"]);
 
     resetServerWorkspace();
   });

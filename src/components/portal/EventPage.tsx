@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, CalendarDays, IndianRupee, MapPin, Share2, Timer, Users } from "lucide-react";
-import { getEventPhases } from "@/lib/store";
+import { ArrowLeft, CalendarDays, IndianRupee, MapPin, Share2, Timer, Users, Video } from "lucide-react";
+import { ADMISSION_LABELS, admissionOf, isAdmitted } from "@/lib/eventStage";
+import { getEventPhases, useStore } from "@/lib/store";
 import { buildAppUrl, type EventTab } from "@/lib/navigation";
 import type { Event, ParticipantAccount, RegisteredTeam } from "@/types";
 import { eventState } from "./EventTicket";
@@ -20,6 +21,7 @@ interface EventPageProps {
   onTab: (tab: EventTab) => void;
   onBack: () => void;
   onSignIn: () => void;
+  onJoin: () => void;
   onRegistered: (teamId: string) => void;
   onShowPass: (team: RegisteredTeam) => void;
 }
@@ -40,14 +42,17 @@ export const EventPage: React.FC<EventPageProps> = ({
   onTab,
   onBack,
   onSignIn,
+  onJoin,
   onRegistered,
   onShowPass,
 }) => {
   const [shared, setShared] = useState(false);
-  const { label, isClosed, placesLeft } = eventState(event);
+  const { label, isClosed, canRegister, canWait } = eventState(event);
+  const results = useStore((s) => s.results[event.id]);
   const phases = getEventPhases(event);
-  const squad = squads[0];
-  const canRegister = !isClosed && placesLeft > 0;
+  const bounties = useStore((s) => s.sponsorBounties);
+  const sponsors = Array.from(new Set(bounties.filter((b) => b.eventId === event.id).map((b) => b.sponsorName).filter(Boolean)));
+  const squad = squads.find((s) => !s.cancelledAt) || squads[0];
 
   const share = async () => {
     const url = `${window.location.origin}${buildAppUrl({ view: "portal", eventId: event.id })}`;
@@ -76,7 +81,7 @@ export const EventPage: React.FC<EventPageProps> = ({
     ["Third", event.prizes.third],
   ].filter(([, value]) => value?.trim());
 
-  const facts = [
+  const facts: Array<{ icon: typeof Users; label: string; value: React.ReactNode; note?: string }> = [
     {
       icon: CalendarDays,
       label: "When",
@@ -84,6 +89,13 @@ export const EventPage: React.FC<EventPageProps> = ({
       note: `Ends ${formatDay(event.endDate)}, ${formatClock(event.endDate)}`,
     },
     { icon: MapPin, label: "Where", value: event.venue },
+    ...(event.onlineLink
+      ? [{
+          icon: Video,
+          label: "Online",
+          value: <a href={event.onlineLink} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline underline-offset-4">Join online</a>,
+        }]
+      : []),
     {
       icon: Users,
       label: "Squad",
@@ -92,7 +104,7 @@ export const EventPage: React.FC<EventPageProps> = ({
     { icon: IndianRupee, label: "Entry", value: feeLabel(event) },
     {
       icon: Timer,
-      label: isClosed ? "Registration closed" : "Register by",
+      label: isClosed ? (event.stage === "published" ? "Registration has not opened yet" : "Registration closed") : "Register by",
       value: `${formatDay(event.registrationDeadline)}, ${formatClock(event.registrationDeadline)}`,
       note: isClosed ? undefined : label,
     },
@@ -104,7 +116,7 @@ export const EventPage: React.FC<EventPageProps> = ({
     </button>
   ) : (
     <button type="button" disabled={!canRegister} onClick={() => onTab("register")} className={`${pbtn.primary} w-full`}>
-      {canRegister ? "Register squad" : label}
+      {canRegister ? (canWait ? "Join the waitlist" : "Register squad") : label}
     </button>
   );
   const showBar = tab === "about" || tab === "help";
@@ -123,6 +135,10 @@ export const EventPage: React.FC<EventPageProps> = ({
               {shared ? "Link copied" : "Share"}
             </button>
           </div>
+          {event.bannerUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={event.bannerUrl} alt="" className="mt-3 aspect-[5/2] w-full rounded-3xl object-cover" />
+          )}
           <h1 className="type-display mt-4 text-[2.25rem] [overflow-wrap:anywhere] sm:text-5xl">{event.title}</h1>
           <p className="mt-3 max-w-[56ch] text-base">{event.tagline}</p>
         </div>
@@ -150,6 +166,23 @@ export const EventPage: React.FC<EventPageProps> = ({
         <div className="min-w-0">
           {tab === "about" && (
             <div className="space-y-6">
+              {results && results.length > 0 && (
+                <section aria-label="Results" className="rounded-3xl bg-slate-900 p-5 text-white">
+                  <h2 className="text-xl font-semibold">Results</h2>
+                  <ol className="mt-3 divide-y divide-slate-700">
+                    {results.map((r, i) => (
+                      <li key={i} className="grid grid-cols-[2.25rem_1fr_auto] items-baseline gap-x-2 py-2.5">
+                        <span className={`text-lg font-semibold tabular-nums ${r.rank <= 3 ? "text-amber-400" : ""}`}>{r.rank}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          <span className="font-semibold">{r.teamName}</span>
+                          <span className="block text-sm text-slate-300">{r.projectTitle}, {r.collegeName}</span>
+                        </span>
+                        <span className="tabular-nums">{r.score}<span className="text-sm text-slate-300"> / 100</span></span>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
               <dl className="space-y-4">
                 {facts.map(({ icon: Icon, label: name, value, note }) => (
                   <div key={name} className="grid grid-cols-[1.5rem_1fr] gap-x-3.5">
@@ -167,6 +200,35 @@ export const EventPage: React.FC<EventPageProps> = ({
               {event.description && (
                 <Section title="About">
                   <p className="max-w-[65ch] whitespace-pre-line text-base text-slate-800">{event.description}</p>
+                </Section>
+              )}
+              {Boolean(event.tracks?.length) && (
+                <Section title="Tracks">
+                  <ul className="flex flex-wrap gap-2">
+                    {event.tracks!.map((t) => <li key={t.id} className="rounded-xl border border-slate-300 px-3 py-1.5 text-base">{t.name}</li>)}
+                  </ul>
+                </Section>
+              )}
+              {Boolean(event.schedule?.length) && (
+                <Section title="Schedule">
+                  <ol className="divide-y divide-slate-200">
+                    {event.schedule!.map((s, i) => (
+                      <li key={i} className="grid gap-x-4 py-2.5 text-base sm:grid-cols-[13rem_1fr]">
+                        <span className="text-sm text-slate-600 tabular-nums sm:pt-0.5">{formatDay(s.at)}, {formatClock(s.at)}</span>
+                        <span>
+                          <span className="font-semibold">{s.title}</span>
+                          {s.place && <span className="block text-sm text-slate-600">{s.place}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </Section>
+              )}
+              {sponsors.length > 0 && (
+                <Section title="Sponsors">
+                  <ul className="flex flex-wrap gap-x-6 gap-y-2 text-base font-semibold">
+                    {sponsors.map((name) => <li key={name}>{name}</li>)}
+                  </ul>
                 </Section>
               )}
               {(prizes.length > 0 || event.prizes.pool) && (
@@ -192,6 +254,18 @@ export const EventPage: React.FC<EventPageProps> = ({
                   </ul>
                 </Section>
               )}
+              {Boolean(event.faq?.length) && (
+                <Section title="Questions">
+                  <div className="divide-y divide-slate-200">
+                    {event.faq!.map((f, i) => (
+                      <details key={i} className="py-1">
+                        <summary className="min-h-11 cursor-pointer py-2.5 text-base font-semibold">{f.question}</summary>
+                        <p className="max-w-[65ch] whitespace-pre-line pb-3 text-base text-slate-800">{f.answer}</p>
+                      </details>
+                    ))}
+                  </div>
+                </Section>
+              )}
               {phases.length > 0 && (
                 <Section title="What you hand in">
                   <ul className="divide-y divide-slate-200">
@@ -208,7 +282,7 @@ export const EventPage: React.FC<EventPageProps> = ({
           )}
           {/* Kept in the page, so a half-filled form survives a look at the details. */}
           <div hidden={tab !== "register"}>
-            <RegisterPanel event={event} squads={squads} onRegistered={onRegistered} onShowPass={onShowPass} />
+            <RegisterPanel event={event} squads={squads} onRegistered={onRegistered} onShowPass={onShowPass} onJoin={onJoin} />
           </div>
           <div hidden={tab !== "submit"}>
             <SubmitPanel
@@ -245,7 +319,7 @@ export const EventPage: React.FC<EventPageProps> = ({
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:hidden print:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-4">
             <p className="min-w-0 shrink-0 text-sm leading-snug">
-              <span className="block text-base font-semibold">{squad ? "Registered" : feeLabel(event)}</span>
+              <span className="block text-base font-semibold">{squad ? (isAdmitted(squad) ? "Registered" : ADMISSION_LABELS[admissionOf(squad)]) : feeLabel(event)}</span>
               <span className="block max-w-[9rem] truncate text-slate-600">{squad ? squad.teamName : label}</span>
             </p>
             <div className="flex-1">{action}</div>

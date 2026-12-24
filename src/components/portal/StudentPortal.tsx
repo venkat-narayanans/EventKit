@@ -10,11 +10,13 @@ import {
   getMyTeams,
   useStore,
 } from "@/lib/store";
+import { ADMISSION_LABELS, admissionOf, isAdmitted } from "@/lib/eventStage";
 import { pushAppUrl, type EventTab, type PortalTab } from "@/lib/navigation";
 import { FROM_HOME } from "@/lib/portalScope";
 import type { RegisteredTeam } from "@/types";
 import { EventPage } from "./EventPage";
 import { EventTicket, eventState } from "./EventTicket";
+import { JoinSheet } from "./JoinSheet";
 import { InstallCard, InstallSheet, useInstallApp } from "./InstallApp";
 import { ParticipantAuthModal } from "./ParticipantAuthModal";
 import { PayPanel } from "./PayPanel";
@@ -67,6 +69,10 @@ export const StudentPortal: React.FC = () => {
   const [passTeam, setPassTeam] = useState<RegisteredTeam | null>(null);
   const [lostCode, setLostCode] = useState(false);
   const app = useInstallApp();
+  // The code of an invite link, or "" to type one. Null while nobody is joining.
+  const [join, setJoin] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("join")?.slice(0, 40) || null
+  );
 
   // Never the whole roster: an organizer's data may be on this device too.
   const teams = useMemo(
@@ -176,6 +182,20 @@ export const StudentPortal: React.FC = () => {
           onClose={() => setPassTeam(null)}
         />
       )}
+      {join !== null && sheet === null && (
+        <JoinSheet
+          code={join}
+          onClose={() => {
+            setJoin(null);
+            if (currentEvent) goEventTab(place.eventTab);
+          }}
+          onSignIn={() => setSheet("login")}
+          onJoined={(eventId) => {
+            setJoin(null);
+            go({ eventId, tab: "register" });
+          }}
+        />
+      )}
       {sheet === "scan" && <ScanSheet onClose={() => setSheet(null)} />}
       {(sheet === "login" || sheet === "signup") && (
         <ParticipantAuthModal isOpen onClose={() => setSheet(null)} defaultTab={sheet} />
@@ -201,6 +221,7 @@ export const StudentPortal: React.FC = () => {
           onTab={goEventTab}
           onBack={() => go({})}
           onSignIn={() => setSheet("login")}
+          onJoin={() => setJoin("")}
           onRegistered={(id) => {
             pushAppUrl({ view: "portal", eventId: currentEvent.id, tab: "register", passTicketId: id }, true);
             setPlace(readLocation());
@@ -389,7 +410,8 @@ export const StudentPortal: React.FC = () => {
                           <span className="block truncate text-sm text-slate-600">
                             {ev ? `${t.teamName}, ${formatDay(ev.startDate)}` : t.ticketId}
                           </span>
-                          {t.paymentStatus === "pending" && <span className="text-sm font-semibold text-amber-700">Payment pending</span>}
+                          {!isAdmitted(t) && <span className="text-sm font-semibold text-amber-700">{ADMISSION_LABELS[admissionOf(t)]}</span>}
+                          {isAdmitted(t) && t.paymentStatus === "pending" && <span className="text-sm font-semibold text-amber-700">Payment pending</span>}
                         </span>
                       </button>
                     );

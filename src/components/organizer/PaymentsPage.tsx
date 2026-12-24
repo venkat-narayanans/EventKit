@@ -8,6 +8,7 @@ import { DEFAULT_GATEWAY, GATEWAYS } from "@/lib/gateways/info";
 import { pushAppUrl } from "@/lib/navigation";
 import { useStore } from "@/lib/store";
 import { formatRupees, squadPrice } from "@/lib/teamFee";
+import { RefundsPanel } from "./RefundsPanel";
 import { StatementCheck } from "./StatementCheck";
 import { usePayees } from "./usePayees";
 import { btn, field, PageHeader } from "./ui";
@@ -292,6 +293,8 @@ export const PaymentsPage: React.FC = () => {
           </div>
         </section>
       </div>
+
+      <RefundsPanel />
 
       {(summary.bank || payments.length > 0) && (
         <section className="space-y-3">

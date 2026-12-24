@@ -191,7 +191,8 @@ export function canJudgeAccessTeam(params: {
   }
 
   // If organizer has configured judge assignments for this judge or event, enforce allowlist
-  if (eventAssignments.length > 0) {
+  // A conflict that one judge reported does not turn the list on for everyone else.
+  if (eventAssignments.some((a) => !a.isConflictBlocked)) {
     if (!matchingForTeam) {
       return {
         allowed: false,

@@ -1,7 +1,8 @@
 import type { Event } from "@/types";
 import { callAccounts } from "../accountsDb";
 import { ADMISSION_LABELS, admissionOf, EVENT_STAGES, stageOf } from "../eventStage";
-import { AUDIENCES, deliveryCounts, recipients } from "../messages";
+import { AUDIENCE_LABELS } from "../audiences";
+import { deliveryCounts, recipients } from "../messages";
 import { findMismatches, listPayments, PAYMENT_STATES, type PaymentState } from "../paymentRecords";
 import { maskEmail } from "../serverSecurity";
 import { countPlacesTaken, getServerWorkspace, readWorkspace } from "../serverStore";
@@ -708,7 +709,7 @@ const TABLES: Record<string, TableDef> = {
               cells: {
                 subject: m.subject,
                 event: title(m.eventId),
-                to: AUDIENCES[m.audience],
+                to: AUDIENCE_LABELS[m.audience],
                 state: { scheduled: "Planned", sent: "Sent", cancelled: "Cancelled" }[m.status],
                 people,
                 at: m.sendAt,

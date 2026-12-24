@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { Bar, btn, Count, PageHeader, Ring, Slider, Switch, Tabs } from "./ui";
-import { useStore, getOrganizerEvents } from "@/lib/store";
+import { askServer, useStore, getOrganizerEvents } from "@/lib/store";
+import { Ask } from "./Ask";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, isJudgeOnly } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
 import { calculateWeightedScore } from "@/lib/normalization";
 import { canJudgeAccessTeam, generateRoundRobinAssignments } from "@/lib/judgingAccess";
@@ -23,6 +24,7 @@ export const JudgingRubricsStudio: React.FC = () => {
   const {
     rubrics,
     judgeScores,
+    storedFiles,
     addRubric,
     updateRubric,
     deleteRubric,
@@ -96,6 +98,22 @@ export const JudgingRubricsStudio: React.FC = () => {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState("");
   const [isScoreSaved, setIsScoreSaved] = useState(false);
+  const [privateNotes, setPrivateNotes] = useState("");
+  const [asking, setAsking] = useState(false);
+  const isJudgeAccount = currentUser?.accountRole === "volunteer";
+
+  // Opening a squad shows the marks this judge gave before.
+  const openedTeamId = (accessibleTeams.find((t) => t.id === selectedTeamId) || accessibleTeams[0])?.id;
+  const isMine = (s: (typeof judgeScores)[number]) =>
+    s.judgeId ? s.judgeId === currentUser?.id : s.judgeName.trim().toLowerCase() === (judgeName.trim() || currentUser?.name || "").toLowerCase();
+  const mine = judgeScores.find((s) => s.teamId === openedTeamId && isMine(s));
+  useEffect(() => {
+    setScores(mine?.scores || {});
+    setFeedback(mine?.feedback || "");
+    setPrivateNotes(mine?.privateNotes || "");
+    // Only when another squad or another saved mark is opened, never while typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedTeamId, mine?.id]);
 
   if (!currentEvent) {
     return (
@@ -109,11 +127,21 @@ export const JudgingRubricsStudio: React.FC = () => {
   const totalWeight = eventRubrics.reduce((acc, r) => acc + r.weightPercentage, 0);
   const selectedTeam =
     accessibleTeams.find((t) => t.id === selectedTeamId) || accessibleTeams[0];
-  const teamSubmission = submissions.find((s) => s.teamId === selectedTeam?.id);
+  const teamSubmission = submissions.find((s) => s.teamId === selectedTeam?.id && !s.isDraft);
+  const files = (teamSubmission?.fileIds || []).flatMap((id) => storedFiles.filter((f) => f.id === id));
   const coiEnabled = coiEnabledByEvent[currentEvent.id] ?? true;
   const eventAssignments = judgeAssignments.filter((a) => a.eventId === currentEvent.id);
 
-  const scoredIds = new Set(judgeScores.filter((s) => s.eventId === currentEvent.id).map((s) => s.teamId));
+  const canEditCriteria = canManageEvents || (!isJudgeOnly(currentUser) && hasPermission(currentUser, "judging", stationRole));
+  const eventScores = judgeScores.filter((s) => s.eventId === currentEvent.id);
+  const scoredIds = new Set(eventScores.filter((s) => !isJudgeAccount || isMine(s)).map((s) => s.teamId));
+  const progress = Array.from(new Map(eventAssignments.map((a) => [a.judgeId, a.judgeName]))).map(([id, name]) => {
+    const own = eventAssignments.filter((a) => a.judgeId === id && !a.isConflictBlocked);
+    const done = own.filter((a) =>
+      eventScores.some((s) => s.teamId === a.teamId && (s.judgeId ? s.judgeId === id : s.judgeName.trim().toLowerCase() === name.trim().toLowerCase()))
+    ).length;
+    return { id, name, done, given: own.length };
+  });
   const scoredCount = accessibleTeams.filter((t) => scoredIds.has(t.id)).length;
 
   // Compute live weighted score via shared normalization helper
@@ -202,6 +230,7 @@ export const JudgingRubricsStudio: React.FC = () => {
       judgeName: judgeName.trim() || currentUser?.name || "Jury Panel",
       scores: finalScores,
       feedback,
+      ...(isJudgeAccount && privateNotes.trim() ? { privateNotes: privateNotes.trim() } : {}),
     });
 
     setIsScoreSaved(true);
@@ -212,8 +241,6 @@ export const JudgingRubricsStudio: React.FC = () => {
       const nextTeam = accessibleTeams[(idx + 1) % accessibleTeams.length];
       if (nextTeam) {
         setSelectedTeamId(nextTeam.id);
-        setScores({});
-        setFeedback("");
       }
     }
   };
@@ -225,7 +252,17 @@ export const JudgingRubricsStudio: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Judging" text={`Set the criteria and score the squads in ${currentEvent?.title}.`}>
+      {asking && selectedTeam && (
+        <Ask
+          title={`Step back from ${selectedTeam.teamName}?`}
+          text="The squad disappears from your list, and a mark you gave it is deleted. The organiser sees your reason."
+          button="I cannot judge it"
+          reason="Reason, such as: my student is in this squad"
+          run={(reason) => askServer({ action: "declareConflict", teamId: selectedTeam.id, reason })}
+          onClose={() => setAsking(false)}
+        />
+      )}
+      <PageHeader title="Judging" text={canEditCriteria ? `Set the criteria and score the squads in ${currentEvent.title}.` : `Score the squads in ${currentEvent.title}. Other judges cannot see your marks until the results are final.`}>
         {canManageEvents && (
           <button type="button" onClick={() => setShowAssignmentsPanel((v) => !v)} aria-expanded={showAssignmentsPanel} className={btn.secondary}>
             {showAssignmentsPanel ? "Close judges" : "Assign judges"}
@@ -266,6 +303,17 @@ export const JudgingRubricsStudio: React.FC = () => {
             </div>
           </div>
 
+          {progress.length > 0 && (
+            <ul aria-label="Progress of each judge" className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              {progress.map((p) => (
+                <li key={p.id}>
+                  <span className="flex justify-between gap-2"><span className="truncate font-semibold">{p.name}</span><span className="shrink-0 tabular-nums text-slate-600">{p.done} of {p.given}</span></span>
+                  <Bar part={p.done} whole={p.given} tone="bg-emerald-500" className="mt-1.5 h-1.5" />
+                </li>
+              ))}
+            </ul>
+          )}
+
           {eventAssignments.length === 0 ? (
             <p className="text-sm text-slate-600">
               No judges assigned yet. Choose <strong>Assign judges</strong> to share out the squads.
@@ -292,7 +340,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                       </div>
                       {a.isConflictBlocked && (
                         <div className="text-xs font-semibold text-rose-700">
-                          Same college: {a.conflictReason}
+                          Conflict: {a.conflictReason}
                         </div>
                       )}
                     </div>
@@ -353,8 +401,10 @@ export const JudgingRubricsStudio: React.FC = () => {
                     <span className="text-sm font-semibold text-slate-900">{r.name}</span>
                     <div className="flex items-center gap-2">
                       <span className="text-sm tabular-nums text-slate-700">{r.weightPercentage}%</span>
-                      {eventRubrics.length > 1 && (
+                      {canEditCriteria && eventRubrics.length > 1 && (
                         <button
+                          type="button"
+                          aria-label={`Delete ${r.name}`}
                           onClick={() => deleteRubric(r.id)}
                           className="text-slate-500 hover:text-rose-500 transition p-1"
                         >
@@ -364,7 +414,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                     </div>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">{r.description}</p>
-                  <div>
+                  {canEditCriteria && <div>
                     <Slider
                       min={5}
                       max={60}
@@ -374,13 +424,13 @@ export const JudgingRubricsStudio: React.FC = () => {
                       aria-label={`Weight of ${r.name}`}
                       className="w-full cursor-pointer"
                     />
-                  </div>
+                  </div>}
                 </div>
               ))}
             </div>
 
             {/* Add New Criterion Form */}
-            <form onSubmit={handleAddRubric} className="pt-3 border-t border-slate-100 space-y-3 text-xs">
+            {canEditCriteria && <form onSubmit={handleAddRubric} className="pt-3 border-t border-slate-100 space-y-3 text-xs">
               <h4 className="font-semibold tracking-tight text-sm text-slate-900">Add a criterion</h4>
               <div>
                 <input
@@ -418,7 +468,7 @@ export const JudgingRubricsStudio: React.FC = () => {
               >
                 Add criterion
               </button>
-            </form>
+            </form>}
           </div>
         </div>
 
@@ -492,6 +542,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                   <input
                     type="text"
                     required
+                    readOnly={isJudgeAccount}
                     placeholder="Dr. K. Ramanathan"
                     value={judgeName}
                     onChange={(e) => setJudgeName(e.target.value)}
@@ -511,7 +562,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                     <div className="text-slate-600 text-xs space-y-1">
                       <div><span className="text-slate-900 font-medium">{teamSubmission.problemStatement}</span></div>
                       <div className="flex flex-wrap items-center gap-3 pt-1">
-                        <a
+                        {teamSubmission.githubRepoUrl && <a
                           href={teamSubmission.githubRepoUrl}
                           target="_blank"
                           rel="noreferrer"
@@ -519,7 +570,10 @@ export const JudgingRubricsStudio: React.FC = () => {
                         >
                           <Github className="h-3.5 w-3.5" />
                           <span>Code</span>
-                        </a>
+                        </a>}
+                        {[["Slides", teamSubmission.presentationDeckUrl], ["Video", teamSubmission.videoUrl], ...files.map((f) => [f.name, `/api/files?id=${encodeURIComponent(f.id)}`])].map(
+                          ([name, url]) => url && <a key={url} href={url} target="_blank" rel="noreferrer" className="font-medium text-blue-600 hover:underline">{name}</a>
+                        )}
                         {teamSubmission.liveDemoUrl && (
                           <a
                             href={teamSubmission.liveDemoUrl}
@@ -536,12 +590,20 @@ export const JudgingRubricsStudio: React.FC = () => {
                   ) : (
                     <div className="text-slate-500 text-xs">No project handed in yet.</div>
                   )}
+                  {isJudgeAccount && (
+                    <button type="button" onClick={() => setAsking(true)} className="min-h-9 text-sm font-semibold text-slate-700 underline underline-offset-4">
+                      I cannot judge this squad
+                    </button>
+                  )}
                 </div>
               )}
 
               {/* Rubric Sliders with Large Touch Targets */}
               <div className="divide-y divide-slate-200 border-y border-slate-200">
-                {eventRubrics.length === 0 && (
+                {eventRubrics.length === 0 && !canEditCriteria && (
+                  <p className="py-4 text-sm text-slate-600">The organiser has not set the criteria yet.</p>
+                )}
+                {eventRubrics.length === 0 && canEditCriteria && (
                   <div className="rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-4 text-center space-y-2">
                     <p className="text-xs text-slate-600">
                       No criteria yet for {currentEvent.title}.
@@ -617,8 +679,9 @@ export const JudgingRubricsStudio: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-slate-700 font-medium">Notes</label>
+                <label htmlFor="judge-feedback" className="text-slate-700 font-medium">Note for the organiser and the squad</label>
                 <textarea
+                  id="judge-feedback"
                   rows={2}
                   placeholder="Works well, but the demo ran over time."
                   value={feedback}
@@ -626,6 +689,20 @@ export const JudgingRubricsStudio: React.FC = () => {
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"
                 />
               </div>
+
+              {isJudgeAccount && (
+                <div>
+                  <label htmlFor="judge-private" className="text-slate-700 font-medium">Private note, only you can read it</label>
+                  <textarea
+                    id="judge-private"
+                    rows={2}
+                    maxLength={2000}
+                    value={privateNotes}
+                    onChange={(e) => setPrivateNotes(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button

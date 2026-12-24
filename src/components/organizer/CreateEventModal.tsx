@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { Event, EventCategory, EventPhase } from "@/types";
 import { MAX_FEE_RUPEES, ONLINE_CHARGE_PERCENT, paysOnline, squadPrice } from "@/lib/teamFee";
+import { EventExtras, extrasOf } from "./EventExtras";
 import { usePayees } from "./usePayees";
 import { X, Sparkles, Pencil, Plus, Trash2 } from "lucide-react";
 
@@ -65,9 +66,11 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [prizeThird, setPrizeThird] = useState("Bronze Trophy");
   const [rulesText, setRulesText] = useState(DEFAULT_RULES.join("\n"));
   const [phases, setPhases] = useState<EventPhase[]>([]);
+  const [extras, setExtras] = useState(() => extrasOf());
 
   useEffect(() => {
     if (!isOpen) return;
+    setExtras(extrasOf(editingEvent));
 
     if (editingEvent) {
       setTitle(editingEvent.title);
@@ -128,6 +131,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       .filter((r) => r.length > 0);
 
     const payload = {
+      ...extras,
+      onlineLink: extras.onlineLink.trim(),
       title: title.trim(),
       category,
       tagline: tagline.trim() || "National college technical competition",
@@ -211,6 +216,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition"
           >
@@ -324,8 +331,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <label className="font-semibold text-slate-700">Most squads</label>
               <input
                 type="number"
-                min={5}
-                max={500}
+                min={1}
+                max={2000}
                 value={maxTeams}
                 onChange={(e) => setMaxTeams(Number(e.target.value))}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -495,6 +502,8 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
             />
           </div>
+
+          <EventExtras value={extras} startDate={startDate} onChange={setExtras} />
 
           {/* Organizer-Configured Submission Phases */}
           <div className="rounded-2xl border border-slate-200 bg-blue-50/40 p-4 space-y-3">

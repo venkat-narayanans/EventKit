@@ -6,8 +6,10 @@ import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { EventPhasesEditor } from "./EventPhasesEditor";
 
+const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
 export const SubmissionsManager: React.FC = () => {
-  const { submissions, submitMilestone, teams, selectedEventId, events, currentUser } = useStore();
+  const { submissions, storedFiles, submitMilestone, teams, selectedEventId, events, currentUser } = useStore();
   const myEvents = getOrganizerEvents(events, currentUser);
 
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
@@ -276,7 +278,24 @@ export const SubmissionsManager: React.FC = () => {
                       <p className="text-sm text-slate-600">
                         {sub.teamName}, phase {sub.phase}
                         {sub.phaseTitle && `, ${sub.phaseTitle}`}
+                        {currentEvent.tracks?.some((t) => t.id === sub.trackId) && `, ${currentEvent.tracks.find((t) => t.id === sub.trackId)!.name}`}
                       </p>
+                      <p className="text-sm text-slate-600">
+                        Handed in {when(sub.submittedAt)}
+                        {Boolean(sub.versions?.length) && `, version ${sub.versions!.length + 1}`}
+                      </p>
+                      {Boolean(sub.versions?.length) && (
+                        <details className="text-sm text-slate-600">
+                          <summary className="min-h-8 cursor-pointer font-semibold text-blue-700">Earlier versions</summary>
+                          <ul className="mt-1 space-y-1">
+                            {sub.versions!.map((v) => (
+                              <li key={v.savedAt} className="[overflow-wrap:anywhere]">
+                                {when(v.savedAt)}: {v.problemStatement}. {[v.githubRepoUrl, v.liveDemoUrl, v.presentationDeckUrl, v.videoUrl].filter(Boolean).join(", ")}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                       {sub.submissionNotes && <p className="mt-1 max-w-[65ch] text-sm text-slate-600">{sub.submissionNotes}</p>}
                       {sub.techStack.some(Boolean) && (
                         <ul aria-label="Built with" className="mt-2.5 flex flex-wrap gap-1.5">
@@ -298,6 +317,16 @@ export const SubmissionsManager: React.FC = () => {
                         Slides
                       </a>
                     )}
+                    {sub.videoUrl && (
+                      <a href={sub.videoUrl} target="_blank" rel="noopener noreferrer" className={link}>
+                        Video
+                      </a>
+                    )}
+                    {(sub.fileIds || []).map((id) => (
+                      <a key={id} href={`/api/files?id=${encodeURIComponent(id)}`} className={link}>
+                        {storedFiles.find((f) => f.id === id)?.name || "File"}
+                      </a>
+                    ))}
                     {sub.githubRepoUrl ? (
                       <>
                         <a href={sub.githubRepoUrl} target="_blank" rel="noopener noreferrer" className={link}>

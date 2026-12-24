@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, readSessions, resolveActor, type RequestSessions } from "@/lib/apiSession";
+import { sendDueMail } from "@/lib/background";
+import { canSendNow } from "@/lib/mail";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import { auditSecurityEvent } from "@/lib/serverSecurity";
 import {
@@ -52,8 +54,9 @@ export async function GET(request: Request) {
           { status: 401, headers: NO_STORE }
         );
       }
+      sendDueMail();
       return NextResponse.json(
-        { ok: true, scope: "organizer", ...snapshot },
+        { ok: true, scope: "organizer", ...snapshot, emailsOn: await canSendNow() },
         { headers: NO_STORE }
       );
     }
@@ -126,6 +129,7 @@ export async function POST(request: Request) {
       const { recheck } = result;
       result = (await runWorkspaceTransaction(recheck)) || result;
     }
+    sendDueMail();
     return NextResponse.json(result.body, { status: result.status, headers: NO_STORE });
   } catch (error) {
     return errorResponse(error, "Malformed JSON body.");

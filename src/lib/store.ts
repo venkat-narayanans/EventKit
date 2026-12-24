@@ -25,6 +25,11 @@ import {
   TeamJoinRequest,
   SponsorBounty,
   EventAlert,
+  Coupon,
+  PublicResult,
+  Refund,
+  ResultChange,
+  StoredFile,
   OpenTeamSummary,
   PortalOrg,
   StandingRow,
@@ -70,6 +75,7 @@ import {
   isValidEmail,
 } from "./security";
 import { newId, newTicketId } from "./ids";
+import type { SentMessage } from "./serverStore";
 import { getPortalRequest, loadPortalOrg, savePortalOrg, setManifestOrg } from "./portalScope";
 import { buildEventStandings } from "./standings";
 import { judgeScoreKey, submissionKey } from "./workspaceRecords";
@@ -251,16 +257,63 @@ async function drainQueue(): Promise<number> {
   }
 }
 
+/**
+ * For steps that need the server's answer at once, such as joining a squad or publishing
+ * results. Unlike syncToServer it is not kept for later when the device is offline.
+ */
+export async function askServer(
+  payload: Record<string, unknown> & { action: string },
+  asStudent = false
+): Promise<{ ok: boolean; error?: string; [key: string]: unknown }> {
+  const offline = { ok: false, error: "You are offline. Connect to the internet and try again." };
+  if (isOffline()) return offline;
+  // What was changed on this device before must reach the server first.
+  if (canSyncWithServer()) await useStore.getState().syncOfflineWorkspaceOps();
+  let answer: { ok: boolean; error?: string };
+  try {
+    const res = await fetch("/api/workspace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, ...(asStudent ? { asStudent: true } : {}) }),
+    });
+    const body = await res.json().catch(() => null);
+    answer = res.ok && body?.ok ? body : { ok: false, error: body?.error || "The server did not answer. Please try again." };
+  } catch {
+    return offline;
+  }
+  if (asStudent) await fetchStudentWorkspaceFromServer();
+  else await fetchOrganizerWorkspaceFromServer(useStore.getState().currentUser?.id);
+  return answer;
+}
+
 function endServerSession(): void {
   if (!canSyncWithServer()) return;
   void fetch("/api/auth/session", { method: "DELETE", keepalive: true }).catch(() => {});
 }
 
-/** Public copies of events have no owner. Keep what this device knows about its own. */
+/** Public copies of events leave some things out. Keep what this device knows about its own. */
 function withLocalOwner(incoming: Event[], local: Event[]): Event[] {
-  const owners = new Map(local.map((e) => [e.id, e.ownerId]));
-  return incoming.map((e) => ({ ...e, ownerId: owners.get(e.id) }));
+  const known = new Map(local.map((e) => [e.id, e]));
+  return incoming.map((e) => {
+    const own = known.get(e.id);
+    return {
+      ...e,
+      ownerId: own?.ownerId,
+      onlineLink: e.onlineLink ?? own?.onlineLink,
+      ...(own?.certificateSeed ? { certificateSeed: own.certificateSeed } : {}),
+    };
+  });
 }
+
+/** Results that were taken back must disappear here too. */
+const withResults = (
+  known: Record<string, PublicResult[]>,
+  covered: Set<string>,
+  fresh: Record<string, PublicResult[]>
+): Record<string, PublicResult[]> => ({
+  ...Object.fromEntries(Object.entries(known).filter(([id]) => !covered.has(id))),
+  ...fresh,
+});
 
 type ServerWorkspaceData = Parameters<FestraStore["mergeServerWorkspace"]>[0];
 
@@ -394,6 +447,7 @@ export async function fetchPortalEventsFromServer(): Promise<boolean> {
       events?: Event[];
       sponsorBounties?: SponsorBounty[];
       eventAlerts?: EventAlert[];
+      results?: Record<string, PublicResult[]>;
     };
     if (data?.ok && !data.org) {
       useStore.setState({ portalStatus: "missing" });
@@ -408,6 +462,7 @@ export async function fetchPortalEventsFromServer(): Promise<boolean> {
           events: data.events,
           sponsorBounties: data.sponsorBounties,
           eventAlerts: data.eventAlerts,
+          results: data.results,
         },
         "portal"
       );
@@ -649,6 +704,7 @@ interface FestraStore {
     | "sponsors"
     | "volunteers"
     | "payments"
+    | "messages"
     | "account";
   setActiveSection: (section: FestraStore["activeSection"]) => void;
 
@@ -685,6 +741,18 @@ interface FestraStore {
   submitScore: (score: Omit<JudgeScore, "id" | "evaluatedAt" | "totalRaw">) => void;
 
   // Leaderboard Finalization
+  /** Copies of what only the server decides. Never changed on this device, never saved on it. */
+  coupons: Coupon[];
+  refunds: Refund[];
+  storedFiles: StoredFile[];
+  messages: SentMessage[];
+  resultChanges: ResultChange[];
+  emailsOn: boolean;
+  /** Published results by event. */
+  results: Record<string, PublicResult[]>;
+  /** Takes a squad off this device, after the student left it. */
+  forgetTeam: (teamId: string) => void;
+
   finalizedLeaderboards: Record<string, boolean>;
   toggleFinalizeLeaderboard: (eventId: string, finalized: boolean) => void;
 
@@ -822,6 +890,13 @@ interface FestraStore {
       sponsorBounties?: SponsorBounty[];
       eventAlerts?: EventAlert[];
       volunteers?: Array<Omit<OrganizerAccount, "password">>;
+      coupons?: Coupon[];
+      refunds?: Refund[];
+      storedFiles?: StoredFile[];
+      messages?: SentMessage[];
+      resultChanges?: ResultChange[];
+      emailsOn?: boolean;
+      results?: Record<string, PublicResult[]>;
     },
     mode: "portal" | "organizer"
   ) => void;
@@ -834,6 +909,8 @@ interface FestraStore {
     openTeams?: OpenTeamSummary[];
     events?: Event[];
     eventAlerts?: EventAlert[];
+    storedFiles?: StoredFile[];
+    results?: Record<string, PublicResult[]>;
   }) => void;
 }
 
@@ -1355,7 +1432,7 @@ export const useStore = create<FestraStore>()(
           set((state) => ({
             teams: state.teams.map((t) =>
               t.id === teamId
-                ? { ...t, ticketId: saved.ticketId, paymentStatus: saved.paymentStatus }
+                ? { ...t, ticketId: saved.ticketId, paymentStatus: saved.paymentStatus, admission: saved.admission, discount: saved.discount }
                 : t
             ),
           }));
@@ -1468,7 +1545,8 @@ export const useStore = create<FestraStore>()(
           submissions: [
             newSub,
             ...state.submissions.filter((s) => {
-              if (s.teamId !== subData.teamId) return true;
+              // A draft lies next to work that was handed in. Handing in replaces both.
+              if (s.teamId !== subData.teamId || (subData.isDraft && !s.isDraft)) return true;
               if (subData.phaseId && s.phaseId) {
                 return s.phaseId !== subData.phaseId;
               }
@@ -1555,6 +1633,19 @@ export const useStore = create<FestraStore>()(
         }));
         syncToServer({ action: "submitJudgeScore", judgeScore: newScore });
       },
+
+      coupons: [],
+      refunds: [],
+      storedFiles: [],
+      messages: [],
+      resultChanges: [],
+      emailsOn: false,
+      results: {},
+      forgetTeam: (teamId) =>
+        set((state) => ({
+          teams: state.teams.filter((t) => t.id !== teamId),
+          studentTeamIds: state.studentTeamIds.filter((id) => id !== teamId),
+        })),
 
       finalizedLeaderboards: {},
       frozenLeaderboardSnapshots: {},
@@ -2319,6 +2410,7 @@ export const useStore = create<FestraStore>()(
                     ),
                   }
                 : {}),
+              ...(data.results ? { results: withResults(state.results, covered, data.results) } : {}),
               ...(Array.isArray(data.sponsorBounties)
                 ? {
                     sponsorBounties: [
@@ -2445,6 +2537,12 @@ export const useStore = create<FestraStore>()(
               "finalizeLeaderboard"
             ),
             ...(Array.isArray(data.volunteers) ? { volunteers: data.volunteers } : {}),
+            coupons: data.coupons || [],
+            refunds: data.refunds || [],
+            messages: data.messages || [],
+            resultChanges: data.resultChanges || [],
+            emailsOn: Boolean(data.emailsOn),
+            ...(data.storedFiles ? { storedFiles: data.storedFiles } : {}),
           };
         });
       },
@@ -2498,6 +2596,8 @@ export const useStore = create<FestraStore>()(
                 )
               : state.matchmakingProfiles,
             openTeams: data.openTeams || state.openTeams,
+            ...(data.storedFiles ? { storedFiles: data.storedFiles } : {}),
+            ...(data.results ? { results: withResults(state.results, covered, data.results) } : {}),
           };
         });
       },

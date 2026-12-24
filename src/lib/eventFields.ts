@@ -12,6 +12,13 @@ const list = <T>(value: unknown, max: number): Array<Partial<T>> =>
 const cleanId = (value: unknown, fallback: string) =>
   typeof value === "string" && /^[\w-]{1,60}$/.test(value) ? value : fallback;
 
+const COVER_URL = "/api/files?cover=";
+/** Pictures are loaded once and kept by the browser. Lists carry only this address. */
+export const withCoverUrl = (event: Event): Event =>
+  event.bannerUrl
+    ? { ...event, bannerUrl: `${COVER_URL}${encodeURIComponent(event.id)}&v=${event.bannerUrl.length}-${(event.updatedAt || "").replace(/\D/g, "")}` }
+    : event;
+
 /**
  * What an organiser may save about an event. Fields that belong to the site's admins, or that
  * the server works out, always come from the stored copy.
@@ -34,7 +41,8 @@ export function cleanEvent(event: Event, existing?: Event): Event {
   if ("bannerUrl" in event) {
     const cover = typeof event.bannerUrl === "string" ? event.bannerUrl.trim() : "";
     const isPicture = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(cover) && cover.length < 300_000;
-    extra.bannerUrl = isPicture ? cover : undefined;
+    // The screens get an address instead of the picture. It means: keep what is stored.
+    extra.bannerUrl = isPicture ? cover : cover.startsWith(COVER_URL) ? existing?.bannerUrl : undefined;
   }
   if ("tracks" in event) {
     extra.tracks = list<{ id: string; name: string }>(event.tracks, 20)

@@ -504,7 +504,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(screen.getAllByText(/Nexus Protocol/i).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Make results final" }));
-    expect(screen.getByText("Results are final")).toBeTruthy();
+    expect(screen.getByText("Results are final, students cannot see them yet")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make winner certificates" })).toBeTruthy();
   });
 
@@ -560,17 +560,13 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     };
     vi.stubGlobal("fetch", async () => Response.json(registry.body, { status: registry.status }));
     const record = {
-      id: "c-1",
-      eventId: createdEventId,
-      eventTitle: "Campus Hackathon",
-      batchType: "participation",
-      recipientName: "Priya Nair",
-      teamName: "Solaris Squad",
-      collegeName: "IIT Madras",
-      awardRole: "Participant",
       certificateCode: "FST-VER-1001",
-      verificationHash: "abc12345hash",
-      issueDate: "2026-12-17",
+      name: "Priya Nair",
+      event: "Campus Hackathon",
+      role: "Participant",
+      date: "2026-12-17",
+      type: "participation",
+      isRevoked: false,
     };
 
     render(<VerifyCertificateClient code="FST-VER-1001" />);
@@ -592,13 +588,11 @@ describe("UI Components Render & Runtime Regression Suite", () => {
       ok: true,
       certificate: {
         ...record,
-        revokedAt: "2026-12-18T10:00:00Z",
-        revocationReason: "Withdrawn by committee",
+        isRevoked: true,
       },
     };
     render(<VerifyCertificateClient code="FST-VER-1001" />);
     expect(await screen.findByRole("heading", { name: /certificate was withdrawn/i })).toBeTruthy();
-    expect(screen.getByText(/Withdrawn by committee/i)).toBeTruthy();
     cleanup();
     vi.unstubAllGlobals();
 

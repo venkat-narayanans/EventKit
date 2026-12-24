@@ -147,6 +147,8 @@ export interface WorkspaceActionBody {
   couponCode?: string;
   coupon?: Partial<Coupon> & { eventId: string };
   refundId?: string;
+  message?: { eventId?: string; audience?: string; subject?: string; body?: string; sendAt?: string };
+  messageId?: string;
   reference?: string;
 }
 

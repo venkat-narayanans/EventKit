@@ -11,6 +11,7 @@ import type {
 import { isAdmitted, isEventStage, isTeamLocked, whyClosed } from "./eventStage";
 import { parseEventTime } from "./eventTime";
 import { newId, newInviteCode } from "./ids";
+import { isAudience, recipients, releaseDueMessages, saveMessage } from "./messages";
 import { getWorkspaceOwnerId } from "./permissions";
 import { isValidEmail, stripControlChars } from "./security";
 import { countPlacesTaken, getServerWorkspace, isOwnerApproved, participantOwnsTeam, saveState } from "./serverStore";
@@ -317,6 +318,22 @@ export function decideRegistration(teamId: string, decision: unknown): ActionRes
   };
 }
 
+const MESSAGES_PER_DAY = 20;
+
+function readMessage(body: WorkspaceActionBody, actor: WorkspaceActor, staff: (eventId?: string) => ActionResult | null) {
+  const input = body.message;
+  const denied = staff(input?.eventId);
+  if (denied) return { error: denied };
+  const event = getServerWorkspace().events.find((e) => e.id === input?.eventId)!;
+  if (!actor.organizer || !isOwnerApproved(event.ownerId)) return { error: refuse(403, "You can send messages once your account is approved.") };
+  if (!isEmailConnected()) return { error: refuse(409, "Emails are not switched on for this site yet. Use an in-app alert for now.") };
+  const subject = text(input?.subject, 150);
+  const message = longText(input?.body, 5000);
+  if (!subject || !message) return { error: refuse(400, "Write a subject and a message.") };
+  if (!isAudience(input?.audience)) return { error: refuse(400, "Choose who gets this message.") };
+  return { event, audience: input.audience, subject, text: message };
+}
+
 type Handler = (body: WorkspaceActionBody, actor: WorkspaceActor, staff: (eventId?: string) => ActionResult | null) => ActionResult;
 
 /** Finds the squad and checks that the caller may change it now. */
@@ -510,6 +527,98 @@ const HANDLERS: Record<string, Handler> = {
     };
     saveState({ ...state, coupons: [coupon, ...state.coupons.filter((c) => c.id !== coupon.id)] });
     return ok({ coupon });
+  },
+
+  /** A judge says that they cannot judge this squad fairly. Only the organiser can undo it. */
+  declareConflict(body, actor, staff) {
+    const team = findTeam(body.teamId);
+    const denied = staff(team?.eventId);
+    if (denied) return denied;
+    const state = getServerWorkspace();
+    const judge = actor.organizer!;
+    if (state.finalizedLeaderboards[team!.eventId]) return refuse(409, "The results are final.");
+    const isOwn = (a: { teamId: string; judgeId: string }) => a.teamId === team!.id && a.judgeId === judge.id;
+    const reason = text(body.reason, 200);
+    if (!reason) return refuse(400, "Write down why you cannot judge this squad.");
+    saveState({
+      ...state,
+      judgeAssignments: [
+        ...state.judgeAssignments.filter((a) => !isOwn(a)),
+        {
+          id: `assign-${team!.eventId}-${judge.id}-${team!.id}`,
+          eventId: team!.eventId,
+          judgeId: judge.id,
+          judgeName: judge.name,
+          judgeEmail: judge.email,
+          judgeInstitution: judge.institution,
+          teamId: team!.id,
+          isConflictBlocked: true,
+          conflictReason: reason,
+          assignedAt: new Date().toISOString(),
+        },
+      ],
+      // A mark given before counts no longer.
+      judgeScores: state.judgeScores.filter((s) => !(s.teamId === team!.id && s.judgeId === judge.id)),
+    });
+    return ok();
+  },
+
+  /** Sends a message to a group now, or at a later time. */
+  sendMessage(body, actor, staff) {
+    const read = readMessage(body, actor, staff);
+    if (read.error) return read.error;
+    const { event, audience, subject, text: message } = read;
+    const now = Date.now();
+    const wanted = body.message?.sendAt ? Date.parse(body.message.sendAt) : now;
+    if (!Number.isFinite(wanted) || wanted > now + 90 * 86_400_000) return refuse(400, "Choose a time within the next 90 days.");
+    const isLater = wanted > now;
+    const people = recipients(event.id, audience).length;
+    if (people === 0 && !isLater) return refuse(409, "Nobody is in this group now.");
+    const ownerId = event.ownerId as string;
+    const today = getServerWorkspace().messages.filter((m) => m.ownerId === ownerId && Date.parse(m.createdAt) > now - 86_400_000);
+    if (today.length >= MESSAGES_PER_DAY) return refuse(429, `You can send at most ${MESSAGES_PER_DAY} messages in one day.`);
+    const saved = saveMessage({
+      ownerId,
+      eventId: event.id,
+      audience,
+      subject,
+      body: message,
+      sendAt: new Date(isLater ? wanted : now).toISOString(),
+      createdBy: actor.organizer?.name || "",
+    });
+    if (!isLater) releaseDueMessages();
+    return ok({ messageId: saved.id, people });
+  },
+
+  /** The same email, only to the person who writes it. */
+  testMessage(body, actor, staff) {
+    const read = readMessage(body, actor, staff);
+    if (read.error) return read.error;
+    queueEmail({
+      kind: "message",
+      to: actor.organizer!.email,
+      subject: `Test: ${read.subject}`,
+      body: read.text,
+      eventId: read.event.id,
+      ownerId: read.event.ownerId,
+    });
+    return ok({ to: actor.organizer!.email });
+  },
+
+  cancelMessage(body, _actor, staff) {
+    const state = getServerWorkspace();
+    const message = state.messages.find((m) => m.id === body.messageId);
+    const denied = staff(message?.eventId);
+    if (denied) return denied;
+    if (message!.status === "cancelled") return ok();
+    if (message!.status !== "scheduled") return refuse(409, "This message was already sent.");
+    saveState({
+      ...state,
+      messages: state.messages.map((m) =>
+        m.id === body.messageId ? { ...m, status: "cancelled" as const, finishedAt: new Date().toISOString() } : m
+      ),
+    });
+    return ok();
   },
 
   markRefundSent(body, actor) {

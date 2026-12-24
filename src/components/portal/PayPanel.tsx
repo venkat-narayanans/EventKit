@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2 } from "lucide-react";
 import { QrMatrix } from "@/components/QrMatrix";
 import { fetchStudentWorkspaceFromServer, useStore } from "@/lib/store";
-import { formatRupees, paysOnline, readUpiReference, upiPaymentLink } from "@/lib/teamFee";
+import { feeOf, formatRupees, paysOnline, readUpiReference, upiPaymentLink } from "@/lib/teamFee";
 import type { CheckoutDetails, UpiDetails } from "@/lib/teamPayments";
 import type { Event, PaymentCheck, RegisteredTeam } from "@/types";
 import { openCheckout } from "./checkout";
@@ -88,7 +88,7 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
   const [copied, setCopied] = useState(false);
   const started = useRef(false);
   const { id: teamId, ticketId } = team;
-  const price = formatRupees(event.ticketPrice * 100);
+  const price = formatRupees(feeOf(team, event) * 100);
 
   const start = async () => {
     setError(null);
@@ -169,7 +169,7 @@ const UpiPay: React.FC<PanelProps> = ({ team, event, startNow }) => {
           </p>
           {check && (
             <p className="mt-2 text-base text-slate-700">
-              {CHECKS[check.result].text(formatRupees(check.receivedPaise || 0), formatRupees((team.feeDue ?? event.ticketPrice) * 100))}
+              {CHECKS[check.result].text(formatRupees(check.receivedPaise || 0), formatRupees((team.feeDue ?? feeOf(team, event)) * 100))}
             </p>
           )}
         </div>
@@ -334,7 +334,7 @@ const OnlinePay: React.FC<PanelProps> = ({ team, event }) => {
     setStep("waiting");
   };
 
-  const price = formatRupees(event.ticketPrice * 100);
+  const price = formatRupees(feeOf(team, event) * 100);
   return (
     <section className={panel}>
       <div>

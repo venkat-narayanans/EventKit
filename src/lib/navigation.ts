@@ -15,6 +15,7 @@ export type OrganizerSection =
   | "sponsors"
   | "volunteers"
   | "payments"
+  | "messages"
   | "account";
 
 const VALID_SECTIONS = new Set<OrganizerSection>([
@@ -29,6 +30,7 @@ const VALID_SECTIONS = new Set<OrganizerSection>([
   "sponsors",
   "volunteers",
   "payments",
+  "messages",
   "account",
 ]);
 

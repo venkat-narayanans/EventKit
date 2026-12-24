@@ -1,6 +1,7 @@
 import React from "react";
 import { MapPin } from "lucide-react";
 import { buildAppUrl } from "@/lib/navigation";
+import { whyClosed } from "@/lib/eventStage";
 import { hasPassed } from "@/lib/eventTime";
 import type { Event } from "@/types";
 import { feeLabel, formatClock } from "./ui";
@@ -8,16 +9,29 @@ import { feeLabel, formatClock } from "./ui";
 export function eventState(event: Event) {
   // 0 means the organiser set no limit.
   const placesLeft = event.maxTeams > 0 ? Math.max(0, event.maxTeams - event.currentTeamsCount) : Infinity;
-  const isOver = hasPassed(event.endDate, event.timezoneOffsetMinutes);
-  const isClosed = isOver || hasPassed(event.registrationDeadline, event.timezoneOffsetMinutes);
+  const isOver =
+    event.stage === "results" || event.stage === "archived" || hasPassed(event.endDate, event.timezoneOffsetMinutes);
+  const isClosed = isOver || whyClosed(event) !== null;
+  const canWait = !isClosed && placesLeft === 0 && Boolean(event.hasWaitlist);
   return {
     placesLeft,
     isOver,
     isClosed,
-    label: isOver
+    /** Full, but more squads may wait for a free place. */
+    canWait,
+    canRegister: !isClosed && (placesLeft > 0 || canWait),
+    label: event.resultsPublishedAt
+      ? "Results are out"
+      : isOver
       ? "Finished"
+      : event.pausedAt
+      ? "Registration paused"
+      : event.stage === "published"
+      ? "Opens soon"
       : isClosed
       ? "Registration closed"
+      : canWait
+      ? "Full, waitlist open"
       : placesLeft === 0
       ? "Full"
       : placesLeft === Infinity

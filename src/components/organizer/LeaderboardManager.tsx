@@ -4,11 +4,12 @@ import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { WorkspaceMotion } from "./WorkspaceMotion";
 import { Bar, btn, Count, Empty, field, PageHeader } from "./ui";
-import { useStore, getOrganizerEvents } from "@/lib/store";
+import { askServer, useStore, getOrganizerEvents } from "@/lib/store";
+import { Ask } from "./Ask";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission, isJudgeOnly } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { buildEventStandings } from "@/lib/standings";
+import { buildEventStandings, TIE_RULE } from "@/lib/standings";
 import {
   Minimize2,
   ChevronRight,
@@ -20,6 +21,8 @@ export const LeaderboardManager: React.FC = () => {
     judgeScores,
     teams,
     submissions,
+    rubrics,
+    resultChanges,
     selectedEventId,
     events,
     setActiveSection,
@@ -32,6 +35,8 @@ export const LeaderboardManager: React.FC = () => {
   const [showNormalized, setShowNormalized] = useState(true);
   const [isRevealMode, setIsRevealMode] = useState(false);
   const [revealedCount, setRevealedCount] = useState(1);
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
+  const [asking, setAsking] = useState<"final" | "reopen" | "publish" | "hide" | null>(null);
 
   const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
@@ -71,7 +76,7 @@ export const LeaderboardManager: React.FC = () => {
   }
 
   // Locked results never change, and always keep the official order.
-  let standings = frozen || buildEventStandings(eventId, { judgeScores, teams, submissions });
+  let standings = frozen || buildEventStandings(eventId, { judgeScores, teams, submissions, rubrics });
   if (!frozen && !showNormalized) {
     standings = [...standings]
       .sort((a, b) => b.avgRaw - a.avgRaw)
@@ -104,6 +109,54 @@ export const LeaderboardManager: React.FC = () => {
     handleConfetti();
   };
 
+  const isPublished = Boolean(currentEvent.resultsPublishedAt);
+  const changes = resultChanges.filter((c) => c.eventId === eventId);
+  const questions = {
+    final: {
+      title: "Make the results final?",
+      text: `Judges can no longer change a mark, and they can see each other's marks from now on. Students still see nothing.`,
+      button: "Make final",
+      run: async () => {
+        handleFinalize();
+        return { ok: true };
+      },
+    },
+    reopen: {
+      title: "Reopen judging?",
+      text: isPublished
+        ? "Students can no longer see the results, and judges can change marks again. This is written down in the history below."
+        : "Judges can change marks again. The final order is worked out new when you make it final.",
+      button: "Reopen judging",
+      run: async () => {
+        toggleFinalizeLeaderboard(eventId, false);
+        return { ok: true };
+      },
+    },
+    publish: {
+      title: "Show the results to everyone?",
+      text: (
+        <>
+          All {standings.length} squads with their place, project and score appear on the event page. Names of judges and their notes stay private. The first places:
+          <span className="mt-2 block font-semibold text-slate-900">
+            {standings.slice(0, 3).map((s) => `${s.rank}. ${s.teamName}`).join(", ")}
+          </span>
+        </>
+      ),
+      button: "Publish results",
+      run: async () => {
+        const answer = await askServer({ action: "publishResults", eventId, published: true });
+        if (answer.ok) handleConfetti();
+        return answer;
+      },
+    },
+    hide: {
+      title: "Take the results back?",
+      text: "Students can no longer see them. People may already have read them, and this is written down in the history below.",
+      button: "Hide results",
+      run: () => askServer({ action: "publishResults", eventId, published: false }),
+    },
+  };
+
   const handleGenerateWinnerCerts = () => {
     handleConfetti();
     generateWinnerCertificatesFromLeaderboard(eventId);
@@ -111,6 +164,7 @@ export const LeaderboardManager: React.FC = () => {
 
   return (
     <div className="space-y-8">
+      {asking && <Ask {...questions[asking]} onClose={() => setAsking(null)} />}
       <PageHeader
         title="Results"
         text={
@@ -153,26 +207,33 @@ export const LeaderboardManager: React.FC = () => {
         <>
           <section className="ws-panel flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="font-semibold">{isFinalized ? "Results are final" : "Finished judging?"}</h2>
+              <h2 className="font-semibold">{isPublished ? "Everyone can see the results" : isFinalized ? "Results are final, students cannot see them yet" : "Finished judging?"}</h2>
               <p className="text-sm text-slate-600">
                 {isFinalized
-                  ? `You can now make certificates for all ${top3MembersTotal} winners.`
+                  ? isPublished
+                    ? `You can make certificates for all ${top3MembersTotal} winners.`
+                    : `Check the list below, then publish it. You can make certificates for all ${top3MembersTotal} winners.`
                   : "Make the results final, then create the winners' certificates."}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               {!isFinalized && canFinalizeLeaderboard && (
-                <button type="button" onClick={handleFinalize} className={btn.brand}>
+                <button type="button" onClick={() => setAsking("final")} className={btn.brand}>
                   Make results final
                 </button>
               )}
               {isFinalized && canFinalizeLeaderboard && (
-                <button type="button" onClick={() => toggleFinalizeLeaderboard(eventId, false)} className={btn.quiet}>
+                <button type="button" onClick={() => setAsking("reopen")} className={btn.quiet}>
                   Reopen judging
                 </button>
               )}
+              {isFinalized && canFinalizeLeaderboard && (
+                <button type="button" onClick={() => setAsking(isPublished ? "hide" : "publish")} className={isPublished ? btn.quiet : btn.brand}>
+                  {isPublished ? "Hide results" : "Publish results"}
+                </button>
+              )}
               {isFinalized && canIssueCerts && (
-                <button type="button" onClick={handleGenerateWinnerCerts} className={btn.brand}>
+                <button type="button" onClick={handleGenerateWinnerCerts} className={btn.secondary}>
                   Make winner certificates
                 </button>
               )}
@@ -248,6 +309,31 @@ export const LeaderboardManager: React.FC = () => {
                         <td className="py-3.5 pr-4">
                           <div className="font-semibold text-slate-900">{st.teamName}</div>
                           <div className="text-slate-600">{st.collegeName}</div>
+                          {st.tieNote && <div className="text-amber-800">{st.tieNote}</div>}
+                          {Boolean(st.parts?.length) && (
+                            <button
+                              type="button" aria-expanded={openTeam === st.teamId}
+                              onClick={() => setOpenTeam(openTeam === st.teamId ? null : st.teamId)}
+                              className="min-h-8 text-sm font-semibold text-blue-700"
+                            >
+                              How this score was made
+                            </button>
+                          )}
+                          {openTeam === st.teamId && (
+                            <div className="mt-1 max-w-md rounded-xl bg-slate-100 p-3 text-sm">
+                              <ul className="space-y-1">
+                                {st.parts!.map((p) => (
+                                  <li key={p.judgeName} className="flex justify-between gap-4 tabular-nums">
+                                    <span>{p.judgeName}</span>
+                                    <span>{p.raw.toFixed(1)}, balanced {p.normalized.toFixed(1)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                              <p className="mt-2 border-t border-slate-300 pt-2">
+                                Average {st.avgRaw.toFixed(1)}, balanced {st.normalized}. Balancing raises the marks of a strict judge and lowers those of a generous one.
+                              </p>
+                            </div>
+                          )}
                         </td>
                         <td className="hidden max-w-[16rem] px-4 text-slate-700 md:table-cell">{st.projectTitle}</td>
                         <td className="hidden max-w-[14rem] px-4 text-slate-600 xl:table-cell">{st.feedback}</td>
@@ -267,6 +353,27 @@ export const LeaderboardManager: React.FC = () => {
               </table>
             </div>
           </WorkspaceMotion>
+          <p className="text-sm text-slate-600">{TIE_RULE}</p>
+          {changes.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold">History</h2>
+              <ul className="ws-panel mt-3 divide-y divide-slate-200 text-sm">
+                {changes.map((c) => (
+                  <li key={c.id} className="px-5 py-3">
+                    <span className="font-semibold">{{ published: "Published", hidden: "Taken back", changed: "Published again after a change" }[c.what]}</span>
+                    <span className="text-slate-600">
+                      {c.by && ` by ${c.by}`}, {new Date(c.at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                    </span>
+                    {c.what === "changed" && (
+                      <span className="block text-slate-600">
+                        Before: {(c.before || []).slice(0, 3).map((r) => `${r.rank}. ${r.teamName}`).join(", ")}. After: {(c.after || []).slice(0, 3).map((r) => `${r.rank}. ${r.teamName}`).join(", ")}.
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
 

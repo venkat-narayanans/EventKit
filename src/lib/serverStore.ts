@@ -58,7 +58,7 @@ import {
   needsPasswordRehash,
   validatePasswordStrength,
 } from "./serverSecurity";
-import { cleanEvent } from "./eventFields";
+import { cleanEvent, withCoverUrl } from "./eventFields";
 import { stageOf } from "./eventStage";
 import { newId, newTicketId } from "./ids";
 import { keyedHash } from "./serverKeys";
@@ -452,7 +452,8 @@ export function getEventOrgId(event: Pick<Event, "id" | "ownerId">): string {
 function toPublicEvents(events: Event[]): Event[] {
   return recalculateEventTeamCounts(events, getServerWorkspace().teams).map((event) => {
     const { ownerId: _ownerId, pauseReason: _reason, ...publicEvent } = event;
-    return { ...publicEvent, orgId: getEventOrgId(event) };
+    // Only squads of the event get the link to an online event, in getStudentWorkspaceSnapshot.
+    return { ...withCoverUrl(publicEvent), onlineLink: undefined, orgId: getEventOrgId(event) };
   });
 }
 
@@ -463,7 +464,7 @@ export function isOwnerApproved(ownerId: string | undefined): boolean {
 }
 
 /** Events that students may find through a poster. */
-const isPublic = (event: Event): boolean => !["draft", "archived"].includes(stageOf(event)) && isOwnerApproved(event.ownerId);
+export const isPublic = (event: Event): boolean => !["draft", "archived"].includes(stageOf(event)) && isOwnerApproved(event.ownerId);
 
 /** The newest alerts of these events, at most 25 each. */
 function getPublicAlerts(eventIds: Set<string>): EventAlert[] {
@@ -554,6 +555,20 @@ export interface OrganizerWorkspaceSnapshot {
   coupons?: Coupon[];
   refunds?: Refund[];
   storedFiles?: StoredFile[];
+  messages?: SentMessage[];
+  resultChanges?: ResultChange[];
+}
+
+/** A message with how many of its emails left, and how many did not. */
+export type SentMessage = EventMessage & { counts: Record<EmailDelivery["status"], number> };
+
+function withCounts(messages: EventMessage[]): SentMessage[] {
+  const counts = new Map(messages.map((m) => [m.id, { waiting: 0, sent: 0, failed: 0, held: 0 }]));
+  for (const d of getServerWorkspace().deliveries) {
+    const own = counts.get(d.messageId || "");
+    if (own) own[d.status] += 1;
+  }
+  return messages.map((m) => ({ ...m, counts: counts.get(m.id)! }));
 }
 
 /** What a judge may know about a squad: enough to score it, and no way to contact or pass as it. */
@@ -627,7 +642,7 @@ export function getOrganizerWorkspaceSnapshot(
   const events = canSee
     ? recalculateEventTeamCounts(state.events, state.teams).filter(
         (e) => e.ownerId === ownerId && (!assigned || assigned.has(e.id))
-      ).map((e) => ({ ...e,
+      ).map((e) => ({ ...withCoverUrl(e),
         orgId: getEventOrgId(e),
         ...(canMakeCertificates ? { certificateSeed: keyedHash("certificates", e.id).slice(0, 32) } : {}),
         ...(isOwnerApproved(e.ownerId) ? {} : { isHidden: true }),
@@ -693,7 +708,9 @@ export function getOrganizerWorkspaceSnapshot(
     sponsorBounties: inScope(state.sponsorBounties),
     eventAlerts: inScope(state.eventAlerts),
     ...(canReadSubmissions ? { storedFiles: inScope(state.storedFiles) } : {}),
-    ...(may("manage_events") ? { coupons: inScope(state.coupons) } : {}),
+    ...(may("manage_events")
+      ? { coupons: inScope(state.coupons), messages: withCounts(inScope(state.messages)), resultChanges: inScope(state.resultChanges) }
+      : {}),
     ...(caller && !isVolunteer
       ? { volunteers: listServerVolunteers(caller.id), refunds: state.refunds.filter((r) => r.ownerId === caller.id) }
       : {}),
@@ -765,7 +782,10 @@ export function getStudentWorkspaceSnapshot(
   return {
     // Who confirmed a payment is only for the organiser.
     teams: teams.map(({ paymentConfirmed: _by, ...t }) => t),
-    events: toPublicEvents(state.events.filter((e) => squadEventIds.has(e.id))),
+    events: toPublicEvents(state.events.filter((e) => squadEventIds.has(e.id))).map((e) => ({
+      ...e,
+      onlineLink: teams.some((t) => t.eventId === e.id && mayEnter(t)) ? state.events.find((x) => x.id === e.id)?.onlineLink : undefined,
+    })),
     eventAlerts: getPublicAlerts(squadEventIds),
     results: getPublicResults(state.events.filter((e) => squadEventIds.has(e.id))),
     storedFiles: state.storedFiles.filter((f) => teamIds.has(f.teamId)),
