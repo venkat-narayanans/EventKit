@@ -129,7 +129,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
         filename: `${matchedCert.recipient.certificateCode}_${matchedCert.recipient.name.replace(/\s+/g, "_")}.png`,
         dataUrl,
         mimeType: "image/png",
-        shareTitle: `${matchedCert.recipient.name} — Verified FESTRA Certificate`,
+        shareTitle: `${matchedCert.recipient.name} — Verified Feztra Certificate`,
       });
     } finally {
       setIsDownloading(false);
@@ -147,7 +147,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
       filename: `${matchedCert.recipient.certificateCode}.svg`,
       textContent: svg,
       mimeType: "image/svg+xml;charset=utf-8",
-      shareTitle: `${matchedCert.recipient.name} — Verified FESTRA Certificate (SVG)`,
+      shareTitle: `${matchedCert.recipient.name} — Verified Feztra Certificate (SVG)`,
     });
   };
 
@@ -193,7 +193,7 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Festra</span>
+            <span>Back to Feztra</span>
           </Link>
         </div>
 
@@ -364,14 +364,14 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
               {rawCode === "LOOKUP"
                 ? "Type the number printed on the certificate, for example FST-2026-0001."
                 : lookupFailed
-                ? "Festra cannot be reached right now. Check your connection and reload this page."
+                ? "Feztra cannot be reached right now. Check your connection and reload this page."
                 : (
                   <>
                     No certificate numbered{" "}
                     <span className="font-bold text-slate-900 tabular-nums">
                       {rawCode || "N/A"}
                     </span>{" "}
-                    was issued on FESTRA. Check the code for typing mistakes, or ask the organiser who issued it.
+                    was issued on Feztra. Check the code for typing mistakes, or ask the organiser who issued it.
                   </>
                 )}
             </p>

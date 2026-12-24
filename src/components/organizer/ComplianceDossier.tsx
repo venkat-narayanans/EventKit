@@ -766,7 +766,7 @@ export const ComplianceDossier: React.FC = () => {
             <span>How these records were made</span>
           </div>
           <p className="text-[10.5px] text-slate-700 leading-relaxed">
-            This report was filled in from the registrations, QR check-ins, project submissions and judges&rsquo; scores recorded in Festra for <strong>{currentEvent.title}</strong>. Balanced scores adjust for judges who mark more strictly or more generously than others.
+            This report was filled in from the registrations, QR check-ins, project submissions and judges&rsquo; scores recorded in Feztra for <strong>{currentEvent.title}</strong>. Balanced scores adjust for judges who mark more strictly or more generously than others.
           </p>
         </section>
 

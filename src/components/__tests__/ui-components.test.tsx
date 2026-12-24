@@ -235,7 +235,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     );
 
     expect(await screen.findByText(/Your squad is registered/i)).toBeTruthy();
-    expect(screen.getAllByText(/Festra admit pass/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Feztra admit pass/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Print or save/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Full screen/i })).toBeTruthy();
   });
@@ -629,7 +629,7 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     // Clicking install without browser native prompt opens the clear guided Install modal
     fireEvent.click(screen.getByRole("button", { name: "Install" }));
     expect(screen.getByText("Add to Home screen")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close install festra" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close install feztra" }));
 
     window.history.replaceState({}, "", `/?view=portal&event=${createdEventId}`);
     useStore.setState((s) => ({

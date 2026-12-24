@@ -1,6 +1,6 @@
-# FESTRA End-to-End Mobile App Plan (Apple App Store & Google Play Store)
+# Feztra End-to-End Mobile App Plan (Apple App Store & Google Play Store)
 
-FESTRA is wrapped with **Capacitor 9** (`app.festra.campus`) using a native iOS & Android container connected to your live Vercel backend (`https://eventkit-psi.vercel.app`) with bundled offline recovery (`mobile-shell/`), native icons/splashes (`assets/`), haptic feedback, native camera QR permissions, native file sharing, and Safari/Chrome Custom Tab Google OAuth deep linking.
+Feztra is wrapped with **Capacitor 9** (`app.festra.campus`) using a native iOS & Android container connected to your live Vercel backend (`https://feztra.online`) with bundled offline recovery (`mobile-shell/`), native icons/splashes (`assets/`), haptic feedback, native camera QR permissions, native file sharing, and Safari/Chrome Custom Tab Google OAuth deep linking.
 
 ---
 
@@ -23,7 +23,7 @@ FESTRA is wrapped with **Capacitor 9** (`app.festra.campus`) using a native iOS 
 1. Open **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**.
 2. Add:
    - `app.festra.campus://auth/callback`
-   - `https://eventkit-psi.vercel.app/auth/callback`
+   - `https://feztra.online/auth/callback`
 3. Save changes.
 
 ### B. Developer Accounts
@@ -49,7 +49,7 @@ You can build Android locally on Windows (after installing **Android Studio** + 
    **Build → Generate Signed Bundle / APK → Android App Bundle (.aab)**.
 3. **Google Play Console Submission**:
    - Create App → upload `.aab` to **Internal Testing** or **Closed Testing**.
-   - Store Listing: App icon (512×512 from `assets/icon-only.png`), Feature Graphic (1024×500), 2–8 phone screenshots, Privacy Policy (`https://eventkit-psi.vercel.app/privacy`), Support Contact (`https://eventkit-psi.vercel.app/contact`).
+   - Store Listing: App icon (512×512 from `assets/icon-only.png`), Feature Graphic (1024×500), 2–8 phone screenshots, Privacy Policy (`https://feztra.online/privacy`), Support Contact (`https://feztra.online/contact`).
    - Data Safety Form: Declare Email, Name, Institution, Camera usage (QR scanning only, frames processed on-device via `jsQR` and never uploaded), encrypted transit over HTTPS.
 
 ---
@@ -65,12 +65,12 @@ Windows cannot run Xcode, so you have **two clean options** for the iOS `.ipa`:
      npm run mobile:ios
      ```
    - In Xcode: select the `App` target → **Signing & Capabilities** → select your Apple Developer Team (bundle ID: `app.festra.campus`).
-   - Optionally add **Associated Domains** capability (`applinks:eventkit-psi.vercel.app`) once your Team ID is known and host `/.well-known/apple-app-site-association` on Vercel.
+   - Optionally add **Associated Domains** capability (`applinks:feztra.online`) once your Team ID is known and host `/.well-known/apple-app-site-association` on Vercel.
    - **Product → Archive → Distribute App → TestFlight & App Store**.
 2. **GitHub Actions CI**:
-   - Trigger **Actions → Mobile Release (iOS & Android) → Run workflow** to produce a verified `FESTRA.xcarchive` and `.aab`/`.apk` automatically. For signed App Store auto-upload, add Apple App Store Connect API Key secrets (`APP_STORE_CONNECT_*` & distribution certificate `.p12`) to GitHub Secrets.
+   - Trigger **Actions → Mobile Release (iOS & Android) → Run workflow** to produce a verified `Feztra.xcarchive` and `.aab`/`.apk` automatically. For signed App Store auto-upload, add Apple App Store Connect API Key secrets (`APP_STORE_CONNECT_*` & distribution certificate `.p12`) to GitHub Secrets.
 
 ### Apple App Review Checklist (Avoid Rejections)
-- **Guideline 4.2 (Minimum Functionality)**: FESTRA integrates native Camera QR scanning (`NSCameraUsageDescription`), native Haptics, native Share Sheets (`Certificates` / `Admit Passes`), and Safari OAuth deep links. Keep demo organizer/student test credentials inside **App Review Information → Sign-In Information** so Apple reviewers can log in immediately without needing a campus invite.
+- **Guideline 4.2 (Minimum Functionality)**: Feztra integrates native Camera QR scanning (`NSCameraUsageDescription`), native Haptics, native Share Sheets (`Certificates` / `Admit Passes`), and Safari OAuth deep links. Keep demo organizer/student test credentials inside **App Review Information → Sign-In Information** so Apple reviewers can log in immediately without needing a campus invite.
 - **Privacy Strings (`Info.plist`)**: Already configured (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`).
-- **Privacy Policy & Support URLs**: Use `https://eventkit-psi.vercel.app/privacy` and `https://eventkit-psi.vercel.app/contact`.
+- **Privacy Policy & Support URLs**: Use `https://feztra.online/privacy` and `https://feztra.online/contact`.

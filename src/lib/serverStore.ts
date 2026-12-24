@@ -1865,7 +1865,7 @@ export function upsertOAuthServerOrganizer(data: {
   );
 
   if (existing) {
-    // The name stays as the person set it in Festra. Google's name is only a first guess.
+    // The name stays as the person set it in Feztra. Google's name is only a first guess.
     const proven = afterEmailProof(existing, data.knowsPassword);
     const updated: OrganizerAccount = {
       ...proven,

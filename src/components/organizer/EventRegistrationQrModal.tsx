@@ -195,13 +195,13 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
     if (!qrDataUrl) return;
     const filename =
       selectedTarget === "all"
-        ? "festra-all-events-registration-qr.png"
-        : `festra-qr-${selectedEvent?.id || "event"}.png`;
+        ? "feztra-all-events-registration-qr.png"
+        : `feztra-qr-${selectedEvent?.id || "event"}.png`;
     void saveOrShareGeneratedFile({
       filename,
       dataUrl: qrDataUrl,
       mimeType: "image/png",
-      shareTitle: "FESTRA Event Registration QR",
+      shareTitle: "Feztra Event Registration QR",
     });
   };
 
@@ -210,13 +210,13 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
     if (!qrSvg) return;
     const filename =
       selectedTarget === "all"
-        ? "festra-all-events-registration-qr.svg"
-        : `festra-qr-${selectedEvent?.id || "event"}.svg`;
+        ? "feztra-all-events-registration-qr.svg"
+        : `feztra-qr-${selectedEvent?.id || "event"}.svg`;
     void saveOrShareGeneratedFile({
       filename,
       textContent: qrSvg,
       mimeType: "image/svg+xml",
-      shareTitle: "FESTRA Event Registration QR (SVG)",
+      shareTitle: "Feztra Event Registration QR (SVG)",
     });
   };
 
@@ -540,7 +540,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     </div>
                     <div className="text-left">
                       <div className="font-semibold tracking-tight text-xl text-slate-900 leading-none">
-                        FESTRA 2026
+                        FEZTRA 2026
                       </div>
                       <div className="text-xs font-semibold text-blue-600">
                         Campus events
@@ -621,8 +621,8 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
 
                 {/* Poster Footer */}
                 <div className="pt-1 flex items-center justify-between text-sm text-slate-600">
-                  <span>Festra</span>
-                  <span>festra</span>
+                  <span>Feztra</span>
+                  <span>feztra</span>
                 </div>
               </div>
             </div>

@@ -6,7 +6,7 @@ on:
       server_url:
         description: "Hosted production web URL for Capacitor hybrid shell"
         required: false
-        default: "https://eventkit-psi.vercel.app"
+        default: "https://feztra.online"
   push:
     tags:
       - "mobile-v*"
@@ -36,7 +36,7 @@ jobs:
 
       - name: Sync Capacitor Android project
         env:
-          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://eventkit-psi.vercel.app' }}
+          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://feztra.online' }}
         run: npx cap sync android
 
       - name: Build Android Release AAB & Debug APK
@@ -71,7 +71,7 @@ jobs:
 
       - name: Sync Capacitor iOS project
         env:
-          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://eventkit-psi.vercel.app' }}
+          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://feztra.online' }}
         run: npx cap sync ios
 
       - name: Archive iOS App (unsigned CI verification build)

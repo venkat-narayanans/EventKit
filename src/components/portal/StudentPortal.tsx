@@ -332,7 +332,7 @@ export const StudentPortal: React.FC = () => {
                   <QrCode className="h-32 w-32 text-slate-900" strokeWidth={1.25} />
                 </div>
                 {portalStatus === "failed" ? (
-                  <Notice>Festra cannot be reached. Check your internet and try again.</Notice>
+                  <Notice>Feztra cannot be reached. Check your internet and try again.</Notice>
                 ) : (
                   <p className="text-base text-slate-700">
                     The code on a poster opens that college&apos;s events. You can also open the link the organiser sent you.

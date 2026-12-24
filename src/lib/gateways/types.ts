@@ -20,13 +20,13 @@ export interface NewPayee {
 export type PayeeStatus = "active" | "checking" | "problem";
 
 /**
- * One payment company, used with Festra's own account. Fees, orders and registration
+ * One payment company, used with Feztra's own account. Fees, orders and registration
  * only use this, so another company is one more file here, an entry in info.ts and a
  * window in checkout.ts.
  */
 export interface Gateway {
   id: GatewayId;
-  /** Whether Festra's own keys are set on this server. */
+  /** Whether Feztra's own keys are set on this server. */
   isReady(): boolean;
   addPayee(payee: NewPayee): Promise<PayeeStatus>;
   payeeStatus(payeeId: string): Promise<PayeeStatus>;

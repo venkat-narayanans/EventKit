@@ -6,7 +6,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "What FESTRA saves about students and organisers, who can see it, and how to download or delete it.",
+    "What Feztra saves about students and organisers, who can see it, and how to download or delete it.",
   alternates: {
     canonical: "/privacy",
   },

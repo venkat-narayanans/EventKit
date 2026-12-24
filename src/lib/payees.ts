@@ -21,7 +21,7 @@ export const refuse = (status: number, error: string): PaymentRefusal => ({ ok: 
 const MAX_UPI_IDS = 10;
 
 export const currentMode = (): GatewayMode => (realPaymentsAllowed() ? "live" : "test");
-/** Whether Festra's own gateway account is set up on this server. */
+/** Whether Feztra's own gateway account is set up on this server. */
 export const onlineAvailable = () => getGateway(DEFAULT_GATEWAY).isReady();
 
 type Owner = { id: string; email: string };
@@ -133,7 +133,7 @@ export async function setBank(
 ): Promise<{ ok: true } | PaymentRefusal> {
   const bank = readBank(input);
   if (typeof bank === "string") return refuse(400, bank);
-  if (!onlineAvailable()) return refuse(503, "Card payments are not available on Festra yet.");
+  if (!onlineAvailable()) return refuse(503, "Card payments are not available on Feztra yet.");
   // Proof first, so a stranger at the screen cannot add a payee at the gateway.
   const owner = await transaction(() => {
     const current = me();
@@ -200,7 +200,7 @@ export type PaymentRow = Pick<
 export interface PayeeSummary {
   hasUpi: boolean;
   hasBank: boolean;
-  /** False until Festra's own gateway account is set up. */
+  /** False until Feztra's own gateway account is set up. */
   onlineAvailable: boolean;
   mode: GatewayMode;
   chargePercent: number;

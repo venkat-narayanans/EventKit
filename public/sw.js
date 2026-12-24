@@ -88,7 +88,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   let payload = {
-    title: "FESTRA Event Update",
+    title: "Feztra Event Update",
     body: "A new announcement is available in your Student Portal.",
     url: "/?view=portal",
     tag: "festra-event-alert",

@@ -8,7 +8,7 @@ import { Mail, ShieldCheck, Building2 } from "lucide-react";
 export const metadata: Metadata = {
   title: "Contact",
   description:
-    "Ask the Festra team about using it at your college, or get help with an event.",
+    "Ask the Feztra team about using it at your college, or get help with an event.",
   alternates: {
     canonical: "/contact",
   },

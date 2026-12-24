@@ -6,7 +6,7 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Terms of Service governing institutional licenses, organizer event tracks, certificate issuance, and fair judging on FESTRA.",
+    "Terms of Service governing institutional licenses, organizer event tracks, certificate issuance, and fair judging on Feztra.",
   alternates: {
     canonical: "/terms",
   },

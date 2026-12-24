@@ -69,7 +69,7 @@ export async function POST(request: Request) {
           subject: headerSubject,
           html: `
             <div style="font-family:Inter,Arial,sans-serif;padding:20px;max-width:560px">
-              <h3>New FESTRA Contact Submission (${escapeHtml(ticketRef)})</h3>
+              <h3>New Feztra Contact Submission (${escapeHtml(ticketRef)})</h3>
               <p><strong>Name:</strong> ${safeName}</p>
               <p><strong>Email:</strong> ${safeEmail}</p>
               <p><strong>Institution:</strong> ${safeInstitution}</p>

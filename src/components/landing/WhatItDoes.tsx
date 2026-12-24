@@ -28,7 +28,7 @@ export const WhatItDoes: React.FC = () => (
   <section id="what" className="mx-auto max-w-7xl scroll-mt-6 px-4 pt-20 sm:px-8 sm:pt-32">
     <InkText
       className="max-w-[24ch] text-[clamp(1.9rem,4.4vw,3.75rem)] font-bold leading-[1.12] tracking-[-0.02em] [font-stretch:112%] lg:max-w-[26ch]"
-      text="Festra is software for running college hackathons, symposiums and fests. Students register once. Volunteers scan one pass. Judges score on their phones. Nobody types a name twice."
+      text="Feztra is software for running college hackathons, symposiums and fests. Students register once. Volunteers scan one pass. Judges score on their phones. Nobody types a name twice."
     />
     <div className="mt-20 grid gap-8 sm:mt-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
       <h2 className="type-display text-4xl sm:text-5xl">What it replaces</h2>

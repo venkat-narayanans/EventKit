@@ -31,7 +31,7 @@ async function post(body: Record<string, unknown>) {
     });
     data = await res.json();
   } catch {
-    throw new Error("Festra cannot be reached. Check your internet and try again.");
+    throw new Error("Feztra cannot be reached. Check your internet and try again.");
   }
   if (!data?.ok) throw new Error(data?.error || "The statement was not checked. Please try again.");
   return data;
@@ -65,7 +65,7 @@ export const StatementCheck: React.FC<{ upiIds: PayeeUpi[]; activeUpi?: string }
         const { references } = await post({ action: "waitingReferences" });
         const result = readStatement(lines, references);
         if (result.transactions === 0) {
-          throw new Error("Festra found no payments in this file. A photo or scan cannot be read. Download the statement from your bank or UPI app as PDF, Excel or CSV.");
+          throw new Error("Feztra found no payments in this file. A photo or scan cannot be read. Download the statement from your bank or UPI app as PDF, Excel or CSV.");
         }
         const { report } = await post({
           action: "statement",
@@ -104,7 +104,7 @@ export const StatementCheck: React.FC<{ upiIds: PayeeUpi[]; activeUpi?: string }
   return (
     <div className="max-w-md space-y-4">
       <p className="text-sm text-slate-600">
-        Download the statement from your bank or UPI app and open it here. Festra confirms every squad whose number, amount and date match. The file stays on this device, and only your squads&apos; payments are sent to Festra.
+        Download the statement from your bank or UPI app and open it here. Feztra confirms every squad whose number, amount and date match. The file stays on this device, and only your squads&apos; payments are sent to Feztra.
       </p>
       {upiIds.length > 1 && (
         <label className="block text-sm font-semibold text-slate-800">
@@ -183,7 +183,7 @@ export const StatementCheck: React.FC<{ upiIds: PayeeUpi[]; activeUpi?: string }
           )}
           {report.notCovered > 0 && !done?.showsReferences && (
             <p className="text-sm text-slate-600">
-              This statement leaves out the 12-digit UPI numbers of some payments, so Festra cannot say who is missing. Try the statement of your UPI app.
+              This statement leaves out the 12-digit UPI numbers of some payments, so Feztra cannot say who is missing. Try the statement of your UPI app.
             </p>
           )}
           {report.notCovered > 0 && done?.showsReferences && (

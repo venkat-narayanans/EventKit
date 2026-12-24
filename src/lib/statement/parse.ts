@@ -18,7 +18,7 @@ export interface Line {
   y?: number;
 }
 
-/** One payment that has to do with a squad. This is all that is sent to Festra. */
+/** One payment that has to do with a squad. This is all that is sent to Feztra. */
 export interface StatementEntry {
   references: string[];
   codes: string[];

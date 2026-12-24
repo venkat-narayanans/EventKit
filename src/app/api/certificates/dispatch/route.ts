@@ -70,7 +70,7 @@ function teamLeadEmail(
     ),
     html: `
       <div style="font-family:Inter,Arial,sans-serif;max-width:640px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
-        <div style="font-size:12px;font-weight:700;color:#0b6070;letter-spacing:0.08em;text-transform:uppercase">FESTRA SQUAD CREDENTIALS</div>
+        <div style="font-size:12px;font-weight:700;color:#0b6070;letter-spacing:0.08em;text-transform:uppercase">FEZTRA SQUAD CREDENTIALS</div>
         <h2 style="margin:8px 0 10px;color:#0f172a">${title} for ${escapeHtml(first.teamName)}</h2>
         <p style="color:#475569;font-size:14px;line-height:1.6">
           Dear <strong>${escapeHtml(batch.leaderName || "Team Lead")}</strong>, here are all <strong>${certs.length}</strong> official certificates for your squad members from <strong>${escapeHtml(first.eventTitle)}</strong>. Share each download link below with your teammates.
@@ -112,7 +112,7 @@ function studentEmail(
     ),
     html: `
       <div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px">
-        <div style="font-size:12px;font-weight:700;color:#0b6070;letter-spacing:0.08em;text-transform:uppercase">FESTRA VERIFIED CREDENTIAL</div>
+        <div style="font-size:12px;font-weight:700;color:#0b6070;letter-spacing:0.08em;text-transform:uppercase">FEZTRA VERIFIED CREDENTIAL</div>
         <h2 style="margin:8px 0 12px;color:#0f172a">${
           isWinner ? `Congratulations, ${name}!` : `Thank you for participating, ${name}!`
         }</h2>

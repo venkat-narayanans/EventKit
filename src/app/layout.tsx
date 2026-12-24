@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: SITE_FULL_TITLE,
-    template: "%s | FESTRA",
+    template: "%s | Feztra",
   },
   description: SITE_DESCRIPTION,
   manifest: "/manifest.webmanifest",

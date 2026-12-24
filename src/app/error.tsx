@@ -24,7 +24,7 @@ export default function AppErrorBoundary({
         return;
       }
     }
-    console.error("FESTRA client recovery boundary caught:", error);
+    console.error("Feztra client recovery boundary caught:", error);
   }, [error]);
 
   return (

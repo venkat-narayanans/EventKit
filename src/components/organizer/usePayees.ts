@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PayeeSummary } from "@/lib/payees";
 
-const UNREACHABLE = "Festra cannot be reached. Check your internet and try again.";
+const UNREACHABLE = "Feztra cannot be reached. Check your internet and try again.";
 
 /** Where entry fees go. Kept out of the saved workspace on purpose. */
 export function usePayees(enabled = true) {

@@ -23,7 +23,7 @@ function readSignInMethods(token: string): Array<{ method?: string }> {
  * flow with Google and checks its ID token.
  *
  * Email-and-password users of Supabase are ignored on purpose: anyone can create
- * one for an address they do not own. Those people sign in through FESTRA's own
+ * one for an address they do not own. Those people sign in through Feztra's own
  * password check, which sets its own cookie.
  */
 export async function getGoogleUser(): Promise<GoogleUser | null> {

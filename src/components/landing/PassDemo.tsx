@@ -20,7 +20,7 @@ export const PassDemo: React.FC<{ run: ReturnType<typeof useFestRun> }> = ({ run
               <p className="mt-1 text-base text-slate-700">Hack the Monsoon</p>
             </div>
             <div className="relative">
-              <QrMatrix value="FESTRA sample pass" size={104} fgColor="#132126" ariaLabel="Sample QR code" />
+              <QrMatrix value="Feztra sample pass" size={104} fgColor="#132126" ariaLabel="Sample QR code" />
               {scans > 0 && <span key={scans} aria-hidden="true" className="landing-scan" />}
             </div>
           </div>

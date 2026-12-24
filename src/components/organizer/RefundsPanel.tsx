@@ -55,7 +55,7 @@ export const RefundsPanel: React.FC = () => {
         <h2 className="text-lg font-semibold">Refunds</h2>
         {paid.length > 0 && <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={btn.secondary}>{isOpen ? "Close form" : "Refund a squad"}</button>}
       </div>
-      <p className="max-w-[65ch] text-sm text-slate-600">Festra never holds this money. Send it back from your UPI app, then write down the payment number, so the squad can check it.</p>
+      <p className="max-w-[65ch] text-sm text-slate-600">Feztra never holds this money. Send it back from your UPI app, then write down the payment number, so the squad can check it.</p>
       {isOpen && (
         <form
           className="ws-panel grid gap-4 p-5 sm:grid-cols-2"

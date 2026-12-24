@@ -1,6 +1,6 @@
 import React from "react";
 
-/** The Festra mark: an admit pass with its two punched notches. */
+/** The Feztra mark: an admit pass with its two punched notches. */
 export const FestraMark: React.FC<{ className?: string }> = ({ className = "h-8 w-8" }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
     <path
@@ -14,6 +14,6 @@ export const FestraMark: React.FC<{ className?: string }> = ({ className = "h-8 
 export const FestraWordmark: React.FC<{ className?: string }> = ({ className = "" }) => (
   <span className={`inline-flex items-center gap-2 ${className}`}>
     <FestraMark className="h-8 w-8 shrink-0" />
-    <span className="text-[1.375rem] font-semibold leading-none tracking-tight">Festra</span>
+    <span className="text-[1.375rem] font-semibold leading-none tracking-tight">Feztra</span>
   </span>
 );

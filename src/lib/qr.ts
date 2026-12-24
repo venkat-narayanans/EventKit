@@ -67,7 +67,7 @@ export function verifyTicketQrPayload(raw: string): ParsedTicketQr {
 
   const parts = trimmed.split("|");
   if (parts.length !== 6 || parts[0] !== "FESTRA" || parts[1] !== "TKT") {
-    return { valid: false, reason: "Unrecognized FESTRA ticket format" };
+    return { valid: false, reason: "Unrecognized Feztra ticket format" };
   }
 
   const [, , eventId, teamId, ticketId, sig] = parts;
@@ -101,7 +101,7 @@ export function buildCertificateVerifyUrl(code: string, origin?: string): string
  * Renders crisply at any DPI in both React DOM and standalone SVG exports.
  */
 export function buildQrSvgPaths(text: string): { size: number; pathData: string } {
-  const qr = QRCode.create(text || "FESTRA", { errorCorrectionLevel: "M" });
+  const qr = QRCode.create(text || "Feztra", { errorCorrectionLevel: "M" });
   const size = qr.modules.size;
   const data = qr.modules.data;
   const parts: string[] = [];

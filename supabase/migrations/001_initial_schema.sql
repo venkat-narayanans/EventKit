@@ -2,7 +2,7 @@
 -- record. This file is a design for a later move to separate tables. It has not been applied
 -- to the live database and does not cover newer features (checkpoints, mentors, volunteers).
 -- =============================================================================
--- FESTRA MULTI-TENANT SCHEMA & ROW-LEVEL SECURITY (POSTGRES / SUPABASE)
+-- Feztra MULTI-TENANT SCHEMA & ROW-LEVEL SECURITY (POSTGRES / SUPABASE)
 -- Normalized to eliminate base64/template duplication and enforce strict RBAC.
 -- =============================================================================
 

@@ -1,17 +1,18 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const serverUrl =
-  process.env.CAPACITOR_SERVER_URL || "https://eventkit-psi.vercel.app";
+  process.env.CAPACITOR_SERVER_URL || "https://feztra.online";
 
 const config: CapacitorConfig = {
   appId: "app.festra.campus",
-  appName: "FESTRA",
+  appName: "Feztra",
   webDir: "mobile-shell",
   server: {
     url: serverUrl,
     cleartext: serverUrl.startsWith("http://"),
     errorPath: "offline.html",
     allowNavigation: [
+      "feztra.online",
       "eventkit-psi.vercel.app",
       "*.vercel.app",
       "*.supabase.co",
@@ -21,7 +22,7 @@ const config: CapacitorConfig = {
     contentInset: "automatic",
     allowsLinkPreview: false,
     scrollEnabled: true,
-    scheme: "FESTRA",
+    scheme: "Feztra",
   },
   android: {
     allowMixedContent: false,

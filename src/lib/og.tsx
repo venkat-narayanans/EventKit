@@ -40,7 +40,7 @@ export function renderFestraOgImage() {
               letterSpacing: "0.04em",
             }}
           >
-            Festra
+            Feztra
           </div>
         </div>
 

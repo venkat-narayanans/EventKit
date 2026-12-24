@@ -7,7 +7,7 @@ import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import { useStore } from "@/lib/store";
 import type { OrganizerAccount, ParticipantAccount } from "@/types";
 
-const UNREACHABLE = "Festra cannot be reached. Check your internet and try again.";
+const UNREACHABLE = "Feztra cannot be reached. Check your internet and try again.";
 
 export type Device = DeviceRow & { current: boolean };
 

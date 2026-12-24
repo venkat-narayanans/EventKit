@@ -23,7 +23,7 @@ export const ADMISSION_TEXT: Record<string, string> = {
 export const PassCard: React.FC<{ team: RegisteredTeam; event?: Event }> = ({ team, event }) => (
   <article className="overflow-hidden rounded-3xl border border-slate-300 bg-white text-slate-900">
     <div className="flex items-center justify-between gap-3 bg-amber-400 px-5 py-3">
-      <span className="text-sm font-semibold">Festra admit pass</span>
+      <span className="text-sm font-semibold">Feztra admit pass</span>
       <span className="text-sm font-semibold">
         {!isAdmitted(team) ? ADMISSION_LABELS[admissionOf(team)] : team.paymentStatus === "pending" ? "Payment pending" : team.checkedIn ? "Checked in" : "Ready to scan"}
       </span>

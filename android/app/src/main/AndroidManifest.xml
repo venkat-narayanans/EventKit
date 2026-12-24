@@ -30,6 +30,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
+                    android:host="feztra.online"
+                    android:pathPrefix="/verify" />
+                <data
+                    android:scheme="https"
                     android:host="eventkit-psi.vercel.app"
                     android:pathPrefix="/verify" />
             </intent-filter>

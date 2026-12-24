@@ -15,7 +15,7 @@ import { Notice, pbtn } from "./ui";
 
 const DISMISSED_KEY = "festra-install-dismissed";
 
-/** Adding Festra to the home screen: the browser's own prompt, or steps to follow. */
+/** Adding Feztra to the home screen: the browser's own prompt, or steps to follow. */
 export function useInstallApp() {
   const [env, setEnv] = useState<ReturnType<typeof detectDeviceEnvironment> | null>(null);
   const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -144,7 +144,7 @@ export const InstallSheet: React.FC<{ app: InstallApp; isSignedIn: boolean }> = 
   const { isIos, isInAppBrowser } = app.env;
   const browser = isIos ? "Safari" : "Chrome";
   return (
-    <Sheet title="Install Festra" onClose={app.closeSteps}>
+    <Sheet title="Install Feztra" onClose={app.closeSteps}>
       <div className="space-y-5">
         {isInAppBrowser && (
           <div className="space-y-3">
@@ -175,7 +175,7 @@ export const InstallSheet: React.FC<{ app: InstallApp; isSignedIn: boolean }> = 
               <Step n={2}>
                 Tap <strong className="font-semibold">Add to Home Screen</strong>, then <strong className="font-semibold">Add</strong>.
               </Step>
-              <Step n={3}>Open Festra from your home screen.</Step>
+              <Step n={3}>Open Feztra from your home screen.</Step>
             </>
           ) : (
             <>

@@ -6,7 +6,7 @@ import { ArrowLeft, Search, ShieldQuestion } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Page Not Found",
-  description: "The requested FESTRA page could not be located. Return to home or explore campus event features.",
+  description: "The requested Feztra page could not be located. Return to home or explore campus event features.",
   robots: { index: false, follow: true },
 };
 
@@ -45,7 +45,7 @@ export default function NotFoundPage() {
             Page Not Found
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-            The link you followed may be outdated or mistyped. Return to FESTRA&apos;s home page, check a certificate code, or reach our support team.
+            The link you followed may be outdated or mistyped. Return to Feztra&apos;s home page, check a certificate code, or reach our support team.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -54,7 +54,7 @@ export default function NotFoundPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-700 transition shadow-sm"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to FESTRA Home</span>
+              <span>Back to Feztra Home</span>
             </Link>
             <Link
               href="/verify/LOOKUP"

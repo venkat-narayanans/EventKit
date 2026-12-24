@@ -103,7 +103,7 @@ export const FestDay: React.FC = () => (
 
       <Step
         title="Judging, without the luck of the panel"
-        text="A 7 from a strict judge can mean more than an 8 from a generous one. Festra compares each mark with that judge's own range before it ranks the squads."
+        text="A 7 from a strict judge can mean more than an 8 from a generous one. Feztra compares each mark with that judge's own range before it ranks the squads."
       >
         {(seen) => (
         <table className="w-full text-left text-base">
@@ -149,7 +149,7 @@ export const FestDay: React.FC = () => (
 
       <Step
         title="Monday, the NAAC file"
-        text="Attendance, colleges, winners and mentor support are already recorded. Festra lays them out for Criteria 3.3.2 and 5.3.3, ready to edit, print and sign."
+        text="Attendance, colleges, winners and mentor support are already recorded. Feztra lays them out for Criteria 3.3.2 and 5.3.3, ready to edit, print and sign."
       >
         {(_seen) => (
         <ol className="list-decimal space-y-3 border-t-4 border-slate-900 pl-6 pt-5 text-lg marker:text-slate-500">

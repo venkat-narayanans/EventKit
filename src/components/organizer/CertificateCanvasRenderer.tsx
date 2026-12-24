@@ -585,7 +585,7 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                       {qrText}
                     </div>
                     <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                      SHA-256 FESTRA VERIFIED
+                      SHA-256 FEZTRA VERIFIED
                     </div>
                   </div>
                 </div>

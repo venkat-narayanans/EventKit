@@ -13,6 +13,7 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
   "protonmail.com",
   "festra.dev",
   "festra.app",
+  "feztra.online",
 ]);
 
 function extractInstitutionalDomain(email?: string): string | null {

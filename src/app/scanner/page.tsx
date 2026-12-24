@@ -3,7 +3,7 @@ import { HomeClient } from "@/components/HomeClient";
 import { SITE_DESCRIPTION } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Gate QR Scanner — FESTRA Organizer Workspace",
+  title: "Gate QR Scanner — Feztra Organizer Workspace",
   description: SITE_DESCRIPTION,
   alternates: {
     canonical: "/scanner",

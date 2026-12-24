@@ -187,7 +187,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
         {asking && <Ask {...asking} onClose={() => setAsking(null)} />}
         {myEvents.some((e) => e.isHidden) && (
-          <Notice>Your account is waiting for approval. You can prepare everything now. Students see your events once a Festra admin has approved you.</Notice>
+          <Notice>Your account is waiting for approval. You can prepare everything now. Students see your events once a Feztra admin has approved you.</Notice>
         )}
 
         {myEvents.length === 0 ? (
@@ -487,7 +487,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
 
       {asking && <Ask {...asking} onClose={() => setAsking(null)} />}
       {openedEvent.pausedAt && (
-        <Notice tone="bad">A Festra admin paused registration for this event.{openedEvent.pauseReason && ` Reason: ${openedEvent.pauseReason}`}</Notice>
+        <Notice tone="bad">A Feztra admin paused registration for this event.{openedEvent.pauseReason && ` Reason: ${openedEvent.pauseReason}`}</Notice>
       )}
       {canManageEvents && <StageBar event={openedEvent} />}
       {inLine.length > 0 && (canManageEvents || canOnSpotRegister) && (
