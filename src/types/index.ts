@@ -60,6 +60,8 @@ export interface AccountChange {
 export interface AccountSecurity {
   /** Sign-ins older than this moment (in milliseconds) no longer work. */
   sessionsValidFrom?: number;
+  /** The owner has proved with Google or an email code that the address is theirs. */
+  emailProven?: boolean;
   changes?: AccountChange[];
 }
 

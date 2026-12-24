@@ -1,18 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getGoogleUser } from "@/lib/supabase/googleUser";
+import { getGoogleUser, type GoogleUser } from "@/lib/supabase/googleUser";
 import {
   runWorkspaceTransaction,
   upsertOAuthServerOrganizer,
   upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
 import { OAUTH_CONFIRM_COOKIE, OAUTH_ROLE_COOKIE } from "@/lib/authClient";
+import { readSessions, signIn, SUSPENDED } from "@/lib/apiSession";
+import { getClientIp } from "@/lib/security";
+import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import {
-  auditSecurityEvent,
-  maskEmail,
-  readVerifiedCookieSession,
-  setSessionCookies,
-} from "@/lib/serverSecurity";
+  endSessions,
+  findSessions,
+  setSessionCookie,
+  startSession,
+  type Session,
+} from "@/lib/sessions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +25,7 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   // The role is missing from the address when Supabase fell back to the home page.
   const wantedRole = searchParams.get("role") || request.cookies.get(OAUTH_ROLE_COOKIE)?.value;
+  const isStaff = wantedRole === "staff";
   const role = wantedRole === "participant" ? "participant" : "organizer";
   const oauthError = searchParams.get("error_description") || searchParams.get("error");
 
@@ -42,7 +47,7 @@ export async function GET(request: NextRequest) {
 
   const fail = (message: string) => {
     if (isConfirming) return leave(accountPage("failed"));
-    const failUrl = new URL("/", origin);
+    const failUrl = new URL(isStaff ? "/admin" : "/", origin);
     failUrl.searchParams.set("auth_error", message);
     return NextResponse.redirect(failUrl);
   };
@@ -60,20 +65,28 @@ export async function GET(request: NextRequest) {
   if (error) return fail(error.message || "Google authentication failed.");
 
   const user = await getGoogleUser();
+  // Google's answer has been read. From here only this app's own login counts, so that
+  // signing out or suspending someone cannot be undone by a leftover Supabase login.
+  await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
   if (!user) return fail("Google did not confirm your email address. Please try again.");
 
-  if (isConfirming) {
-    const current = readVerifiedCookieSession(role, request);
-    if (current && current.email !== user.email) {
-      // Another Google account proves nothing, and must not replace who is signed in.
-      await supabase.auth.signOut({ scope: "local" });
-      auditSecurityEvent("google_confirm_other_account", { role, email: maskEmail(current.email) });
-      return leave(accountPage("other"));
-    }
+  if (isStaff) return signInStaff(request, user, leave, fail);
+
+  let previous: Session | null;
+  try {
+    previous = (await readSessions(request))[role];
+  } catch {
+    return fail("We could not reach the database. Please try signing in again.");
+  }
+  if (isConfirming && previous && previous.email !== user.email) {
+    // Another Google account proves nothing, and must not replace who is signed in.
+    auditSecurityEvent("google_confirm_other_account", { role, email: maskEmail(previous.email) });
+    return leave(accountPage("other"));
   }
 
   const meta = user.metadata;
   const name = meta.full_name || meta.name || user.email.split("@")[0];
+  const knowsPassword = previous?.email === user.email;
   let account: { id: string; email: string; active?: boolean };
   try {
     account = await runWorkspaceTransaction(() =>
@@ -83,6 +96,8 @@ export async function GET(request: NextRequest) {
             name,
             college: meta.institution || meta.college,
             supabaseUserId: user.id,
+            authProvider: "google",
+            knowsPassword,
           }).participant
         : upsertOAuthServerOrganizer({
             email: user.email,
@@ -90,6 +105,7 @@ export async function GET(request: NextRequest) {
             institution: meta.institution,
             supabaseUserId: user.id,
             authProvider: "google",
+            knowsPassword,
           })
     );
   } catch {
@@ -104,6 +120,42 @@ export async function GET(request: NextRequest) {
   targetUrl.searchParams.set("view", role === "participant" ? "portal" : "dashboard");
   targetUrl.searchParams.set("oauth", role);
   const response = leave(targetUrl);
-  setSessionCookies(response, { userId: account.id, email: account.email, role });
-  return response;
+  try {
+    const proof = { previous, provedEmail: true, googleId: user.googleId };
+    if (await signIn(request, response, account, role, proof)) return response;
+  } catch {
+    return fail("We could not reach the database. Please try signing in again.");
+  }
+  return fail(SUSPENDED);
+}
+
+/** Opens the staff login. It never makes an account, and is useless before the second step. */
+async function signInStaff(
+  request: NextRequest,
+  user: GoogleUser,
+  leave: (url: URL) => NextResponse,
+  fail: (message: string) => NextResponse
+) {
+  try {
+    const { staff: previous } = await findSessions(request, ["staff"]);
+    const started = await startSession(request, {
+      kind: "staff",
+      email: user.email,
+      provedEmail: true,
+      googleId: user.googleId,
+    });
+    if (!started.ok) {
+      auditSecurityEvent("staff_sign_in_refused", { email: maskEmail(user.email), ip: getClientIp(request) });
+      return fail("This Google account has no access to the admin panel.");
+    }
+    if (previous) {
+      await endSessions({ personId: previous.personId, sessionId: previous.id, reason: "replaced" });
+    }
+    auditSecurityEvent("staff_google_sign_in", { email: maskEmail(user.email), ip: getClientIp(request) });
+    const response = leave(new URL("/admin", request.url));
+    setSessionCookie(response, "staff", started.token);
+    return response;
+  } catch {
+    return fail("We could not reach the database. Please try signing in again.");
+  }
 }

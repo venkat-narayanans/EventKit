@@ -18,7 +18,7 @@ import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
 import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import { readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkLoginLimit } from "@/lib/sharedRateLimit";
-import { recentGoogleEmail } from "@/lib/supabase/googleUser";
+import { isFresh } from "@/lib/sessions";
 import { applyStatement, cleanUpload, waitingReferences } from "@/lib/statementMatch";
 import { settleOpenOrders } from "@/lib/teamPayments";
 
@@ -35,7 +35,7 @@ type Result = { ok: true } | PaymentRefusal;
 /** Which ways to pay are set up. The payments themselves are only for the owner. */
 export async function GET(request: Request) {
   try {
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const summary = await readWorkspace(() => {
       const me = resolveActor(sessions).organizer;
       if (!me) return null;
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
   try {
     const body = ((await request.json()) || {}) as Record<string, unknown>;
     const read = (key: string) => (typeof body[key] === "string" ? (body[key] as string).slice(0, 200) : "");
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     if (!sessions.organizer) return refuse(401, SIGN_IN_AGAIN);
     /** The signed-in owner. Volunteers never decide where the money goes. */
     const owner = () => {
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     if (!change && action !== "setBank") return refuse(400, "Unsupported payment action.");
 
     const email = me.email.toLowerCase();
-    const google = (await recentGoogleEmail()) === email;
+    const google = isFresh(sessions.organizer);
     const password = read("currentPassword");
     if (!google && password) {
       // The same count as the login form, so this is not a second place to guess.

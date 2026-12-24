@@ -27,7 +27,7 @@ export async function POST(request: Request) {
     if (!checkRateLimit(`team-pay:${teamId}:${ip}`, 30, 60_000).allowed) {
       return refuse(429, "Too many requests. Please wait a minute.", true);
     }
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const access = { teamId, ticketId: read("ticketId", 40), actor: () => resolveActor(sessions) };
 
     let result;

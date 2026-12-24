@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { useStore } from "@/lib/store";
 import { resetServerWorkspace } from "@/lib/serverStore";
 import { POST as workspacePost } from "@/app/api/workspace/route";
-import { signSessionToken } from "@/lib/serverSecurity";
+import { cookieFor } from "./support/api";
 import { makeEvent, makeOrganizer, send } from "./support/api";
 import {
   buildTicketQrPayload,
@@ -263,17 +263,13 @@ describe("Hackathon Expansion Spec — Priorities 1 to 8", () => {
     expect(gateVol.ok).toBe(true);
     if (!gateVol.ok) return;
 
-    const cookieVal = signSessionToken({
-      role: "organizer",
-      userId: gateVol.volunteer.id,
-      email: gateVol.volunteer.email,
-    });
+    const cookie = await cookieFor("organizer", gateVol.volunteer);
     const req = new Request("http://localhost:3000/api/workspace", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Origin: "http://localhost:3000",
-        Cookie: `festra_session=${cookieVal}`,
+        Cookie: cookie,
       },
       body: JSON.stringify({
         action: "finalizeLeaderboard",

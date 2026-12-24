@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readVerifiedCookieSession } from "./serverSecurity";
+import { endSessions, findSessions, isFresh, setSessionCookie, startSession, type Session } from "./sessions";
 import {
   getServerOrganizerByIdentity,
   getServerParticipantByIdentity,
@@ -9,15 +9,13 @@ import type { WorkspaceActor } from "./workspaceActions";
 import { WorkspaceConflictError, WorkspaceStorageError } from "./workspaceDb";
 
 export interface RequestSessions {
-  organizer: ReturnType<typeof readVerifiedCookieSession>;
-  participant: ReturnType<typeof readVerifiedCookieSession>;
+  organizer: Session | null;
+  participant: Session | null;
 }
 
-export function readSessions(request: Request): RequestSessions {
-  return {
-    organizer: readVerifiedCookieSession("organizer", request),
-    participant: readVerifiedCookieSession("participant", request),
-  };
+/** Who is signed in here. An ended login or a suspended person counts as signed out. */
+export function readSessions(request: Request): Promise<RequestSessions> {
+  return findSessions(request, ["organizer", "participant"]);
 }
 
 const isRevoked = (
@@ -48,6 +46,36 @@ export function resolveActor(sessions: RequestSessions): WorkspaceActor {
       : null,
   };
 }
+
+/**
+ * Gives this browser a new login and ends the one it had. Returns false for a
+ * suspended person, who must not get in.
+ */
+export async function signIn(
+  request: Request,
+  response: NextResponse,
+  account: { id: string; email: string },
+  kind: "organizer" | "participant",
+  options: { previous?: Session | null; provedEmail?: boolean; googleId?: string } = {}
+): Promise<boolean> {
+  const { previous } = options;
+  const isSamePerson = previous?.email === account.email.toLowerCase();
+  const started = await startSession(request, {
+    kind,
+    email: account.email,
+    accountId: account.id,
+    provedEmail: options.provedEmail || (isSamePerson && isFresh(previous)),
+    googleId: options.googleId,
+  });
+  if (!started.ok) return false;
+  if (previous) {
+    await endSessions({ personId: previous.personId, sessionId: previous.id, reason: "replaced" });
+  }
+  setSessionCookie(response, kind, started.token);
+  return true;
+}
+
+export const SUSPENDED = "This account is suspended. Please contact support.";
 
 export const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 

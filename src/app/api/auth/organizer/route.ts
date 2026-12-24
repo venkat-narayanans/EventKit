@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
-import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
+import {
+  errorResponse,
+  NO_STORE,
+  readSessions,
+  resolveActor,
+  signIn,
+  SUSPENDED,
+} from "@/lib/apiSession";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
-import { auditSecurityEvent, maskEmail, setSessionCookies } from "@/lib/serverSecurity";
+import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
+import type { Session } from "@/lib/sessions";
 import {
   completeServerOrganizerSetup,
   createServerVolunteer,
@@ -34,17 +42,16 @@ function refuse(status: number, error: string, headers?: Record<string, string>)
   return NextResponse.json({ ok: false, error }, { status, headers });
 }
 
-function signedIn(
+async function signedIn(
+  request: Request,
+  previous: Session | null,
   organizer: Omit<OrganizerAccount, "password">,
   body: Record<string, unknown>
 ) {
   const response = NextResponse.json(body, { headers: NO_STORE });
-  setSessionCookies(response, {
-    userId: organizer.id,
-    email: organizer.email,
-    role: "organizer",
-  });
-  return response;
+  return (await signIn(request, response, organizer, "organizer", { previous }))
+    ? response
+    : refuse(403, SUSPENDED);
 }
 
 export async function POST(request: Request) {
@@ -63,7 +70,7 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as OrganizerBody;
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
 
     switch (body.action) {
       case "register": {
@@ -78,7 +85,7 @@ export async function POST(request: Request) {
         );
         if (!res.ok) return refuse(400, res.error);
         auditSecurityEvent("organizer_registered", { email: maskEmail(res.organizer.email) });
-        return signedIn(res.organizer, res);
+        return signedIn(request, sessions.organizer, res.organizer, res);
       }
 
       case "login": {
@@ -100,7 +107,7 @@ export async function POST(request: Request) {
           return refuse(401, res.error);
         }
         auditSecurityEvent("organizer_login_success", { email: maskEmail(res.organizer.email) });
-        return signedIn(res.organizer, res);
+        return signedIn(request, sessions.organizer, res.organizer, res);
       }
 
       case "completeSetup": {
@@ -123,7 +130,7 @@ export async function POST(request: Request) {
         auditSecurityEvent("organizer_setup_completed", {
           email: maskEmail(res.organizer.email),
         });
-        return signedIn(res.organizer, res);
+        return signedIn(request, sessions.organizer, res.organizer, res);
       }
 
       case "listVolunteers":

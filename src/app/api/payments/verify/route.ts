@@ -89,7 +89,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const { organizer } = await readWorkspace(() => resolveActor(sessions));
     if (!organizer) {
       return NextResponse.json(

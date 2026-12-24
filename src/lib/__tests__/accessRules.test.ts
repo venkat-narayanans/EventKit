@@ -102,7 +102,7 @@ describe("Who may read and change what", () => {
       (await participantPost(apiRequest("/api/participants", { action: "sync", passes }, cookie))).json();
     expect((await sync([{ teamId: "tm-1", ticketId: "CF-TKT-WRONG12345" }])).teams).toHaveLength(0);
     expect((await sync([{ teamId: "tm-1", ticketId: team().ticketId }])).teams).toHaveLength(1);
-    const fake = cookieFor("participant", { id: "part-none", email: "tm-1@college.edu" });
+    const fake = await cookieFor("participant", { id: "part-none", email: "tm-1@college.edu" });
     expect((await sync([], fake)).teams).toHaveLength(0);
   });
 
@@ -171,7 +171,7 @@ describe("Who may read and change what", () => {
       })
     );
     if (!created.ok) throw new Error(created.error);
-    const cookie = cookieFor("organizer", created.volunteer);
+    const cookie = await cookieFor("organizer", created.volunteer);
     expect((await send({ action: "setCheckIn", teamId: "tm-1", checkedIn: true }, cookie)).status).toBe(200);
     expect((await send({ action: "setCheckIn", teamId: "tm-2", checkedIn: true }, cookie)).status).toBe(403);
     expect((await send({ action: "deleteEvent", eventId: "evt-1" }, cookie)).status).toBe(403);
@@ -195,7 +195,7 @@ describe("Who may read and change what", () => {
       })
     );
     const solo = (await signUp.json()).participant;
-    const cookie = cookieFor("participant", solo);
+    const cookie = await cookieFor("participant", solo);
     const joinRequest = {
       id: "jr-1", eventId: "evt-1", teamId: "tm-1", teamName: "x", applicantName: "Solo Sam",
       applicantEmail: "someone-else@x.com", applicantCollege: "NIT", skills: [], note: "hi", status: "PENDING",

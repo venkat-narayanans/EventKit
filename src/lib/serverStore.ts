@@ -1044,7 +1044,7 @@ export function getServerParticipantByIdentity(identity: {
 export function sanitizeParticipant(
   account: ParticipantAccount
 ): Omit<ParticipantAccount, "password"> {
-  const { password, sessionsValidFrom: _from, changes: _changes, ...safe } = account;
+  const { password, sessionsValidFrom: _from, changes: _changes, emailProven: _proven, ...safe } = account;
   return { ...safe, passwordConfigured: Boolean(account.passwordConfigured ?? password) };
 }
 
@@ -1113,6 +1113,20 @@ export function registerServerParticipant(data: {
   };
 }
 
+/** One answer for every failed login, so nobody can learn which addresses have an account. */
+const WRONG_LOGIN =
+  "Wrong email or password. If you joined with Google, use 'Continue with Google'.";
+
+/** Takes the same time for an unknown address as for a wrong password. */
+function passwordMatches<T extends { password: string }>(
+  account: T | undefined,
+  password: string
+): account is T {
+  if (account?.password) return verifyServerPassword(password, account.password);
+  hashServerPassword(password);
+  return false;
+}
+
 export function loginServerParticipant(
   email: string,
   password: string
@@ -1129,18 +1143,7 @@ export function loginServerParticipant(
   const match = current.participants.find(
     (p) => p.email.toLowerCase() === normalizedEmail
   );
-  if (!match) {
-    return { ok: false, error: "Invalid participant email or password." };
-  }
-  if (!match.password) {
-    return {
-      ok: false,
-      error: "This participant account uses Google Sign-In. Click 'Continue with Google' to log in.",
-    };
-  }
-  if (!verifyServerPassword(password, match.password)) {
-    return { ok: false, error: "Invalid participant email or password." };
-  }
+  if (!passwordMatches(match, password)) return { ok: false, error: WRONG_LOGIN };
 
   let effectiveMatch = match;
   if (needsPasswordRehash(match.password) || !match.passwordConfigured) {
@@ -1204,7 +1207,7 @@ export function lookupServerCertificateByCode(
 export function sanitizeOrganizer(
   org: OrganizerAccount
 ): Omit<OrganizerAccount, "password"> {
-  const { password, sessionsValidFrom: _from, changes: _changes, ...rest } = org;
+  const { password, sessionsValidFrom: _from, changes: _changes, emailProven: _proven, ...rest } = org;
   return {
     ...rest,
     passwordConfigured: Boolean(org.passwordConfigured ?? password),
@@ -1316,23 +1319,12 @@ export function loginServerOrganizer(
   const match = current.organizers.find(
     (a) => a.email.toLowerCase() === normalizedEmail
   );
-  if (!match) {
-    return { ok: false, error: "Invalid email or password." };
-  }
+  if (!passwordMatches(match, password)) return { ok: false, error: WRONG_LOGIN };
   if (match.accountRole === "volunteer" && match.active === false) {
     return {
       ok: false,
       error: "This volunteer account has been deactivated by the organizer.",
     };
-  }
-  if (!match.password) {
-    return {
-      ok: false,
-      error: "This account uses Google Sign-In. Click 'Continue with Google' to log in.",
-    };
-  }
-  if (!verifyServerPassword(password, match.password)) {
-    return { ok: false, error: "Invalid email or password." };
   }
 
   let effectiveMatch = match;
@@ -1630,12 +1622,31 @@ export function verifyServerOrganizerSubscription(payload: {
   return sanitizeOrganizer(updated);
 }
 
+/**
+ * What an account becomes once someone proves that its address is theirs, with Google or an
+ * email code. A password from before that may belong to a stranger who typed the address
+ * first, so it stops working, and so do the logins made with it.
+ */
+function afterEmailProof<T extends OrganizerAccount | ParticipantAccount>(account: T, knowsPassword?: boolean): T {
+  const wasProven = account.emailProven || account.authProvider === "google";
+  // An organizer chooses a volunteer's password, so that one is no surprise to the owner.
+  const isVolunteer = "accountRole" in account && account.accountRole === "volunteer";
+  const isDoubtful = Boolean(account.password) && !wasProven && !isVolunteer && !knowsPassword;
+  return {
+    ...account,
+    emailProven: true,
+    ...(isDoubtful ? { password: "", passwordConfigured: false, sessionsValidFrom: Date.now() } : {}),
+  };
+}
+
 export function upsertOAuthServerOrganizer(data: {
   email: string;
   name?: string;
   institution?: string;
   supabaseUserId?: string;
   authProvider?: "email" | "google";
+  /** The same browser is already signed in to this account with its password. */
+  knowsPassword?: boolean;
 }): Omit<OrganizerAccount, "password"> {
   const normalizedEmail = data.email.trim().toLowerCase();
   const current = getServerWorkspace();
@@ -1645,13 +1656,15 @@ export function upsertOAuthServerOrganizer(data: {
 
   if (existing) {
     // The name stays as the person set it in Festra. Google's name is only a first guess.
+    const proven = afterEmailProof(existing, data.knowsPassword);
     const updated: OrganizerAccount = {
-      ...existing,
-      name: existing.name || stripControlChars(data.name || "", 120).trim(),
+      ...proven,
+      name: proven.name || stripControlChars(data.name || "", 120).trim(),
       authProvider: data.authProvider || existing.authProvider || "google",
-      passwordConfigured: Boolean(existing.passwordConfigured ?? existing.password),
+      passwordConfigured: Boolean(proven.passwordConfigured ?? proven.password),
     };
     if (
+      !existing.emailProven ||
       updated.name !== existing.name ||
       updated.authProvider !== existing.authProvider ||
       updated.passwordConfigured !== existing.passwordConfigured
@@ -1686,6 +1699,7 @@ export function upsertOAuthServerOrganizer(data: {
     plan: "pro",
     subscriptionStatus: "verified",
     authProvider: data.authProvider || "google",
+    emailProven: true,
     passwordConfigured: false,
     createdAt: new Date().toISOString(),
   };
@@ -1705,6 +1719,9 @@ export function upsertOAuthServerParticipant(data: {
   name?: string;
   college?: string;
   supabaseUserId?: string;
+  authProvider?: "email" | "google";
+  /** The same browser is already signed in to this account with its password. */
+  knowsPassword?: boolean;
 }): {
   participant: Omit<ParticipantAccount, "password">;
   teams: RegisteredTeam[];
@@ -1717,9 +1734,16 @@ export function upsertOAuthServerParticipant(data: {
   );
 
   if (existing) {
-    const ws = getParticipantWorkspaceSnapshot(existing.id, existing.email);
+    const updated = existing.emailProven ? existing : afterEmailProof(existing, data.knowsPassword);
+    if (updated !== existing) {
+      saveState({
+        ...current,
+        participants: current.participants.map((p) => (p.id === existing.id ? updated : p)),
+      });
+    }
+    const ws = getParticipantWorkspaceSnapshot(updated.id, updated.email);
     return {
-      participant: sanitizeParticipant(existing),
+      participant: sanitizeParticipant(updated),
       teams: ws.teams,
       submissions: ws.submissions,
     };
@@ -1740,7 +1764,8 @@ export function upsertOAuthServerParticipant(data: {
     password: "",
     name: fallbackName,
     college: cleanCollege,
-    authProvider: "google",
+    authProvider: data.authProvider || "google",
+    emailProven: true,
     passwordConfigured: false,
     createdAt: new Date().toISOString(),
   };

@@ -8,24 +8,19 @@ import {
   type RequestSessions,
 } from "@/lib/apiSession";
 import { createSupabaseServerClient, isSupabaseServerConfigured } from "@/lib/supabase/server";
-import { getGoogleUser } from "@/lib/supabase/googleUser";
 import {
   getOrganizerWorkspaceSnapshot,
   getParticipantWorkspaceSnapshot,
   readWorkspace,
-  runWorkspaceTransaction,
-  upsertOAuthServerOrganizer,
-  upsertOAuthServerParticipant,
 } from "@/lib/serverStore";
-import { isSignInRevoked } from "@/lib/accountSettings";
 import { verifySameOrigin } from "@/lib/security";
 import {
   PARTICIPANT_COOKIE_NAME,
   ROLE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
+  endSessions,
   readCookieValue,
-  setSessionCookies,
-} from "@/lib/serverSecurity";
+} from "@/lib/sessions";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +56,7 @@ export async function GET(request: Request) {
   try {
     const requested = toRole(new URL(request.url).searchParams.get("role"));
     const preferred = requested || toRole(readCookieValue(ROLE_COOKIE_NAME, request));
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const mode = isSupabaseServerConfigured() ? "supabase" : "local-first";
 
     const order: Role[] = requested
@@ -82,52 +77,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const google = await getGoogleUser();
-    if (!google) {
-      return NextResponse.json({ mode, authenticated: false, user: null }, { headers: NO_STORE });
-    }
-
-    const meta = google.metadata;
-    const role = preferred || toRole(meta.festra_role) || "organizer";
-    const name = meta.full_name || meta.name || google.email.split("@")[0];
-    const session = await runWorkspaceTransaction(() => {
-      // This browser was signed out from another device, or by a new password.
-      if (isSignInRevoked(role, { email: google.email, at: google.signedInAt })) return null;
-      const account =
-        role === "participant"
-          ? upsertOAuthServerParticipant({
-              email: google.email,
-              name,
-              college: meta.institution || meta.college,
-              supabaseUserId: google.id,
-            }).participant
-          : upsertOAuthServerOrganizer({
-              email: google.email,
-              name,
-              institution: meta.institution,
-              supabaseUserId: google.id,
-              authProvider: "google",
-            });
-      const token = { userId: account.id, email: account.email, role, iat: Date.now(), exp: 0 };
-      return describeSession(role, {
-        organizer: role === "organizer" ? token : null,
-        participant: role === "participant" ? token : null,
-      });
-    });
-    if (!session) {
-      // Signed out from another device, or a volunteer account that the organizer has paused.
-      return NextResponse.json({ mode, authenticated: false, user: null }, { headers: NO_STORE });
-    }
-    const response = NextResponse.json(
-      { mode, authenticated: true, ...session },
-      { headers: NO_STORE }
-    );
-    setSessionCookies(response, {
-      userId: session.user.id,
-      email: session.user.email,
-      role,
-    });
-    return response;
+    return NextResponse.json({ mode, authenticated: false, user: null }, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error, "Invalid request.");
   }
@@ -139,6 +89,16 @@ export async function DELETE(request: Request) {
       { ok: false, error: "Invalid request origin." },
       { status: 403 }
     );
+  }
+  try {
+    // The login itself ends, not only the cookie, so a copied cookie is worthless too.
+    for (const session of Object.values(await readSessions(request))) {
+      if (session) {
+        await endSessions({ personId: session.personId, sessionId: session.id, reason: "signed_out" });
+      }
+    }
+  } catch (error) {
+    return errorResponse(error, "Invalid request.");
   }
   try {
     const supabase = await createSupabaseServerClient();

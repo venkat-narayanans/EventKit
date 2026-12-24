@@ -148,7 +148,7 @@ export async function POST(request: Request) {
       certificates?: DispatchCertItem[];
       teamBatches?: TeamLeadDispatchBatch[];
     };
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const teamMode = body.dispatchMode === "team_leads" || Array.isArray(body.teamBatches);
 
     const batches = (Array.isArray(body.teamBatches) ? body.teamBatches : []).filter(

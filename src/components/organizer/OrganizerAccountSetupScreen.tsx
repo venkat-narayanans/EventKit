@@ -4,7 +4,6 @@ import { FestraWordmark } from "@/components/FestraMark";
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   ShieldCheck,
   Building,
@@ -67,21 +66,6 @@ export const OrganizerAccountSetupScreen: React.FC = () => {
       if (!res.ok || !data.ok || !data.organizer) {
         setErrorMsg(data.error || "Your account was not saved. Please try again.");
         return;
-      }
-
-      // Sync password with Supabase Auth user so both email+password and Google login work seamlessly
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        void supabase.auth
-          .updateUser({
-            password,
-            data: {
-              full_name: name.trim(),
-              institution: institution.trim(),
-              festra_role: "organizer",
-            },
-          })
-          .catch(() => {});
       }
 
       setOrganizerSession(data.organizer, undefined, true);

@@ -3,11 +3,7 @@
 import React, { useState } from "react";
 import { useStore } from "@/lib/store";
 import { ParticipantAccount, RegisteredTeam, MilestoneSubmission } from "@/types";
-import {
-  startGoogleOAuth,
-  syncSupabaseEmailLogin,
-  syncSupabaseEmailSignup,
-} from "@/lib/authClient";
+import { startGoogleOAuth } from "@/lib/authClient";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { Loader2 } from "lucide-react";
 import { Sheet } from "./Sheet";
@@ -76,18 +72,6 @@ export const ParticipantAuthModal: React.FC<ParticipantAuthModalProps> = ({
       if (!res.ok || !data.ok || !data.participant) {
         setError(data.error || "That did not work. Check your email and password.");
         return;
-      }
-
-      if (tab === "signup") {
-        void syncSupabaseEmailSignup({
-          email,
-          password,
-          name,
-          institution: college,
-          role: "participant",
-        });
-      } else {
-        void syncSupabaseEmailLogin(email, password);
       }
 
       setParticipantSession(data.participant, data.teams || [], data.submissions || []);

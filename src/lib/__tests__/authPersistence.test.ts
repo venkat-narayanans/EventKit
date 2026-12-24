@@ -45,7 +45,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
     expect(regData.organizer.subscriptionStatus).toBe("verified");
     expect(regData.organizer.passwordConfigured).toBe(true);
 
-    const cookie = cookieFor("organizer", regData.organizer);
+    const cookie = await cookieFor("organizer", regData.organizer);
 
     // Ensure raw password is hashed with scrypt and never stored plaintext
     const storedOrg = getServerWorkspace().organizers.find(
@@ -175,7 +175,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
     );
     const loginJson = await loginAttempt.json();
     expect(loginAttempt.status).toBe(401);
-    expect(loginJson.error).toMatch(/Google Sign-In/i);
+    expect(loginJson.error).toMatch(/Continue with Google/);
 
     // Weak password rejected
     const weakSetup = completeServerOrganizerSetup({

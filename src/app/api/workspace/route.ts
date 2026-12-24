@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     }
 
     if (searchParams.get("scope") === "organizer") {
-      const sessions = readSessions(request);
+      const sessions = await readSessions(request);
       const snapshot = await readWorkspace(() => {
         const { organizer } = resolveActor(sessions);
         return organizer
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   }
 
   // A whole venue often shares one address, so signed-in staff are counted by account.
-  const sessions = readSessions(request);
+  const sessions = await readSessions(request);
   const rateKey = sessions.organizer
     ? `workspace:org:${sessions.organizer.userId}:${getClientIp(request)}`
     : `workspace:ip:${getClientIp(request)}`;

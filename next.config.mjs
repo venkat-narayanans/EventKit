@@ -2,6 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Postgres for local work and tests. The live site uses Supabase.
+  outputFileTracingExcludes: { "*": ["node_modules/@electric-sql/**"] },
   // The app does not use next/image. This also switches off its public resize address.
   images: { unoptimized: true },
   async rewrites() {

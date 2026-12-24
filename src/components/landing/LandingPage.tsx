@@ -4,11 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { canSyncWithServer, useStore } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
-import {
-  startGoogleOAuth,
-  syncSupabaseEmailLogin,
-  syncSupabaseEmailSignup,
-} from "@/lib/authClient";
+import { startGoogleOAuth } from "@/lib/authClient";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { FestraWordmark } from "@/components/FestraMark";
 import { AnimatePresence, motion } from "framer-motion";
@@ -162,13 +158,6 @@ export const LandingPage: React.FC = () => {
           setAuthError(data.error || "Could not create participant account.");
           return;
         }
-        void syncSupabaseEmailSignup({
-          email: signupEmail,
-          password: signupPassword,
-          name: signupName,
-          institution: signupOrg,
-          role: "participant",
-        });
         setParticipantSession(data.participant, data.teams || [], data.submissions || []);
         setViewMode("portal");
         pushAppUrl({ view: "portal" });
@@ -199,13 +188,6 @@ export const LandingPage: React.FC = () => {
         setAuthError(data.error || "Could not create account.");
         return;
       }
-      void syncSupabaseEmailSignup({
-        email: signupEmail,
-        password: signupPassword,
-        name: signupName,
-        institution: signupOrg,
-        role: "organizer",
-      });
       setOrganizerSession(data.organizer);
     } catch {
       // An account made only on this device would not work anywhere else.
@@ -253,7 +235,6 @@ export const LandingPage: React.FC = () => {
           setAuthError(data.error || "Invalid participant email or password.");
           return;
         }
-        void syncSupabaseEmailLogin(loginEmail, loginPassword);
         setParticipantSession(data.participant, data.teams || [], data.submissions || []);
         setViewMode("portal");
         pushAppUrl({ view: "portal" });
@@ -278,7 +259,6 @@ export const LandingPage: React.FC = () => {
       });
       const data = await res.json();
       if (res.ok && data.ok && data.organizer) {
-        void syncSupabaseEmailLogin(loginEmail, loginPassword);
         setOrganizerSession(data.organizer, data.workspace);
         return;
       }

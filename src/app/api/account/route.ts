@@ -5,12 +5,12 @@ import {
   type AccountEdit,
   type AccountRole,
 } from "@/lib/accountSettings";
-import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
+import { errorResponse, NO_STORE, readSessions, resolveActor, signIn, SUSPENDED } from "@/lib/apiSession";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
-import { auditSecurityEvent, maskEmail, setSessionCookies } from "@/lib/serverSecurity";
+import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import { readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkLoginLimit } from "@/lib/sharedRateLimit";
-import { recentGoogleEmail } from "@/lib/supabase/googleUser";
+import { endSessions, isFresh, listSessions } from "@/lib/sessions";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +41,17 @@ function toEdit(body: Record<string, unknown>): AccountEdit | null {
 export async function GET(request: Request) {
   try {
     const role = toRole(new URL(request.url).searchParams.get("role"));
-    const sessions = readSessions(request);
-    if (!sessions[role]) return refuse(401, SIGN_IN_AGAIN);
-    const googleEmail = await recentGoogleEmail();
+    const sessions = await readSessions(request);
+    const session = sessions[role];
+    if (!session) return refuse(401, SIGN_IN_AGAIN);
     const settings = await readWorkspace(() => {
       const me = resolveActor(sessions)[role];
       return me && getAccountSettings(role, me);
     });
     if (!settings) return refuse(401, SIGN_IN_AGAIN);
+    const devices = (await listSessions(session)).map((d) => ({ ...d, current: d.id === session.id }));
     return NextResponse.json(
-      { ok: true, settings, googleConfirmed: googleEmail === settings.email.toLowerCase() },
+      { ok: true, settings, devices, googleConfirmed: isFresh(session) },
       { headers: NO_STORE }
     );
   } catch (error) {
@@ -69,16 +70,25 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as Record<string, unknown> | null;
+    const role = toRole(body?.role);
+    const sessions = await readSessions(request);
+    const session = sessions[role];
+
+    if (body?.action === "signOutDevice") {
+      if (!session) return refuse(401, SIGN_IN_AGAIN);
+      const sessionId = String(body.sessionId || "");
+      if (!/^[0-9a-f-]{36}$/.test(sessionId)) return refuse(400, "Unknown device.");
+      // Only this person's own logins of this kind can match.
+      await endSessions({ personId: session.personId, kind: role, sessionId, reason: "signed_out_by_owner" });
+      return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    }
+
     const edit = body && toEdit(body);
     if (!body || !edit) return refuse(400, "Unsupported account action.");
-
-    const role = toRole(body.role);
-    const sessions = readSessions(request);
-    const session = sessions[role];
     if (!session) return refuse(401, SIGN_IN_AGAIN);
     const email = session.email.toLowerCase();
 
-    const google = (await recentGoogleEmail()) === email;
+    const google = isFresh(session);
     const password =
       typeof body.currentPassword === "string" ? body.currentPassword.slice(0, 200) : "";
     if (!google && password) {
@@ -115,7 +125,15 @@ export async function POST(request: Request) {
     );
     // The other devices are signed out. This one gets a new login.
     if (result.signedOutOthers) {
-      setSessionCookies(response, { userId: result.id, email: result.email, role });
+      await endSessions({
+        personId: session.personId,
+        kind: role,
+        exceptId: session.id,
+        reason: edit.action === "changePassword" ? "password_changed" : "signed_out_by_owner",
+      });
+      if (!(await signIn(request, response, result, role, { previous: session }))) {
+        return refuse(403, SUSPENDED);
+      }
     }
     return response;
   } catch (error) {

@@ -148,7 +148,7 @@ describe("Saving to the database", () => {
     const before = JSON.stringify(db.rows.get("default"));
 
     const { cookieFor } = await import("./support/api");
-    const cookie = cookieFor("organizer", { id: "acc-old", email: "old@nitt.edu" });
+    const cookie = await cookieFor("organizer", { id: "acc-old", email: "old@nitt.edu" });
     // Two servers start at the same time.
     const seen = await Promise.all(
       [newServer(), newServer()].map((s) => onServer(s, () => load("scope=organizer", cookie)))

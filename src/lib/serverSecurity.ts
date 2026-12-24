@@ -1,14 +1,9 @@
 import crypto from "crypto";
-import type { NextResponse } from "next/server";
+import { after } from "next/server";
+import { callAccounts } from "./accountsDb";
 import { verifyPassword as verifyLegacyClientPassword } from "./security";
 
 const SCRYPT_PREFIX = "festra$scrypt$";
-export const SESSION_COOKIE_NAME = "festra_session";
-/** Separate from the organizer cookie, so one browser can hold both sign-ins. */
-export const PARTICIPANT_COOKIE_NAME = "festra_participant_session";
-export const ROLE_COOKIE_NAME = "festra_auth_role";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
-
 const COMMON_WEAK_PASSWORDS = new Set([
   "password",
   "password1",
@@ -19,38 +14,6 @@ const COMMON_WEAK_PASSWORDS = new Set([
   "letmein1",
   "welcome1",
 ]);
-
-const globalSecretHolder = globalThis as typeof globalThis & {
-  __festraServerSessionSecret?: string;
-};
-
-function getSessionSecret(): string {
-  const configured =
-    process.env.FESTRA_SIGNING_SECRET || process.env.TICKET_SIGNING_SECRET;
-  if (configured && configured.length >= 16) {
-    return configured;
-  }
-  if (!globalSecretHolder.__festraServerSessionSecret) {
-    if (process.env.NODE_ENV === "production") {
-      console.error(
-        "[SECURITY] FESTRA_SIGNING_SECRET is missing or shorter than 16 characters. Sign-ins will not work across servers."
-      );
-    }
-    globalSecretHolder.__festraServerSessionSecret = crypto
-      .randomBytes(32)
-      .toString("hex");
-  }
-  return globalSecretHolder.__festraServerSessionSecret;
-}
-
-/**
- * The key for login cookies. Previews are public and hold the same secret as the live
- * site, so each environment gets its own key and refuses logins made in another.
- */
-function getLoginKey(): Buffer {
-  const place = process.env.VERCEL_ENV || "local";
-  return crypto.createHmac("sha256", getSessionSecret()).update(`login:${place}`).digest();
-}
 
 /**
  * OWASP A02: Memory-hard scrypt password hashing with 16-byte CSPRNG salt.
@@ -122,113 +85,6 @@ export function validatePasswordStrength(
   return { valid: true };
 }
 
-export interface SignedSessionPayload {
-  userId: string;
-  email: string;
-  role: "organizer" | "participant";
-  iat: number;
-  exp: number;
-}
-
-export function signSessionToken(
-  payload: Omit<SignedSessionPayload, "iat" | "exp">
-): string {
-  const full: SignedSessionPayload = {
-    ...payload,
-    email: payload.email.trim().toLowerCase(),
-    iat: Date.now(),
-    exp: Date.now() + SESSION_TTL_MS,
-  };
-  const encoded = Buffer.from(JSON.stringify(full), "utf8").toString("base64url");
-  const sig = crypto
-    .createHmac("sha256", getLoginKey())
-    .update(encoded)
-    .digest("base64url");
-  return `${encoded}.${sig}`;
-}
-
-export function verifySessionToken(token: string | undefined): SignedSessionPayload | null {
-  if (!token || !token.includes(".")) return null;
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [encoded, sig] = parts;
-  if (!encoded || !sig) return null;
-
-  const expectedSig = crypto
-    .createHmac("sha256", getLoginKey())
-    .update(encoded)
-    .digest("base64url");
-
-  const sigBuf = Buffer.from(sig, "utf8");
-  const expBuf = Buffer.from(expectedSig, "utf8");
-  if (sigBuf.length !== expBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
-
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(encoded, "base64url").toString("utf8")
-    ) as SignedSessionPayload;
-    if (!parsed?.userId || !parsed?.email || !parsed?.exp) return null;
-    if (Date.now() > parsed.exp) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-export function readCookieValue(name: string, request: Request): string | undefined {
-  for (const part of (request.headers.get("cookie") || "").split(";")) {
-    const index = part.indexOf("=");
-    if (index > 0 && part.slice(0, index).trim() === name) {
-      try {
-        return decodeURIComponent(part.slice(index + 1).trim());
-      } catch {
-        return undefined;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** The signed-in person for one role, or null. Reads nothing the browser can forge. */
-export function readVerifiedCookieSession(
-  role: SignedSessionPayload["role"],
-  request: Request
-): SignedSessionPayload | null {
-  // Students who signed in before the cookies were split still have the old one.
-  const names =
-    role === "participant"
-      ? [PARTICIPANT_COOKIE_NAME, SESSION_COOKIE_NAME]
-      : [SESSION_COOKIE_NAME];
-  for (const name of names) {
-    const session = verifySessionToken(readCookieValue(name, request));
-    if (session?.role === role) return session;
-  }
-  return null;
-}
-
-export function setSessionCookies(
-  response: NextResponse,
-  session: Omit<SignedSessionPayload, "iat" | "exp">
-): void {
-  response.cookies.set(
-    session.role === "participant" ? PARTICIPANT_COOKIE_NAME : SESSION_COOKIE_NAME,
-    signSessionToken(session),
-    getSessionCookieOptions()
-  );
-  response.cookies.set(ROLE_COOKIE_NAME, session.role, getSessionCookieOptions());
-}
-
-export function getSessionCookieOptions() {
-  return {
-    httpOnly: true,
-    sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: Math.floor(SESSION_TTL_MS / 1000),
-  };
-}
-
 /**
  * OWASP A03: Rejects javascript:, data:, vbscript:, and non-HTTP(S) links.
  */
@@ -252,15 +108,30 @@ export function maskEmail(email: string | undefined | null): string {
   return `${local.slice(0, 2)}***@${domain}`;
 }
 
+/** Events worth keeping for the security screen. The rest go only to the server log. */
+const KEPT_EVENTS =
+  /failed|locked|blocked|rate_limited|wrong_password|other_account|^staff_|^code_(limit|too_many)|suspended/;
+
 export function auditSecurityEvent(
   event: string,
   details: Record<string, string | number | boolean | undefined>
 ): void {
-  if (typeof process !== "undefined" && process.env?.VITEST) return;
-  const safe = {
-    ts: new Date().toISOString(),
-    event,
-    ...details,
-  };
-  console.info("[SECURITY_AUDIT]", JSON.stringify(safe));
+  if (!process.env?.VITEST) {
+    console.info("[SECURITY_AUDIT]", JSON.stringify({ ts: new Date().toISOString(), event, ...details }));
+  }
+  if (!KEPT_EVENTS.test(event)) return;
+  const { ip, email, ...rest } = details;
+  const save = () =>
+    callAccounts("app_security_event_add", {
+      p_type: event,
+      p_email: String(email || ""),
+      p_ip: String(ip || ""),
+      p_details: rest,
+    }).catch(() => undefined);
+  try {
+    // After the answer is sent, so that writing it down never slows anyone.
+    after(save);
+  } catch {
+    // Outside a request, such as in a test.
+  }
 }

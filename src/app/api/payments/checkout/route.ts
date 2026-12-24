@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const { organizer } = await readWorkspace(() => resolveActor(sessions));
     if (!organizer || organizer.accountRole === "volunteer") {
       return NextResponse.json(

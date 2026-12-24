@@ -2,19 +2,35 @@ import { POST as workspacePost, GET as workspaceGet } from "@/app/api/workspace/
 import {
   PARTICIPANT_COOKIE_NAME,
   SESSION_COOKIE_NAME,
-  signSessionToken,
-} from "../../serverSecurity";
+  STAFF_COOKIE_NAME,
+  startSession,
+  type SessionKind,
+} from "../../sessions";
 import { registerServerOrganizer, runWorkspaceTransaction } from "../../serverStore";
 import type { Event, RegisteredTeam } from "@/types";
 
 const BASE = "http://localhost:3000";
 
-export function cookieFor(
-  role: "organizer" | "participant",
-  account: { id: string; email: string }
-): string {
-  const name = role === "organizer" ? SESSION_COOKIE_NAME : PARTICIPANT_COOKIE_NAME;
-  return `${name}=${signSessionToken({ userId: account.id, email: account.email, role })}`;
+const COOKIES = {
+  organizer: SESSION_COOKIE_NAME,
+  participant: PARTICIPANT_COOKIE_NAME,
+  staff: STAFF_COOKIE_NAME,
+};
+
+/** Signs the account in for real and returns its cookie. */
+export async function cookieFor(
+  kind: SessionKind,
+  account: { id: string; email: string },
+  provedEmail = kind === "staff"
+): Promise<string> {
+  const started = await startSession(apiRequest("/"), {
+    kind,
+    email: account.email,
+    accountId: account.id,
+    provedEmail,
+  });
+  if (!started.ok) throw new Error(started.reason);
+  return `${COOKIES[kind]}=${started.token}`;
 }
 
 export function apiRequest(path: string, body?: unknown, cookie = "", ip = "10.0.0.1"): Request {
@@ -42,7 +58,7 @@ export async function load(query: string, cookie = "") {
   return { status: res.status, data: await res.json() };
 }
 
-/** Creates a real organizer account and returns it with a signed login cookie. */
+/** Creates a real organizer account and returns it with a login cookie. */
 export async function makeOrganizer(email: string) {
   const result = await runWorkspaceTransaction(() =>
     registerServerOrganizer({
@@ -53,7 +69,7 @@ export async function makeOrganizer(email: string) {
     })
   );
   if (!result.ok) throw new Error(result.error);
-  return { ...result.organizer, cookie: cookieFor("organizer", result.organizer) };
+  return { ...result.organizer, cookie: await cookieFor("organizer", result.organizer) };
 }
 
 export function makeEvent(id: string, changes: Partial<Event> = {}): Event {

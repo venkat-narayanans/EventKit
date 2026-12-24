@@ -66,7 +66,6 @@ import {
   isHashedPassword,
   isValidEmail,
 } from "./security";
-import { createSupabaseBrowserClient } from "./supabase/client";
 import { newId, newTicketId } from "./ids";
 import { getPortalRequest, loadPortalOrg, savePortalOrg, setManifestOrg } from "./portalScope";
 import { buildEventStandings } from "./standings";
@@ -249,20 +248,9 @@ async function drainQueue(): Promise<number> {
   }
 }
 
-function signOutSupabaseSession(): void {
+function endServerSession(): void {
   if (!canSyncWithServer()) return;
-  try {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      void supabase.auth.signOut().catch(() => {});
-    }
-    void fetch("/api/auth/session", {
-      method: "DELETE",
-      keepalive: true,
-    }).catch(() => {});
-  } catch {
-    // Non-fatal
-  }
+  void fetch("/api/auth/session", { method: "DELETE", keepalive: true }).catch(() => {});
 }
 
 /** Public copies of events have no owner. Keep what this device knows about its own. */
@@ -1172,7 +1160,7 @@ export const useStore = create<FestraStore>()(
             judgeScores: keep(state.judgeScores),
           };
         });
-        signOutSupabaseSession();
+        endServerSession();
       },
 
       currentParticipant: null,
@@ -1196,7 +1184,7 @@ export const useStore = create<FestraStore>()(
             submissions: state.submissions.filter((x) => !mine.has(x.teamId)),
           };
         });
-        signOutSupabaseSession();
+        endServerSession();
       },
 
       portalOrg: loadPortalOrg(),

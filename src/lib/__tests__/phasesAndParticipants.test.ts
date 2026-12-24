@@ -210,7 +210,7 @@ describe("Organizer Phases, On-Spot Registration & Participant Accounts", () => 
     const read = (cookie: string) =>
       participantGet(new Request("http://localhost:3001/api/participants", { headers: { cookie } }));
     expect((await read("none=1")).status).toBe(401);
-    const wsRes = await read(cookieFor("participant", loginData.participant));
+    const wsRes = await read(await cookieFor("participant", loginData.participant));
     expect(wsRes.status).toBe(200);
     expect((await wsRes.json()).teams).toHaveLength(1);
   });

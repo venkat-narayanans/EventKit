@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as { alert?: EventAlert };
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
 
     // Checks sign-in, role and event ownership, then saves it for the Student Portal.
     const saved = await runWorkspaceTransaction(() => {

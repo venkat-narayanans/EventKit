@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
-import { errorResponse, NO_STORE, readSessions, resolveActor } from "@/lib/apiSession";
+import {
+  errorResponse,
+  NO_STORE,
+  readSessions,
+  resolveActor,
+  signIn,
+  SUSPENDED,
+} from "@/lib/apiSession";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
-import { auditSecurityEvent, maskEmail, setSessionCookies } from "@/lib/serverSecurity";
+import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import {
   getStudentWorkspaceSnapshot,
   loginServerParticipant,
@@ -33,7 +40,7 @@ function tooMany(seconds: number, error: string) {
 /** The signed-in student's own squads. Who they are comes only from their cookie. */
 export async function GET(request: Request) {
   try {
-    const sessions = readSessions(request);
+    const sessions = await readSessions(request);
     const result = await readWorkspace(() => {
       const { participant } = resolveActor(sessions);
       return participant && { participant, ...getStudentWorkspaceSnapshot(participant) };
@@ -67,7 +74,7 @@ export async function POST(request: Request) {
       // Refreshing is cheap and a whole campus can share one address.
       const rate = checkRateLimit(`student-sync:${ip}`, 3000, 60_000);
       if (!rate.allowed) return tooMany(rate.retryAfterSeconds, "Too many requests.");
-      const sessions = readSessions(request);
+      const sessions = await readSessions(request);
       const passes = (Array.isArray(body.passes) ? body.passes : []).slice(0, 50);
       const orgId = typeof body.orgId === "string" ? body.orgId : undefined;
       const snapshot = await readWorkspace(() => {
@@ -129,11 +136,10 @@ export async function POST(request: Request) {
       email: maskEmail(res.participant.email),
     });
     const response = NextResponse.json(res, { headers: NO_STORE });
-    setSessionCookies(response, {
-      userId: res.participant.id,
-      email: res.participant.email,
-      role: "participant",
-    });
+    const { participant: previous } = await readSessions(request);
+    if (!(await signIn(request, response, res.participant, "participant", { previous }))) {
+      return NextResponse.json({ ok: false, error: SUSPENDED }, { status: 403 });
+    }
     return response;
   } catch (error) {
     return errorResponse(error, "Malformed request payload.");

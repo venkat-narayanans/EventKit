@@ -12,19 +12,18 @@ import {
   runWorkspaceTransaction,
   updateServerVolunteer,
   upsertOAuthServerOrganizer,
-  upsertOAuthServerParticipant,
 } from "../serverStore";
 import { apiRequest, cookieFor, load, makeOrganizer } from "./support/api";
 
-/** The Supabase login in this browser: which address, how, and when. */
-let supabaseLogin: { email: string; method: string; at: number } | null = null;
+/** The Supabase login in this browser: which address, and how. */
+let supabaseLogin: { email: string; method: string; verified?: boolean } | null = null;
 const signOut = vi.fn(async () => ({}));
 
 vi.mock("@/lib/supabase/server", () => ({
   isSupabaseServerConfigured: () => true,
   createSupabaseServerClient: async () => {
     const claims = supabaseLogin && {
-      amr: [{ method: supabaseLogin.method, timestamp: Math.floor(supabaseLogin.at / 1000) }],
+      amr: [{ method: supabaseLogin.method, timestamp: 1 }],
     };
     const token = `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.x`;
     return {
@@ -37,7 +36,16 @@ vi.mock("@/lib/supabase/server", () => ({
             user: supabaseLogin && {
               id: "u1",
               email: supabaseLogin.email,
-              app_metadata: { provider: "google", providers: ["email", "google"] },
+              identities: [
+                {
+                  provider: "google",
+                  identity_data: {
+                    sub: `google-${supabaseLogin.email}`,
+                    email: supabaseLogin.email,
+                    email_verified: supabaseLogin.verified ?? true,
+                  },
+                },
+              ],
               user_metadata: { full_name: "Google Name" },
             },
           },
@@ -58,6 +66,26 @@ const edit = async (body: Record<string, unknown>, cookie = "", ip?: string) => 
 };
 const settings = async (role: string, cookie: string) =>
   (await accountGet(apiRequest(`/api/account?role=${role}`, undefined, cookie))).json();
+/** Comes back from Google with this address. */
+const backFromGoogle = async (
+  email: string,
+  role: string,
+  cookie = "",
+  options: { confirm?: boolean; method?: string; verified?: boolean } = {}
+) => {
+  supabaseLogin = { email, method: options.method || "oauth", verified: options.verified };
+  const { GET } = await import("@/app/auth/callback/route");
+  const res = await GET(
+    new NextRequest(`http://localhost:3000/auth/callback?code=abc&role=${role}`, {
+      headers: {
+        cookie: `${cookie}; festra_oauth_confirm=${options.confirm ? "1" : ""}; sb-code-verifier=v`,
+      },
+    })
+  );
+  const name = role === "organizer" ? "festra_session" : "festra_participant_session";
+  const set = res.headers.getSetCookie().find((c) => c.startsWith(`${name}=`));
+  return { to: new URL(res.headers.get("location")!), cookie: set?.split(";")[0] || "" };
+};
 const firstCookie = (cookies: string[], name: string) =>
   cookies.find((c) => c.startsWith(`${name}=`))!.split(";")[0];
 
@@ -75,7 +103,7 @@ describe("Editing an account", () => {
       registerServerParticipant({ email: STUDENT, password: OLD, name: "Asha", college: "NIT" })
     );
     if (!res.ok) throw new Error(res.error);
-    cookie = cookieFor("participant", res.participant);
+    cookie = await cookieFor("participant", res.participant);
   });
   const student = () => getServerWorkspace().participants.find((p) => p.email === STUDENT)!;
   const details = { role: "participant", action: "updateDetails", name: "Asha R", organisation: "NIT Trichy" };
@@ -150,39 +178,73 @@ describe("Editing an account", () => {
     expect(await login(NEW)).toBe(200);
   });
 
-  it("does not let an older Google login back in after devices were signed out", async () => {
-    supabaseLogin = { email: STUDENT, method: "oauth", at: Date.now() - 60 * 60_000 };
-    const session = async () =>
-      (await sessionGet(apiRequest("/api/auth/session?role=participant"))).json();
-    expect((await session()).authenticated).toBe(true);
-    await edit({ role: "participant", action: "signOutOthers", currentPassword: OLD }, cookie, from);
-    expect((await session()).authenticated).toBe(false);
-    supabaseLogin.at = Date.now() + 1000;
-    expect((await session()).authenticated).toBe(true);
+  it("ignores a leftover Supabase login: only this app's own login counts", async () => {
+    supabaseLogin = { email: STUDENT, method: "oauth" };
+    const res = await sessionGet(apiRequest("/api/auth/session?role=participant"));
+    expect((await res.json()).authenticated).toBe(false);
   });
 
-  it("accepts a recent Google sign-in for the same address only", async () => {
-    supabaseLogin = { email: "someone@else.edu", method: "oauth", at: Date.now() };
+  it("signs out one chosen device, and never another person's", async () => {
+    const phone = await cookieFor("participant", student());
+    const stranger = await cookieFor("participant", { id: "p-2", email: "other@college.edu" });
+    const { devices } = await settings("participant", cookie);
+    expect(devices.filter((d: { current: boolean }) => d.current)).toHaveLength(1);
+    // The most recently used comes first.
+    const other = devices.find((d: { current: boolean }) => !d.current);
+    const out = { role: "participant", action: "signOutDevice", sessionId: other.id };
+
+    await edit(out, stranger, from);
+    expect((await settings("participant", phone)).ok).toBe(true);
+    expect((await edit(out, cookie, from)).status).toBe(200);
+    expect((await settings("participant", phone)).ok).toBe(false);
+    expect((await settings("participant", cookie)).ok).toBe(true);
+  });
+
+  it("accepts a fresh Google sign-in as proof for ten minutes", async () => {
     expect((await edit(details, cookie, from)).data.code).toBe("confirm");
-    supabaseLogin = { email: STUDENT, method: "oauth", at: Date.now() - 11 * 60_000 };
-    expect((await edit(details, cookie, from)).data.code).toBe("confirm");
-    // A Supabase password is not Google, even for a person who also uses Google.
-    supabaseLogin = { email: STUDENT, method: "password", at: Date.now() };
-    expect((await edit(details, cookie, from)).data.code).toBe("confirm");
-    supabaseLogin = { email: STUDENT, method: "oauth", at: Date.now() };
-    expect((await edit(details, cookie, from)).status).toBe(200);
+    const { cookie: fresh, to } = await backFromGoogle(STUDENT, "participant", cookie, { confirm: true });
+    expect(to.searchParams.get("confirm")).toBe("done");
+    expect((await edit(details, fresh, from)).status).toBe(200);
+    // The login from before Google was replaced.
+    expect((await settings("participant", cookie)).ok).toBe(false);
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    expect((await edit(details, fresh, from)).data.code).toBe("confirm");
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["a Supabase password", { method: "password" }],
+    ["an address Google has not checked", { verified: false }],
+  ])("refuses %s in place of Google", async (_name, options) => {
+    const back = await backFromGoogle(STUDENT, "participant", "", options);
+    expect(back.to.searchParams.get("auth_error")).toContain("Google did not confirm");
+    expect(back.cookie).toBe("");
+  });
+
+  it("drops a password that a stranger set before the owner arrived with Google", async () => {
+    const { cookie: owner } = await backFromGoogle(STUDENT, "participant");
+    expect(owner).not.toBe("");
+    expect((await settings("participant", owner)).settings.hasPassword).toBe(false);
+    // The stranger's open login and password are both dead.
+    expect((await settings("participant", cookie)).ok).toBe(false);
+    const login = await participantPost(
+      apiRequest("/api/participants", { action: "login", email: STUDENT, password: OLD }, "", from)
+    );
+    expect(login.status).toBe(401);
+  });
+
+  it("keeps the owner's own password when they confirm with Google", async () => {
+    const { cookie: fresh } = await backFromGoogle(STUDENT, "participant", cookie, { confirm: true });
+    expect((await settings("participant", fresh)).settings.hasPassword).toBe(true);
+    const later = await backFromGoogle(STUDENT, "participant");
+    expect((await settings("participant", later.cookie)).settings.hasPassword).toBe(true);
   });
 
   it("lets a student who only uses Google set a password", async () => {
-    const google = await runWorkspaceTransaction(
-      () => upsertOAuthServerParticipant({ email: "g@college.edu", name: "G" }).participant
-    );
-    const own = cookieFor("participant", google);
+    const { cookie: own } = await backFromGoogle("g@college.edu", "participant");
     expect((await settings("participant", own)).settings.hasPassword).toBe(false);
-    const body = { role: "participant", action: "changePassword", newPassword: NEW };
-    expect((await edit({ ...body, currentPassword: "Anything123" }, own, from)).data.code).toBe("confirm");
-    supabaseLogin = { email: "g@college.edu", method: "oauth", at: Date.now() };
-    expect((await edit(body, own, from)).status).toBe(200);
+    const res = await edit({ role: "participant", action: "changePassword", newPassword: NEW }, own, from);
+    expect(res.status).toBe(200);
     expect((await settings("participant", own)).ok).toBe(false);
   });
 
@@ -196,24 +258,12 @@ describe("Editing an account", () => {
   });
 
   it("does not replace the signed-in person when another Google account is chosen", async () => {
-    const { GET } = await import("@/app/auth/callback/route");
-    const back = async (email: string) => {
-      supabaseLogin = { email, method: "oauth", at: Date.now() };
-      return GET(
-        new NextRequest("http://localhost:3000/auth/callback?code=abc&role=participant", {
-          headers: { cookie: `${cookie}; festra_oauth_confirm=1; sb-code-verifier=v` },
-        })
-      );
-    };
-    const other = await back("someone@else.edu");
-    expect(new URL(other.headers.get("location")!).searchParams.get("confirm")).toBe("other");
-    expect(other.headers.getSetCookie().join()).not.toContain("festra_participant_session=");
+    const other = await backFromGoogle("someone@else.edu", "participant", cookie, { confirm: true });
+    expect(other.to.searchParams.get("confirm")).toBe("other");
+    expect(other.cookie).toBe("");
     expect(signOut).toHaveBeenCalled();
     expect(getServerWorkspace().participants).toHaveLength(1);
-
-    const same = new URL((await back(STUDENT)).headers.get("location")!);
-    expect(same.searchParams.get("confirm")).toBe("done");
-    expect(same.searchParams.get("tab")).toBe("account");
+    expect((await settings("participant", cookie)).ok).toBe(true);
   });
 
   describe("in the dashboard", () => {
@@ -226,8 +276,7 @@ describe("Editing an account", () => {
         );
       await volunteer(owner.id, "v1@nitt.edu");
       await volunteer(rival.id, "v2@other.edu");
-      supabaseLogin = { email: "owner@nitt.edu", method: "oauth", at: Date.now() };
-      const res = await edit({ role: "organizer", action: "updateDetails", name: "Dr Rao", organisation: "NITT Fest Office" }, owner.cookie, from);
+      const res = await edit({ role: "organizer", action: "updateDetails", name: "Dr Rao", organisation: "NITT Fest Office", currentPassword: "StrongPass#2026" }, owner.cookie, from);
       expect(res.status).toBe(200);
       const org = (email: string) => getServerWorkspace().organizers.find((o) => o.email === email)!;
       expect(org("v1@nitt.edu").institution).toBe("NITT Fest Office");
@@ -244,7 +293,7 @@ describe("Editing an account", () => {
         createServerVolunteer({ ownerId: owner.id, email: "v@nitt.edu", password: OLD, name: "V", volunteerRole: "gate_only" })
       );
       if (!made.ok) throw new Error(made.error);
-      const own = cookieFor("organizer", made.volunteer);
+      const own = await cookieFor("organizer", made.volunteer);
       const rename = await edit({ role: "organizer", action: "updateDetails", name: "Chief Judge", organisation: "X", currentPassword: OLD }, own, from);
       expect(rename.status).toBe(403);
       await new Promise((r) => setTimeout(r, 5));
