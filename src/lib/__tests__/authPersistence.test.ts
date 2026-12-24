@@ -314,7 +314,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
     });
 
     try {
-      const res = await warmupGet();
+      const res = await warmupGet(new Request("https://festra.test/api/auth/warmup"));
       const data = await res.json();
       expect(res.status).toBe(200);
       expect(data.ok).toBe(true);
@@ -323,7 +323,7 @@ describe("Cross-Device Organizer, Payment Persistence & OWASP Top 10 Security", 
 
       // Persistent 526 returns structured JSON 503 so client shows inline retry instead of raw Cloudflare HTML
       vi.stubGlobal("fetch", async () => new Response("526", { status: 526 }));
-      const sleepingRes = await warmupGet();
+      const sleepingRes = await warmupGet(new Request("https://festra.test/api/auth/warmup"));
       const sleepingData = await sleepingRes.json();
       expect(sleepingRes.status).toBe(503);
       expect(sleepingData.waking).toBe(true);

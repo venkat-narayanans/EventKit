@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { googleReturnsTo } from "@/lib/googleReturn";
 import { readWorkspace } from "@/lib/serverStore";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -50,6 +51,21 @@ export async function GET() {
               googleEnabled: false,
               error:
                 "Google Sign-In provider is disabled in Supabase Auth settings.",
+            },
+            { status: 400, headers: { "Cache-Control": "no-store" } }
+          );
+        }
+
+        // A preview has other data and other code than the live site, so nobody may land there unasked.
+        if (
+          process.env.VERCEL_ENV === "preview" &&
+          !(await googleReturnsTo(supabaseUrl, `https://${request.headers.get("host")}`))
+        ) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error:
+                "This is a test copy of Feztra, and Google would take you to the live site. Sign in below with your email and password.",
             },
             { status: 400, headers: { "Cache-Control": "no-store" } }
           );
