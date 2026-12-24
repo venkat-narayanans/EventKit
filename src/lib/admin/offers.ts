@@ -64,7 +64,7 @@ export function eventOffers(event: Event, staff: Who): OfferedAction[] {
 
 export function organizerOffers(organizer: OrganizerAccount, staff: Who): OfferedAction[] {
   if (organizer.accountRole === "volunteer" || !mayStaff(staff, "organizers.decide")) return [];
-  const who = `${organizer.name}, ${organizer.institution}`;
+  const who = [organizer.name, organizer.institution].filter(Boolean).join(", ");
   const approval = organizer.approval || "approved";
   const offers: OfferedAction[] = [];
   if (approval !== "approved") {

@@ -13,6 +13,7 @@ import {
   StandingRow,
 } from "@/types";
 import { certificateCodeFor } from "./ids";
+import { SITE_URL } from "./seo";
 import { isValidEmail } from "./security";
 import { mayEnter } from "./teamFee";
 import { buildCertificateVerifyUrl, buildQrSvgPaths } from "./qr";
@@ -773,7 +774,7 @@ export function buildTeamLeadCertificateBatches(
  */
 export function buildTeamLeadMailtoLink(
   batch: TeamLeadCertBatch,
-  origin: string = "https://festra.app"
+  origin: string = SITE_URL
 ): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
   const isWinner = batch.batchType === "winner";

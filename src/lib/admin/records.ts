@@ -155,7 +155,7 @@ async function person(id: string, staff: StaffSession): Promise<Found | null> {
         ...text("Joined", found.createdAt, { kind: "date" }),
         ...text("Last sign-in", found.lastSignInAt, { kind: "date" }),
         ...(found.userId ? [] : text("Note", "Has not signed in since sign-ins were renewed, so there is nothing to sign out.")),
-        ...(organizer && organizer.accountRole !== "volunteer" ? text("Organiser page", organizer.institution, { kind: "link", href: page("organisers", organizer.id) }) : []),
+        ...(organizer && organizer.accountRole !== "volunteer" ? text("Organiser page", organizer.institution || organizer.name, { kind: "link", href: page("organisers", organizer.id) }) : []),
       ],
       actions,
       lists: [
@@ -247,7 +247,7 @@ const event = (id: string, staff: StaffSession): Found | null => {
     noteType: "event",
     auditType: "event",
     facts: [
-      ...(owner ? text("Organiser", owner.institution, { kind: "link", href: page("organisers", owner.id) }) : []),
+      ...(owner ? text("Organiser", owner.institution || owner.name, { kind: "link", href: page("organisers", owner.id) }) : []),
       ...(owner?.approval && owner.approval !== "approved" ? text("Hidden", "The organiser is not approved, so students cannot see it.") : []),
       ...text("Why it is paused", e.pauseReason),
       ...text("Place", e.venue),

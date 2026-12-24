@@ -144,7 +144,9 @@ export function filterRows(rows: Row[], query: TableQuery, columns: Column[], fi
     const text = [row.id, ...Object.values(row.cells), ...Object.values(row.tags?.search ? [row.tags.search].flat() : [])]
       .join(" ")
       .toLowerCase();
-    return words.every((w) => text.includes(w));
+    // "Squad 7" must not find every pass number with a 7 in it.
+    const starts = ` ${text.replace(/[^\p{L}\p{N}]+/gu, " ")}`;
+    return words.every((w) => (w.length < 3 ? starts.includes(` ${w}`) : text.includes(w)));
   });
   const column = columns.find((c) => c.key === query.sort && c.sortable !== false);
   if (!column) return found;

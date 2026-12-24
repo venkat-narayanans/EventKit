@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
 import {
   editAccount,
+  proveOwner,
   getAccountSettings,
   type AccountEdit,
   type AccountRole,
 } from "@/lib/accountSettings";
+import { callAccounts } from "@/lib/accountsDb";
 import { errorResponse, NO_STORE, readSessions, resolveActor, signIn, SUSPENDED } from "@/lib/apiSession";
 import { checkRateLimit, getClientIp, verifySameOrigin } from "@/lib/security";
+import { PARTICIPANT_COOKIE_NAME, SESSION_COOKIE_NAME } from "@/lib/sessions";
 import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
-import { readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
+import { collectOwnData, eraseOwnData, whyKeepAccount } from "@/lib/ownData";
+import { getServerWorkspace, readWorkspace, runWorkspaceTransaction } from "@/lib/serverStore";
 import { checkLoginLimit } from "@/lib/sharedRateLimit";
 import { endSessions, isFresh, listSessions } from "@/lib/sessions";
 
@@ -83,8 +87,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true }, { headers: NO_STORE });
     }
 
+    const isDataRequest = body?.action === "downloadData" || body?.action === "deleteAccount";
     const edit = body && toEdit(body);
-    if (!body || !edit) return refuse(400, "Unsupported account action.");
+    if (!body || (!edit && !isDataRequest)) return refuse(400, "Unsupported account action.");
     if (!session) return refuse(401, SIGN_IN_AGAIN);
     const email = session.email.toLowerCase();
 
@@ -98,6 +103,39 @@ export async function POST(request: Request) {
         auditSecurityEvent("account_edit_locked", { ip, role, email: maskEmail(email) });
         return refuse(429, "Too many attempts. Please wait a minute and try again.");
       }
+    }
+
+    if (!edit) {
+      const isDelete = body.action === "deleteAccount";
+      const answer = await readWorkspace(() => {
+        const me = resolveActor(sessions)[role];
+        if (!me) return { refused: { status: 401, error: SIGN_IN_AGAIN, code: undefined } };
+        const refused = proveOwner(role, me, { password, google });
+        if (refused) return { refused };
+        const reason = isDelete ? whyKeepAccount(role, me) : null;
+        if (reason) return { refused: { status: 409, error: reason, code: undefined } };
+        const wanted = me.email.toLowerCase();
+        const { organizers, participants } = getServerWorkspace();
+        const hasOther = (role === "organizer" ? participants : organizers).some((a) => a.email.toLowerCase() === wanted);
+        return { me: { id: me.id, email: me.email }, hasOther, data: isDelete ? null : collectOwnData(role, me) };
+      });
+      if (answer.refused) {
+        if (answer.refused.code === "wrong_password") auditSecurityEvent("account_edit_wrong_password", { ip, role, email: maskEmail(email) });
+        return refuse(answer.refused.status, answer.refused.error, { code: answer.refused.code });
+      }
+      if (!isDelete) return NextResponse.json({ ok: true, data: answer.data }, { headers: NO_STORE });
+      // One address can have a student and an organiser account. The sign-in record goes with the last of them.
+      if (!answer.hasOther) {
+        const erased = await callAccounts<{ ok: boolean }>("app_user_erase", { p_email: email });
+        if (!erased.ok) return refuse(409, "This address belongs to the site's own staff. Another admin has to remove that role first.");
+      } else {
+        await endSessions({ personId: session.personId, kind: role, reason: "erased" });
+      }
+      await runWorkspaceTransaction(() => eraseOwnData(role, answer.me));
+      auditSecurityEvent("account_deleted", { ip, role });
+      const response = NextResponse.json({ ok: true }, { headers: NO_STORE });
+      response.cookies.delete(role === "organizer" ? SESSION_COOKIE_NAME : PARTICIPANT_COOKIE_NAME);
+      return response;
     }
 
     const result = await runWorkspaceTransaction(() => {

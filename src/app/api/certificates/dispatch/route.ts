@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { errorResponse, readSessions, resolveActor } from "@/lib/apiSession";
 import { buildCertificateVerifyUrl } from "@/lib/qr";
+import { canSendNow } from "@/lib/mail";
 import { sendEmails, type OutgoingEmail } from "@/lib/resend";
 import {
   checkRateLimit,
@@ -213,7 +214,7 @@ export async function POST(request: Request) {
       : singles.map((c) => studentEmail(c, lookup(c.certificateCode), origin, body.subject));
 
     const resendKey = process.env.RESEND_API_KEY;
-    if (!resendKey) {
+    if (!resendKey || !(await canSendNow())) {
       return NextResponse.json({
         ok: true,
         mode: "not-configured",
@@ -226,7 +227,7 @@ export async function POST(request: Request) {
 
     const results = await sendEmails(
       resendKey,
-      process.env.EMAIL_FROM_ADDRESS || "FESTRA Credentials <noreply@festra.app>",
+      process.env.EMAIL_FROM_ADDRESS!,
       emails
     );
     const sentIds = emails.filter((_, i) => results[i]).flatMap((e) => e.certIds);

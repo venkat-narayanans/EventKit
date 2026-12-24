@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { ContactPayload, validateContactPayload } from "@/lib/contact";
+import { raiseAlert } from "@/lib/alerts";
+import { readSettings } from "@/lib/siteSettings";
 import {
   checkRateLimit,
   escapeHtml,
@@ -37,9 +39,8 @@ export async function POST(request: Request) {
 
     const ticketRef = `MSG-${Date.now().toString(36).toUpperCase()}`;
     const resendKey = process.env.RESEND_API_KEY;
-    const inboxEmail = process.env.CONTACT_INBOX_EMAIL || "support@festra.app";
-    const fromAddr =
-      process.env.EMAIL_FROM_ADDRESS || "FESTRA Contact <noreply@festra.app>";
+    const inboxEmail = (await readSettings()).supportEmail || process.env.CONTACT_INBOX_EMAIL;
+    const fromAddr = process.env.EMAIL_FROM_ADDRESS;
 
     const safeName = escapeHtml(body.name?.trim());
     const safeEmail = escapeHtml(body.email?.trim());
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
     );
     const replyTo = stripControlChars(body.email, 160);
 
-    if (resendKey) {
+    if (resendKey && inboxEmail && fromAddr) {
       const emailRes = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -95,11 +96,17 @@ export async function POST(request: Request) {
       });
     }
 
+    // Without an email service, the message waits for the admins in the panel.
+    await raiseAlert(`contact:${ticketRef}`, "info", `Contact form: ${headerSubject}`, {
+      name: body.name!.trim().slice(0, 120),
+      email: replyTo,
+      message: body.message!.trim().slice(0, 4000),
+    });
     return NextResponse.json({
       ok: true,
       mode: "recorded",
       ticketRef,
-      message: "Inquiry received cleanly. Reference ID: " + ticketRef,
+      message: "Your message is saved. Reference: " + ticketRef,
     });
   } catch {
     return NextResponse.json(

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import * as webpush from "web-push";
 import { errorResponse, readSessions, resolveActor } from "@/lib/apiSession";
+import { canSendNow } from "@/lib/mail";
+import { SITE_URL } from "@/lib/seo";
 import { sendEmails } from "@/lib/resend";
 import {
   getPushSubscribersForEvent,
@@ -67,7 +69,7 @@ export async function POST(request: Request) {
     // Send true background Web Push notifications to all subscribed phones/browsers (Android & iOS PWA)
     const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
-    const vapidSubject = process.env.VAPID_SUBJECT || "mailto:support@festra.app";
+    const vapidSubject = process.env.VAPID_SUBJECT || SITE_URL;
 
     let pushSent = 0;
     const expiredEndpoints: string[] = [];
@@ -135,12 +137,11 @@ export async function POST(request: Request) {
     // Optional external email delivery via Resend
     if (cleanAlert.channel === "email") {
       const resendKey = process.env.RESEND_API_KEY;
-      const fromAddr =
-        process.env.EMAIL_FROM_ADDRESS || "FESTRA Alerts <noreply@festra.app>";
+      const fromAddr = process.env.EMAIL_FROM_ADDRESS;
 
-      if (!resendKey) {
+      if (!resendKey || !fromAddr || !(await canSendNow())) {
         detailNote =
-          "Delivered to Student Portal & Mobile App. Set RESEND_API_KEY in Vercel to also send emails.";
+          "Shown in the student portal. Emails are not switched on for this site yet.";
       } else if (uniqueEmails.length === 0) {
         detailNote =
           "Delivered to Student Portal & Mobile App (no participant email addresses registered yet).";

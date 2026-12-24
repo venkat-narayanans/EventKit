@@ -147,7 +147,7 @@ const TABLES: Record<string, TableDef> = {
               cells: {
                 title: e.title,
                 stage: e.pausedAt ? "Paused" : EVENT_STAGES[stage].label,
-                organizer: owner?.institution || "",
+                organizer: owner?.institution || owner?.name || "",
                 registered: state.teams.filter((t) => t.eventId === e.id && !t.cancelledAt).length,
                 limit: e.maxTeams || null,
                 starts: e.startDate,
@@ -231,7 +231,7 @@ const TABLES: Record<string, TableDef> = {
                 id: o.id,
                 href: `/admin/organisers/${encodeURIComponent(o.id)}`,
                 cells: {
-                  institution: o.institution,
+                  institution: o.institution || o.name,
                   name: o.name,
                   email: emailFor(staff, o.email),
                   approval: APPROVAL[approval],

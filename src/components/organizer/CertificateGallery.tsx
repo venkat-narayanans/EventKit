@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { CertificateBatchType, GeneratedCertificate, RegisteredTeam } from "@/types";
+import { SITE_URL } from "@/lib/seo";
 import { useStore } from "@/lib/store";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import { buildCertificateVerifyUrl } from "@/lib/qr";
@@ -214,7 +215,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     }
 
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://festra.app";
+      typeof window !== "undefined" ? window.location.origin : SITE_URL;
 
     await dispatch({
       dispatchMode: "team_leads",
@@ -1179,7 +1180,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                               <a
                                 href={buildTeamLeadMailtoLink(
                                   batch,
-                                  typeof window !== "undefined" ? window.location.origin : "https://festra.app"
+                                  typeof window !== "undefined" ? window.location.origin : SITE_URL
                                 )}
                                 className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                               >

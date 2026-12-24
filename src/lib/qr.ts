@@ -1,4 +1,5 @@
 import { ADMISSION_LABELS, admissionOf, isAdmitted } from "./eventStage";
+import { SITE_URL } from "./seo";
 import QRCode from "qrcode";
 import type { RegisteredTeam } from "@/types";
 
@@ -91,7 +92,7 @@ export function buildCertificateVerifyUrl(code: string, origin?: string): string
     origin ||
     (typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
-      : "https://festra.app");
+      : SITE_URL);
   return `${base.replace(/\/$/, "")}/verify/${encodeURIComponent(code || "PREVIEW")}`;
 }
 

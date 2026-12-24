@@ -97,6 +97,12 @@ function checkProof(account: Account, proof: OwnerProof): Refusal | null {
     : { ok: false, status: 403, code: "wrong_password", error: "That is not your current password." };
 }
 
+/** The same proof as every other change to an account, for actions that live elsewhere. */
+export function proveOwner(role: AccountRole, me: { id: string; email: string }, proof: OwnerProof): Refusal | null {
+  const account = findAccount(role, me.email, me.id);
+  return account ? checkProof(account, proof) : { ok: false, status: 401, error: "Please sign in again." };
+}
+
 /**
  * For changes outside the account itself that need the same proof, such as where
  * the money goes. With `change`, also writes a line in the account's history.
