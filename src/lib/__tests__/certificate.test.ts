@@ -25,9 +25,9 @@ import { CanvasElement, Event, JudgeScore, MilestoneSubmission, RegisteredTeam }
 
 describe("Verifiable Certificate & Typography Engine", () => {
   it("generates deterministic tamper-proof hashes for valid credentials", () => {
-    const hash1 = generateVerificationHash("FESTRA-2026-NIT-0042", "20CS101", "event_ai_hack", "winner");
-    const hash2 = generateVerificationHash("FESTRA-2026-NIT-0042", "20CS101", "event_ai_hack", "winner");
-    const hashDifferent = generateVerificationHash("FESTRA-2026-NIT-0042", "20CS102", "event_ai_hack", "winner");
+    const hash1 = generateVerificationHash("Feriapass-2026-NIT-0042", "20CS101", "event_ai_hack", "winner");
+    const hash2 = generateVerificationHash("Feriapass-2026-NIT-0042", "20CS101", "event_ai_hack", "winner");
+    const hashDifferent = generateVerificationHash("Feriapass-2026-NIT-0042", "20CS102", "event_ai_hack", "winner");
 
     expect(hash1).toBe(hash2);
     expect(hash1).not.toBe(hashDifferent);
@@ -52,15 +52,15 @@ describe("Verifiable Certificate & Typography Engine", () => {
 
   it("formats correct LinkedIn Add-to-Profile URLs with prefilled metadata", () => {
     const url = generateLinkedInCertificateUrl({
-      certificateCode: "FESTRA-2026-NIT-0042",
+      certificateCode: "Feriapass-2026-NIT-0042",
       eventName: "HackSphere 2026",
       institutionName: "NIT Trichy",
       issueDate: "2026-11-14",
-      verificationUrl: "https://verify.festra.dev/c/FESTRA-2026-NIT-0042",
+      verificationUrl: "https://verify.festra.dev/c/Feriapass-2026-NIT-0042",
     });
 
     expect(url).toContain("https://www.linkedin.com/profile/add");
-    expect(url).toContain("FESTRA-2026-NIT-0042");
+    expect(url).toContain("Feriapass-2026-NIT-0042");
     expect(url).toContain("NIT+Trichy");
   });
 

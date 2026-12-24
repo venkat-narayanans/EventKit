@@ -24,7 +24,7 @@ export async function generateMetadata({
       ? "Verify Certificate"
       : `Verify Certificate ${decoded}`,
     description: isLookup
-      ? "Check whether a certificate was issued through Festra."
+      ? "Check whether a certificate was issued through Feriapass."
       : `Check certificate ${decoded}: who it was issued to, and for which event.`,
     alternates: {
       canonical: `/verify/${encodeURIComponent(decoded)}`,

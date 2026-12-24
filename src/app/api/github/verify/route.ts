@@ -48,7 +48,7 @@ export async function GET(request: Request) {
 
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "FESTRA-Verification/1.0",
+    "User-Agent": "Feriapass-Verification/1.0",
   };
   if (process.env.GITHUB_TOKEN) {
     headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;

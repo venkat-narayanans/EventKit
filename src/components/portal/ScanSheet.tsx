@@ -21,7 +21,7 @@ export const ScanSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       setMessage(
         raw.startsWith("FESTRA|")
           ? "That is an admit pass. Scan the code on the event's poster."
-          : "That code is not from a Festra event poster."
+          : "That code is not from a Feriapass event poster."
       );
       return false;
     }

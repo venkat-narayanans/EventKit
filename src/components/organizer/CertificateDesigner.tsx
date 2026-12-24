@@ -527,7 +527,7 @@ export const CertificateDesigner: React.FC = () => {
       filename: `Sample_Certificate_${safeName}.svg`,
       textContent: svg,
       mimeType: "image/svg+xml;charset=utf-8",
-      shareTitle: "FESTRA Certificate (SVG)",
+      shareTitle: "Feriapass Certificate (SVG)",
     });
   };
 
@@ -544,7 +544,7 @@ export const CertificateDesigner: React.FC = () => {
         filename: `Sample_Certificate_${safeName}.png`,
         dataUrl,
         mimeType: "image/png",
-        shareTitle: "FESTRA Certificate (PNG)",
+        shareTitle: "Feriapass Certificate (PNG)",
       });
     } catch {
       handleDownloadSampleSvg();

@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     const resendKey = process.env.RESEND_API_KEY;
     const inboxEmail = process.env.CONTACT_INBOX_EMAIL || "support@festra.app";
     const fromAddr =
-      process.env.EMAIL_FROM_ADDRESS || "FESTRA Contact <noreply@festra.app>";
+      process.env.EMAIL_FROM_ADDRESS || "Feriapass Contact <noreply@festra.app>";
 
     const safeName = escapeHtml(body.name?.trim());
     const safeEmail = escapeHtml(body.email?.trim());
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
           subject: headerSubject,
           html: `
             <div style="font-family:Inter,Arial,sans-serif;padding:20px;max-width:560px">
-              <h3>New FESTRA Contact Submission (${escapeHtml(ticketRef)})</h3>
+              <h3>New Feriapass Contact Submission (${escapeHtml(ticketRef)})</h3>
               <p><strong>Name:</strong> ${safeName}</p>
               <p><strong>Email:</strong> ${safeEmail}</p>
               <p><strong>Institution:</strong> ${safeInstitution}</p>

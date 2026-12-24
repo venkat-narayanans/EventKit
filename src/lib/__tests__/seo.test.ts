@@ -32,7 +32,7 @@ describe("Production SEO, Structured Data & Contact Validation", () => {
   it("produces valid JSON-LD schemas for Organization, SoftwareApplication, and Breadcrumbs", () => {
     const org = buildOrganizationSchema();
     expect(org["@type"]).toBe("Organization");
-    expect(org.name).toBe("FESTRA");
+    expect(org.name).toBe("Feriapass");
 
     const app = buildSoftwareAppSchema();
     expect(app["@type"]).toBe("SoftwareApplication");
@@ -54,7 +54,7 @@ describe("Production SEO, Structured Data & Contact Validation", () => {
         email: "priya@college.edu",
         institution: "NIT Trichy",
         subject: "Campus Pro",
-        message: "We would like to run our 3-day tech fest using FESTRA.",
+        message: "We would like to run our 3-day tech fest using Feriapass.",
       }).valid
     ).toBe(true);
 

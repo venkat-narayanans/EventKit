@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenCreateEvent, onOpenQrModal
       <div className="flex items-center gap-2 px-4 pb-1.5 pt-2.5">
         <button
           type="button"
-          aria-label="Festra, first page"
+          aria-label="Feriapass, first page"
           onClick={() => {
             setActiveSection(defaultSection);
             pushAppUrl({ view: "dashboard", section: defaultSection });

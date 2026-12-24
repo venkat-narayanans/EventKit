@@ -15,7 +15,7 @@ import { formatDay, pbtn } from "./ui";
 export const PassCard: React.FC<{ team: RegisteredTeam; event?: Event }> = ({ team, event }) => (
   <article className="overflow-hidden rounded-3xl border border-slate-300 bg-white text-slate-900">
     <div className="flex items-center justify-between gap-3 bg-amber-400 px-5 py-3">
-      <span className="text-sm font-semibold">Festra admit pass</span>
+      <span className="text-sm font-semibold">Feriapass admit pass</span>
       <span className="text-sm font-semibold">
         {team.paymentStatus === "pending" ? "Payment pending" : team.checkedIn ? "Checked in" : "Ready to scan"}
       </span>

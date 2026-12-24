@@ -1641,7 +1641,7 @@ export function upsertOAuthServerOrganizer(data: {
   );
 
   if (existing) {
-    // The name stays as the person set it in Festra. Google's name is only a first guess.
+    // The name stays as the person set it in Feriapass. Google's name is only a first guess.
     const updated: OrganizerAccount = {
       ...existing,
       name: existing.name || stripControlChars(data.name || "", 120).trim(),

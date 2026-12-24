@@ -339,7 +339,7 @@ export const LandingPage: React.FC = () => {
         <header className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-8">
           <button
             type="button"
-            aria-label="Festra, back to top"
+            aria-label="Feriapass, back to top"
             onClick={() => window.scrollTo?.({ top: 0, behavior: "smooth" })}
           >
             <FestraWordmark />
@@ -394,7 +394,7 @@ export const LandingPage: React.FC = () => {
               </span>
             </h1>
             <p className="mt-6 max-w-[34rem] text-lg leading-relaxed sm:text-xl">
-              Festra is event software for colleges. Students register and get a QR pass, volunteers scan it
+              Feriapass is event software for colleges. Students register and get a QR pass, volunteers scan it
               at every desk, and your results, certificates and NAAC report come from the same record.
             </p>
 
@@ -549,7 +549,7 @@ export const LandingPage: React.FC = () => {
             )}
 
             <p className="mt-6 text-base text-slate-700">
-              {authTab === "signup" ? "Already have an account?" : "New to Festra?"}{" "}
+              {authTab === "signup" ? "Already have an account?" : "New to Feriapass?"}{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -584,7 +584,7 @@ export const LandingPage: React.FC = () => {
 
       <footer className="bg-blue-900 text-blue-100">
         <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-12 sm:px-8 md:flex-row md:items-end md:justify-between">
-          <p className="type-display text-4xl text-white sm:text-5xl">Festra</p>
+          <p className="type-display text-4xl text-white sm:text-5xl">Feriapass</p>
           <ul className="flex flex-wrap gap-x-6 gap-y-3 text-base">
             <li><Link href="/verify/LOOKUP" className="hover:text-white hover:underline">Verify a certificate</Link></li>
             <li><Link href="/contact" className="hover:text-white hover:underline">Contact</Link></li>

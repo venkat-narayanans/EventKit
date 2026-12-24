@@ -288,10 +288,10 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     void saveOrShareGeneratedFile({
-      filename: `FESTRA_${activeTab}_email_dispatch_${activeList.length}.csv`,
+      filename: `Feriapass_${activeTab}_email_dispatch_${activeList.length}.csv`,
       textContent: csv,
       mimeType: "text/csv;charset=utf-8;",
-      shareTitle: "FESTRA Certificate Dispatch CSV",
+      shareTitle: "Feriapass Certificate Dispatch CSV",
     });
   };
 
@@ -354,7 +354,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     printWin.document.write(`<!DOCTYPE html>
 <html>
 <head>
-  <title>FESTRA ${activeTab === "winner" ? "Winner" : "Participation"} Certificates (${targetCerts.length})</title>
+  <title>Feriapass ${activeTab === "winner" ? "Winner" : "Participation"} Certificates (${targetCerts.length})</title>
   <style>
     @page { size: A4 landscape; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -373,7 +373,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
 </head>
 <body>
   <div class="toolbar">
-    <div><strong>FESTRA Certificate Pack</strong> — ${targetCerts.length} ${activeTab === "winner" ? "Winner" : "Participation"} Certificates Ready</div>
+    <div><strong>Feriapass Certificate Pack</strong> — ${targetCerts.length} ${activeTab === "winner" ? "Winner" : "Participation"} Certificates Ready</div>
     <button onclick="window.print()">Print / Save All as PDF</button>
   </div>
   ${pagesHtml}

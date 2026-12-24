@@ -129,7 +129,7 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({ state, events, needsInst
       {permission === "unsupported" && needsInstall && (
         <div className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4">
           <p className="text-base">
-            <strong className="font-semibold">Get alerts on your lock screen.</strong> On iPhone, add Festra to your home screen first.
+            <strong className="font-semibold">Get alerts on your lock screen.</strong> On iPhone, add Feriapass to your home screen first.
           </p>
           <button type="button" onClick={onInstall} className={`${pbtn.brand} w-full`}>
             Show me how
@@ -147,7 +147,7 @@ export const AlertsPage: React.FC<AlertsPageProps> = ({ state, events, needsInst
         </div>
       )}
       {permission === "denied" && (
-        <Notice>Alerts are blocked for Festra. Allow notifications in your phone or browser settings. You can still read them here.</Notice>
+        <Notice>Alerts are blocked for Feriapass. Allow notifications in your phone or browser settings. You can still read them here.</Notice>
       )}
 
       {alerts.length === 0 ? (

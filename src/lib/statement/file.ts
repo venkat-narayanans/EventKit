@@ -9,7 +9,7 @@ export class StatementFileError extends Error {
 }
 
 const MAX_BYTES = 20 * 1024 * 1024;
-const SAVE_AGAIN = "Festra cannot read this kind of file. Download the statement as PDF, Excel (.xlsx) or CSV.";
+const SAVE_AGAIN = "Feriapass cannot read this kind of file. Download the statement as PDF, Excel (.xlsx) or CSV.";
 
 const toLine = (values: string[]): Line => ({
   cells: values

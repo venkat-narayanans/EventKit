@@ -631,7 +631,7 @@ export function buildMailtoLink(cert: GeneratedCertificate): string {
     "You can view, download, and add this cryptographically verified credential directly to your LinkedIn profile.",
     "",
     "Warm regards,",
-    "Event Organizing Committee • Powered by FESTRA",
+    "Event Organizing Committee • Powered by Feriapass",
   ];
 
   return `mailto:${encodeURIComponent(cert.recipient.email)}?subject=${encodeURIComponent(
@@ -733,7 +733,7 @@ export function buildTeamLeadMailtoLink(
     "Please share these individual verification & download links with your team members.",
     "",
     "Warm regards,",
-    "Event Organizing Committee • FESTRA",
+    "Event Organizing Committee • Feriapass",
   ];
 
   return `mailto:${encodeURIComponent(batch.leaderEmail)}?subject=${encodeURIComponent(
@@ -817,7 +817,7 @@ export interface CertificateTemplatePreset {
 export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
   {
     id: "festra_blue",
-    name: "FESTRA Electric Blue",
+    name: "Feriapass Electric Blue",
     tagline: "Crisp white & electric blue modern institutional style",
     previewBg: "linear-gradient(135deg, #ffffff 0%, #eff6ff 100%)",
     previewAccent: "#2563eb",
@@ -1563,7 +1563,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host College / Institution",
-          text: "FESTRA HACKATHON CREDENTIAL • VERIFIED PROOF OF WORK",
+          text: "FERIAPASS HACKATHON CREDENTIAL • VERIFIED PROOF OF WORK",
           xPercent: 50,
           yPercent: 16,
           fontSize: 16,
@@ -2256,7 +2256,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host Authority",
-          text: "FESTRA PRESTIGE LAUREATE • OFFICIAL AWARD",
+          text: "FERIAPASS PRESTIGE LAUREATE • OFFICIAL AWARD",
           xPercent: 50,
           yPercent: 16,
           fontSize: 16,
@@ -2334,7 +2334,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "custom_text",
           label: "Citation Note",
-          text: "Recorded on the immutable FESTRA credential registry with SHA-256 verification.",
+          text: "Recorded on the immutable Feriapass credential registry with SHA-256 verification.",
           xPercent: 50,
           yPercent: 70,
           fontSize: 16,
@@ -2417,7 +2417,7 @@ export interface CertificateThemePreset {
 export const CERTIFICATE_THEMES: CertificateThemePreset[] = [
   {
     id: "festra_cobalt",
-    name: "Festra Cobalt",
+    name: "Feriapass Cobalt",
     tagline: "Crisp blue editorial + high-impact display title",
     swatches: ["#ffffff", "#2563eb", "#0f172a", "#1e3a8a"],
     backgroundColor: "#ffffff",
@@ -2811,7 +2811,7 @@ export function renderCertificateToSvg(
               <path d="${qrPath}" fill="#0f172a"/>
             </g>
             <text x="${cx - bw / 2 + 58}" y="${cy - 2}" font-family="monospace" font-size="11" font-weight="700" fill="${el.color || "#1e3a8a"}">${escapeXml(label)}</text>
-            <text x="${cx - bw / 2 + 58}" y="${cy + 13}" font-family="Inter, sans-serif" font-size="9" fill="#64748b">SHA-256 FESTRA PROOF</text>
+            <text x="${cx - bw / 2 + 58}" y="${cy + 13}" font-family="Inter, sans-serif" font-size="9" fill="#64748b">SHA-256 FERIAPASS PROOF</text>
           </g>
         `;
       }

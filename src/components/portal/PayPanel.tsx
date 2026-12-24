@@ -10,7 +10,7 @@ import type { Event, PaymentCheck, RegisteredTeam } from "@/types";
 import { openCheckout } from "./checkout";
 import { Field, Notice, pbtn, pfield } from "./ui";
 
-const UNREACHABLE = "Festra cannot be reached. Check your internet and try again.";
+const UNREACHABLE = "Feriapass cannot be reached. Check your internet and try again.";
 
 async function ask(body: Record<string, unknown>) {
   let res: Response;
@@ -378,7 +378,7 @@ const OnlinePay: React.FC<PanelProps> = ({ team, event }) => {
               className={`${pfield} tabular-nums`}
             />
           </Field>
-          <p className="text-sm text-slate-600">The payment company needs it. Festra does not keep it.</p>
+          <p className="text-sm text-slate-600">The payment company needs it. Feriapass does not keep it.</p>
           <button type="submit" disabled={step !== "idle"} className={`${pbtn.primary} w-full`}>
             {step !== "idle" && <Loader2 className="h-5 w-5 animate-spin" />}
             {step === "confirming" ? "Confirming your payment" : step === "opening" ? "Opening the payment" : `Pay ${price}`}

@@ -94,7 +94,7 @@ export function evaluateCheckpointScan(params: {
     return {
       status: "invalid",
       checkpoint,
-      message: parsed.reason || "This QR code is not a Festra pass.",
+      message: parsed.reason || "This QR code is not a Feriapass pass.",
     };
   }
 

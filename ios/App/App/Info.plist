@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>FESTRA</string>
+        <string>Feriapass</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -49,11 +49,11 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>FESTRA uses your camera to scan student QR admit passes at campus event gates and capture QR codes.</string>
+	<string>Feriapass uses your camera to scan student QR admit passes at campus event gates and capture QR codes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FESTRA uses your photo library to upload organization logos, signatures, or QR screenshots.</string>
+	<string>Feriapass uses your photo library to upload organization logos, signatures, or QR screenshots.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>FESTRA saves downloaded event certificates and digital admit passes to your photo library.</string>
+	<string>Feriapass saves downloaded event certificates and digital admit passes to your photo library.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

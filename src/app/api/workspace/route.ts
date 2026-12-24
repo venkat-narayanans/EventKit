@@ -49,7 +49,7 @@ export async function GET(request: Request) {
     }
 
     // One organisation at a time, named by the code a student scanned. Without a
-    // code there is no list: Festra is not a directory of every college's events.
+    // code there is no list: Feriapass is not a directory of every college's events.
     const portal = await readWorkspace(() =>
       getPortalSnapshot({ eventId: searchParams.get("event"), orgId: searchParams.get("org") })
     );

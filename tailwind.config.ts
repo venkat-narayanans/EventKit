@@ -22,7 +22,7 @@ const config: Config = {
   future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
-      // Festra palette. The familiar Tailwind names are kept so existing classes pick it up:
+      // Feriapass palette. The familiar Tailwind names are kept so existing classes pick it up:
       //   slate = neutrals, blue/indigo/sky = peacock (interactive), amber = marigold (brand),
       //   emerald = present / verified, rose = destructive / error.
       colors: {

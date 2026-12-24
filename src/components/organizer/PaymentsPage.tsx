@@ -18,7 +18,7 @@ const METHODS: Record<string, string> = { upi: "UPI", card: "Card", netbanking: 
 const BANK_STATUS = {
   active: "Ready to receive payments",
   checking: "Being checked. Squads can pay once this is done.",
-  problem: "There is a problem with this account. Enter it again, or ask Festra.",
+  problem: "There is a problem with this account. Enter it again, or ask Feriapass.",
 };
 const EMPTY = {
   upiId: "", name: "", makeActive: true, ownedBy: "organisation", holder: "", accountNumber: "", accountAgain: "", ifsc: "", pan: "", phone: "",
@@ -108,7 +108,7 @@ export const PaymentsPage: React.FC = () => {
         {children}
         {!account.googleConfirmed && (
           <label className={label}>
-            Your Festra password
+            Your Feriapass password
             <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${field} mt-1.5`} />
           </label>
         )}
@@ -234,12 +234,12 @@ export const PaymentsPage: React.FC = () => {
           <h2 className="text-base font-semibold">Cards and confirmed UPI</h2>
           <div className="max-w-md space-y-4">
             {!summary.onlineAvailable ? (
-              <p className="text-sm text-slate-600">Not available on Festra yet. Use a UPI ID for now.</p>
+              <p className="text-sm text-slate-600">Not available on Feriapass yet. Use a UPI ID for now.</p>
             ) : (
               <>
                 {summary.mode === "test" && <Notice>Test mode. No real money moves.</Notice>}
                 <p className="text-sm text-slate-600">
-                  Squads pay by card or any UPI app, and Festra confirms them for you. {gateway.name} sends your part to your bank account. To give you ₹500, a squad pays ₹{squadPrice(500, summary.chargePercent)}.
+                  Squads pay by card or any UPI app, and Feriapass confirms them for you. {gateway.name} sends your part to your bank account. To give you ₹500, a squad pays ₹{squadPrice(500, summary.chargePercent)}.
                 </p>
                 {summary.bank && form !== "setBank" && (
                   <div>
@@ -271,7 +271,7 @@ export const PaymentsPage: React.FC = () => {
                       {text("pan", "PAN of the account holder", { placeholder: "ABCDE1234F", autoCapitalize: "characters" })}
                       {text("phone", "Mobile number", { type: "tel", placeholder: "98765 43210" })}
                       <p className="text-sm text-slate-600">
-                        These details go to {gateway.name}. Festra keeps only the holder&apos;s name and the last four digits.
+                        These details go to {gateway.name}. Feriapass keeps only the holder&apos;s name and the last four digits.
                       </p>
                     </>
                   )
@@ -325,7 +325,7 @@ export const PaymentsPage: React.FC = () => {
                       {p.paidAt && `, ${new Date(p.paidAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
                     </p>
                     {p.extra && (
-                      <p className="font-semibold text-rose-700">Paid twice, or the squad was removed. Ask Festra to refund payment {p.paymentId}.</p>
+                      <p className="font-semibold text-rose-700">Paid twice, or the squad was removed. Ask Feriapass to refund payment {p.paymentId}.</p>
                     )}
                   </div>
                   <div className="text-right tabular-nums">

@@ -1,4 +1,4 @@
-# FESTRA (EventKit) — Campus Event Operations & Accreditation Platform
+# Feriapass (EventKit) — Campus Event Operations & Accreditation Platform
 
 All-in-one event operations studio for college technical fests, hackathons, symposiums, and paper presentations. Built with **Next.js 15**, **TypeScript**, **Tailwind CSS**, **Zustand**, and **Vitest**.
 

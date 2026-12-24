@@ -63,7 +63,7 @@ export const OrganizerSideNav: React.FC<OrganizerSideNavProps> = ({ onOpenCreate
       className="sticky top-0 hidden h-dvh w-[15.5rem] shrink-0 flex-col self-start border-r border-slate-200 bg-white md:flex print:hidden"
     >
       <div className="px-4 pb-4 pt-5">
-        <a href="#" aria-label="Festra, first page" onClick={(e) => go(getDefaultSectionForUser(currentUser, station.role), e)} className="inline-block rounded-md">
+        <a href="#" aria-label="Feriapass, first page" onClick={(e) => go(getDefaultSectionForUser(currentUser, station.role), e)} className="inline-block rounded-md">
           <FestraWordmark />
         </a>
 

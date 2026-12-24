@@ -277,7 +277,7 @@ describe("paying online", () => {
     team({ action: "start", teamId: id, ticketId, ...extra });
   const orderOf = (session: string) => session.replace("session_", "");
 
-  it("needs a bank account, and Festra's own gateway account", async () => {
+  it("needs a bank account, and Feriapass's own gateway account", async () => {
     expect((await send({ action: "upsertEvent", event: makeEvent("e1", online) }, owner.cookie)).status).toBe(409);
     vi.stubEnv("CASHFREE_SECRET_KEY", "");
     expect((await setBank()).status).toBe(503);

@@ -25,7 +25,7 @@ function readSignInMethods(token: string): Array<{ method?: string; timestamp?: 
  * The person signed in with Google, or null.
  *
  * Email-and-password users of Supabase are ignored on purpose: anyone can create
- * one for an address they do not own. Those people sign in through FESTRA's own
+ * one for an address they do not own. Those people sign in through Feriapass's own
  * password check, which sets its own cookie.
  */
 export async function getGoogleUser(): Promise<GoogleUser | null> {

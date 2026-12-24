@@ -23,7 +23,7 @@ export function GET(request: Request) {
       // The same app whichever poster it was installed from.
       id: "/",
       name: SITE_NAME,
-      short_name: "Festra",
+      short_name: "Feriapass",
       description: SITE_DESCRIPTION,
       start_url: isPortal ? `/?${start}` : "/",
       scope: "/",

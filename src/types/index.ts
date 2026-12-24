@@ -162,7 +162,7 @@ export interface PayeeUpi {
   addedAt: string;
 }
 
-/** The full account number is only at the gateway. Festra keeps what the owner needs to recognise it. */
+/** The full account number is only at the gateway. Feriapass keeps what the owner needs to recognise it. */
 export interface PayeeBank {
   /** The gateway's own id for this bank account. */
   payeeId: string;
@@ -187,7 +187,7 @@ export interface FeeOrder {
   payeeId: string;
   mode: "test" | "live";
   amountPaise: number;
-  /** The college's part. The gateway sends it to them, never through Festra. */
+  /** The college's part. The gateway sends it to them, never through Feriapass. */
   collegePaise: number;
   status: "created" | "paid";
   createdAt: string;

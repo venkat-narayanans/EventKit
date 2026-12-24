@@ -40,7 +40,7 @@ export function renderFestraOgImage() {
               letterSpacing: "0.04em",
             }}
           >
-            Festra
+            Feriapass
           </div>
         </div>
 

@@ -5,7 +5,7 @@ import type { AccountEdit, AccountRole, AccountSettings } from "@/lib/accountSet
 import { useStore } from "@/lib/store";
 import type { OrganizerAccount, ParticipantAccount } from "@/types";
 
-const UNREACHABLE = "Festra cannot be reached. Check your internet and try again.";
+const UNREACHABLE = "Feriapass cannot be reached. Check your internet and try again.";
 
 export interface AccountState {
   settings: AccountSettings | null;

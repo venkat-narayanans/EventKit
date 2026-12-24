@@ -2,11 +2,11 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://festra.app"
 ).replace(/\/$/, "");
 
-export const SITE_NAME = "FESTRA";
+export const SITE_NAME = "Feriapass";
 export const SITE_FULL_TITLE =
-  "Festra: event software for college fests and hackathons";
+  "Feriapass: event software for college fests and hackathons";
 export const SITE_DESCRIPTION =
-  "Festra runs college fests and hackathons. Students register and get a QR pass, volunteers scan it at every desk, and results, certificates and the NAAC report come from the same record.";
+  "Feriapass runs college fests and hackathons. Students register and get a QR pass, volunteers scan it at every desk, and results, certificates and the NAAC report come from the same record.";
 
 export interface BreadcrumbItem {
   label: string;
@@ -18,7 +18,7 @@ export function buildOrganizationSchema() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: SITE_NAME,
-    legalName: "FESTRA",
+    legalName: "Feriapass",
     url: SITE_URL,
     logo: `${SITE_URL}/opengraph-image`,
     description: SITE_DESCRIPTION,

@@ -7,7 +7,7 @@ import { ShieldCheck } from "lucide-react";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How FESTRA collects, encrypts, stores locally via IndexedDB, and protects organizer, judge, and student participant data.",
+    "How Feriapass collects, encrypts, stores locally via IndexedDB, and protects organizer, judge, and student participant data.",
   alternates: {
     canonical: "/privacy",
   },
@@ -55,7 +55,7 @@ export default function PrivacyPolicyPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-slate-900">1. Data We Collect</h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              FESTRA collects only the minimum operational information required to run college hackathons, technical symposiums, and accreditation audits: organizer institution details, participant names, institutional emails, squad rosters, submission repository links, judging rubrics, and issued certificate metadata.
+              Feriapass collects only the minimum operational information required to run college hackathons, technical symposiums, and accreditation audits: organizer institution details, participant names, institutional emails, squad rosters, submission repository links, judging rubrics, and issued certificate metadata.
             </p>
           </section>
 

@@ -5,7 +5,7 @@ const serverUrl =
 
 const config: CapacitorConfig = {
   appId: "app.festra.campus",
-  appName: "FESTRA",
+  appName: "Feriapass",
   webDir: "mobile-shell",
   server: {
     url: serverUrl,
@@ -21,7 +21,7 @@ const config: CapacitorConfig = {
     contentInset: "automatic",
     allowsLinkPreview: false,
     scrollEnabled: true,
-    scheme: "FESTRA",
+    scheme: "Feriapass",
   },
   android: {
     allowMixedContent: false,

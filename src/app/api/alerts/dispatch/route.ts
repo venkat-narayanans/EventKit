@@ -136,7 +136,7 @@ export async function POST(request: Request) {
     if (cleanAlert.channel === "email") {
       const resendKey = process.env.RESEND_API_KEY;
       const fromAddr =
-        process.env.EMAIL_FROM_ADDRESS || "FESTRA Alerts <noreply@festra.app>";
+        process.env.EMAIL_FROM_ADDRESS || "Feriapass Alerts <noreply@festra.app>";
 
       if (!resendKey) {
         detailNote =
@@ -155,7 +155,7 @@ export async function POST(request: Request) {
             <h2 style="margin:0 0 12px;color:#132126;font-size:20px">${safeTitle}</h2>
             <p style="color:#334155;font-size:14px;line-height:1.6">${safeMessage}</p>
             <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0"/>
-            <p style="font-size:12px;color:#64748b">Open your FESTRA Student Portal or Mobile App to track schedules, passes, and submissions.</p>
+            <p style="font-size:12px;color:#64748b">Open your Feriapass Student Portal or Mobile App to track schedules, passes, and submissions.</p>
           </div>
         `;
         const sent = await sendEmails(
@@ -163,7 +163,7 @@ export async function POST(request: Request) {
           fromAddr,
           uniqueEmails.map((to) => ({
             to,
-            subject: `[${event?.title || "FESTRA"}] ${cleanAlert.title}`,
+            subject: `[${event?.title || "Feriapass"}] ${cleanAlert.title}`,
             html,
           }))
         );

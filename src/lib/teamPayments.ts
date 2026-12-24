@@ -22,8 +22,8 @@ import type { WorkspaceActor } from "./workspaceActions";
 /**
  * A squad pays its entry fee in one of two ways.
  * To a UPI ID: the squad pays in its UPI app and sends the reference number. Nobody
- * confirms that payment to Festra, so an organiser checks it.
- * Online: through Festra's gateway account, which pays the college its share. What
+ * confirms that payment to Feriapass, so an organiser checks it.
+ * Online: through Feriapass's gateway account, which pays the college its share. What
  * counts as paid is always what the gateway's server says about an order we created,
  * never what a browser or a webhook claims.
  */
