@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    // The first login in a test file starts a local Postgres, which takes seconds on a busy machine.
+    testTimeout: 20_000,
   },
   resolve: {
     alias: {
