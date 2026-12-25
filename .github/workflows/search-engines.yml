@@ -3,18 +3,35 @@ name: Tell search engines
 # After each live deployment, sends the pages in the sitemap to Bing and the other engines that
 # use IndexNow (free, no account). Google does not take part; it reads the sitemap itself.
 on:
-  deployment_status:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  statuses: read
+
+concurrency:
+  group: search-engines
+  cancel-in-progress: true
 
 jobs:
   indexnow:
-    if: github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
+      - name: Wait until Vercel has put this commit live
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 50); do
+            STATE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context | startswith("Vercel"))][0].state // "pending"')
+            echo "$STATE"
+            case "$STATE" in success) exit 0 ;; failure | error) exit 1 ;; esac
+            sleep 20
+          done
+          exit 1
       - name: Send the sitemap's addresses
         env:
           SITE_URL: https://feztra.online
