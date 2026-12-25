@@ -8,6 +8,11 @@ import {
   SITE_URL,
 } from "../seo";
 import { validateContactPayload } from "@/lib/contact";
+import { GUIDES } from "@/lib/guides";
+import { FAQ_ITEMS } from "@/lib/faq";
+import { GET as llmsTxt } from "@/app/llms.txt/route";
+import { generateMetadata as homeMetadata } from "@/app/page";
+import { generateMetadata as verifyMetadata } from "@/app/verify/[code]/page";
 
 describe("Production SEO, Structured Data & Contact Validation", () => {
   it("generates robots.txt rules with sitemap reference and disallowed private routes", () => {
@@ -45,6 +50,31 @@ describe("Production SEO, Structured Data & Contact Validation", () => {
     expect(breadcrumbs["@type"]).toBe("BreadcrumbList");
     expect(breadcrumbs.itemListElement).toHaveLength(2);
     expect(breadcrumbs.itemListElement[1].position).toBe(2);
+  });
+
+  it("lists every guide in the sitemap and llms.txt, with text short enough for a search result", async () => {
+    const urls = sitemap().map((e) => e.url);
+    const text = await llmsTxt().text();
+    for (const guide of GUIDES) {
+      expect(urls).toContain(`${SITE_URL}/guides/${guide.slug}`);
+      expect(text).toContain(`${SITE_URL}/guides/${guide.slug}`);
+      expect(`${guide.title} | Feztra`.length).toBeLessThanOrEqual(65);
+      expect(guide.description.length).toBeLessThanOrEqual(170);
+    }
+    expect(text).toContain(FAQ_ITEMS[0].a);
+  });
+
+  it("keeps student pages and certificates with names out of search engines", async () => {
+    const home = await homeMetadata({ searchParams: Promise.resolve({}) });
+    expect(home.alternates?.canonical).toBe("/");
+    expect(home.robots).toBeUndefined();
+    const portal = await homeMetadata({ searchParams: Promise.resolve({ view: "portal", org: "abc" }) });
+    expect(portal.robots).toEqual({ index: false, follow: false });
+
+    const lookup = await verifyMetadata({ params: Promise.resolve({ code: "LOOKUP" }) });
+    expect(lookup.robots).toBeUndefined();
+    const certificate = await verifyMetadata({ params: Promise.resolve({ code: "FEST-2026-001" }) });
+    expect(certificate.robots).toEqual({ index: false, follow: false });
   });
 
   it("validates contact form submissions strictly", () => {

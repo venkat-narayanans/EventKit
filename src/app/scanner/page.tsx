@@ -5,9 +5,7 @@ import { SITE_DESCRIPTION } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "Gate QR Scanner — Feztra Organizer Workspace",
   description: SITE_DESCRIPTION,
-  alternates: {
-    canonical: "/scanner",
-  },
+  robots: { index: false, follow: false },
 };
 
 export default async function ScannerPage({

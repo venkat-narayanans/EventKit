@@ -34,6 +34,9 @@ const securityHeaders = {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Next streams the title and description into the page body, except for crawlers it knows.
+  // The AI crawlers are not on its list, so every visitor gets them in the head.
+  htmlLimitedBots: /.*/,
   // Postgres for local work and tests. The live site uses Supabase.
   outputFileTracingExcludes: { "*": ["node_modules/@electric-sql/**"] },
   // The app does not use next/image. This also switches off its public resize address.

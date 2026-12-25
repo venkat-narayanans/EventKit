@@ -14,6 +14,7 @@ import {
 
 const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+const bingVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -46,27 +47,23 @@ export const metadata: Metadata = {
     telephone: false,
   },
   keywords: [
-    "campus event management",
-    "college hackathon platform",
-    "hackathon judging software",
-    "NAAC criteria 3.3.2 report",
-    "digital admit ticket QR pass",
-    "college tech fest certificates",
+    "Feztra",
+    "college fest management software",
+    "hackathon management software",
+    "college event organiser kit",
+    "QR code check-in for college events",
+    "event certificate generator",
+    "NAAC event report",
   ],
-  alternates: {
-    canonical: "/",
+  verification: {
+    google: googleVerification || undefined,
+    other: bingVerification ? { "msvalidate.01": bingVerification } : undefined,
   },
-  verification: googleVerification
-    ? {
-        google: googleVerification,
-      }
-    : undefined,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     title: SITE_FULL_TITLE,
     description: SITE_DESCRIPTION,
-    url: SITE_URL,
   },
   twitter: {
     card: "summary_large_image",

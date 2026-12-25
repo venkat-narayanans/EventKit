@@ -17,10 +17,11 @@ export function buildOrganizationSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${SITE_URL}/#organization`,
     name: SITE_NAME,
     legalName: "Feztra",
     url: SITE_URL,
-    logo: `${SITE_URL}/opengraph-image`,
+    logo: `${SITE_URL}/icon-512.png`,
     description: SITE_DESCRIPTION,
     contactPoint: {
       "@type": "ContactPoint",
@@ -32,13 +33,40 @@ export function buildOrganizationSchema() {
   };
 }
 
+/** Tells Google which name to print above the address in its results. */
+export function buildWebSiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    alternateName: ["Feztra Online", "feztra.online"],
+    url: `${SITE_URL}/`,
+    inLanguage: "en-IN",
+    publisher: { "@id": `${SITE_URL}/#organization` },
+  };
+}
+
+export function buildFaqSchema(items: Array<{ q: string; a: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map(({ q, a }) => ({
+      "@type": "Question",
+      name: q,
+      acceptedAnswer: { "@type": "Answer", text: a },
+    })),
+  };
+}
+
 export function buildSoftwareAppSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE_NAME,
     applicationCategory: "BusinessApplication",
+    applicationSubCategory: "Event management software",
     operatingSystem: "Web",
+    publisher: { "@id": `${SITE_URL}/#organization` },
     url: SITE_URL,
     description: SITE_DESCRIPTION,
     offers: {
@@ -59,5 +87,21 @@ export function buildBreadcrumbSchema(items: BreadcrumbItem[]) {
       name: item.label,
       item: item.href.startsWith("http") ? item.href : `${SITE_URL}${item.href}`,
     })),
+  };
+}
+
+export function buildArticleSchema(guide: { slug: string; heading: string; description: string; updated: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: guide.heading,
+    description: guide.description,
+    dateModified: guide.updated,
+    datePublished: "2026-12-25",
+    inLanguage: "en-IN",
+    image: `${SITE_URL}/opengraph-image`,
+    mainEntityOfPage: `${SITE_URL}/guides/${guide.slug}`,
+    author: { "@id": `${SITE_URL}/#organization` },
+    publisher: { "@id": `${SITE_URL}/#organization` },
   };
 }

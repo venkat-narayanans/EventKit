@@ -1,38 +1,17 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
+import { GUIDES } from "@/lib/guides";
 
+/** Change a date only when the page's text changes. Google ignores dates that are always "today". */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
+  const page = (path: string, lastModified: string) => ({ url: `${SITE_URL}${path}`, lastModified });
   return [
-    {
-      url: `${SITE_URL}/`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 1.0,
-    },
-    {
-      url: `${SITE_URL}/contact`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.8,
-    },
-    {
-      url: `${SITE_URL}/privacy`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.5,
-    },
-    {
-      url: `${SITE_URL}/terms`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.5,
-    },
-    {
-      url: `${SITE_URL}/verify/LOOKUP`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
+    page("/", "2026-12-25"),
+    page("/guides", "2026-12-25"),
+    ...GUIDES.map((g) => page(`/guides/${g.slug}`, g.updated)),
+    page("/contact", "2026-12-24"),
+    page("/verify/LOOKUP", "2026-12-24"),
+    page("/privacy", "2026-12-24"),
+    page("/terms", "2026-11-30"),
   ];
 }

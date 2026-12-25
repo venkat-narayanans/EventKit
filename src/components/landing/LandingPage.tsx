@@ -13,29 +13,8 @@ import { PassDemo } from "./PassDemo";
 import { useFestRun } from "./useFestRun";
 import { WhatItDoes } from "./WhatItDoes";
 import { DeskAccess, FestDay } from "./FestDay";
-
-const FAQ_ITEMS = [
-  {
-    q: "What happens at the gate when the Wi-Fi drops?",
-    a: "Scanning keeps working. Each scan is saved on the phone and sent when the connection returns, and a pass scanned twice at the same desk is counted once.",
-  },
-  {
-    q: "Can we print QR posters for campus notice boards?",
-    a: "Yes. Every event has an A4 poster with its registration QR code, schedule and venue.",
-  },
-  {
-    q: "How do you handle strict and generous judges?",
-    a: "Each judge's marks are compared with that judge's own range before they are combined, so a squad does not lose out because its panel marks hard.",
-  },
-  {
-    q: "Can we use our own certificate design?",
-    a: "Yes. Upload your artwork as a PNG or SVG, place the name, team and award fields on it, and issue certificates to everyone who took part.",
-  },
-  {
-    q: "Which NAAC criteria does the report cover?",
-    a: "Criteria 3.3.2 and 5.3.3. The report fills in participation, attendance and winners from the event, and you can edit the summary before printing it on A4.",
-  },
-];
+import { FAQ_ITEMS } from "@/lib/faq";
+import { GUIDES } from "@/lib/guides";
 
 const fieldClass =
   "mt-1.5 h-11 w-full rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 placeholder:text-slate-500";
@@ -577,6 +556,16 @@ export const LandingPage: React.FC = () => {
       </section>
 
       <footer className="bg-blue-900 text-blue-100">
+        <nav aria-label="Guides" className="mx-auto max-w-7xl px-4 pt-12 sm:px-8">
+          <h2 className="text-lg font-semibold text-white">Guides for organisers</h2>
+          <ul className="mt-4 grid gap-x-8 gap-y-3 text-base sm:grid-cols-2 lg:grid-cols-3">
+            {GUIDES.map((g) => (
+              <li key={g.slug}>
+                <Link href={`/guides/${g.slug}`} prefetch={false} className="hover:text-white hover:underline">{g.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-12 sm:px-8 md:flex-row md:items-end md:justify-between">
           <p className="type-display text-4xl text-white sm:text-5xl">Feztra</p>
           <ul className="flex flex-wrap gap-x-6 gap-y-3 text-base">

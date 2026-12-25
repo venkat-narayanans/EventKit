@@ -26,9 +26,10 @@ export async function generateMetadata({
     description: isLookup
       ? "Check whether a certificate was issued through Feztra."
       : `Check certificate ${decoded}: who it was issued to, and for which event.`,
-    alternates: {
-      canonical: `/verify/${encodeURIComponent(decoded)}`,
-    },
+    // A certificate carries a student's name, so only the empty check page may be listed.
+    ...(isLookup
+      ? { alternates: { canonical: "/verify/LOOKUP" } }
+      : { robots: { index: false, follow: false } }),
   };
 }
 
