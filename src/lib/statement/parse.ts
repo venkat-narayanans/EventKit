@@ -309,10 +309,23 @@ function textsOf(lines: Line[]): string[] {
   return [spaced, ...Array.from(columns.values())];
 }
 
-/** Every 12-digit number. Some banks fill it up with zeros in front. */
+/**
+ * Every 12-digit number. Some banks fill it up with zeros in front. A number before an @ is
+ * someone's phone number in a UPI ID, which another student may know.
+ */
 export function findReferences(text: string): string[] {
-  const found = (text.match(/\d+/g) || []).map((d) => (d.length > 12 && d.length <= 16 ? d.replace(/^0+/, "") : d));
+  const found = (text.match(/\d+(?!\d|\s*@)/g) || []).map((d) => (d.length > 12 && d.length <= 16 ? d.replace(/^0+/, "") : d));
   return Array.from(new Set(found.filter((d) => d.length === 12)));
+}
+
+/** A UPI number starts with the last digit of the year and the day of the year. */
+function fitsDate(reference: string, date: string): boolean {
+  const at = Date.parse(date);
+  return [-1, 0, 1].some((shift) => {
+    const day = new Date(at + shift * 86_400_000);
+    const ofYear = Math.round((day.getTime() - Date.UTC(day.getUTCFullYear(), 0, 0)) / 86_400_000);
+    return reference.startsWith(`${day.getUTCFullYear() % 10}${String(ofYear).padStart(3, "0")}`);
+  });
 }
 
 export const findCodes = (text: string): string[] =>
@@ -346,8 +359,11 @@ export function readStatement(lines: Line[], wanted: string[]): StatementResult 
     const own = all.filter((r) => isWanted.has(r));
     if (own.length === 0 && codes.length === 0) continue;
     own.forEach((r) => seen.add(r));
+    // The number that was sent may be an account number here, with the real one next to it.
+    const { date } = block;
+    const isDoubtful = date !== null && own.length > 0 && !own.some((r) => fitsDate(r, date)) && all.some((r) => fitsDate(r, date));
     // A squad that sent no number is found by its code. Then the payment's number is needed too.
-    entries.push({ references: own.length ? own : all.slice(0, 3), codes, paise, date: block.date });
+    entries.push({ references: own.length ? own : all.slice(0, 3), codes, paise: isDoubtful ? null : paise, date });
   }
 
   // A number that is in the file but in none of the transactions must not count as missing.

@@ -3,6 +3,7 @@ import type { Event, PaymentCheck, RegisteredTeam } from "@/types";
 import { getServerWorkspace, saveState } from "./serverStore";
 import type { StatementEntry } from "./statement/parse";
 import { emailTeam, notePayment } from "./eventActions";
+import { isAdmitted } from "./eventStage";
 import { feeOf, formatRupees, paymentChange } from "./teamFee";
 
 /**
@@ -43,7 +44,7 @@ export interface StatementLine {
 
 export interface StatementReport {
   confirmed: StatementLine[];
-  problems: Array<StatementLine & { kind: PaymentCheck["result"] | "unclear" | "paid_twice" }>;
+  problems: Array<StatementLine & { kind: PaymentCheck["result"] | "unclear" | "paid_twice" | "no_place" }>;
   /** Sent after the statement ends, or paid to another UPI ID. */
   notCovered: number;
 }
@@ -167,8 +168,7 @@ export function applyStatement(ownerId: string, confirmedBy: string, upload: Sta
       continue;
     }
     if (changes.get(team.id)?.paymentStatus === "verified") {
-      const mine = report.confirmed.find((c) => c.teamId === team.id);
-      if (reference && mine?.reference !== reference && owners.length === 1) {
+      if (reference && changes.get(team.id)?.utrNumber !== reference && owners.length === 1) {
         report.problems.push({ ...line(team, reference, entry.paise ?? undefined), kind: "paid_twice" });
       }
       continue;
@@ -197,7 +197,9 @@ export function applyStatement(ownerId: string, confirmedBy: string, upload: Sta
     handled.add(team.id);
     used.set(reference, team.id);
     newlyUsed.push({ ownerId, reference, teamId: team.id, at });
-    report.confirmed.push(line(team, reference, entry.paise));
+    // The money arrived, so it is written down, but this squad cancelled or was never let in.
+    if (isAdmitted(team)) report.confirmed.push(line(team, reference, entry.paise));
+    else report.problems.push({ ...line(team, reference, entry.paise), kind: "no_place" });
     changes.set(team.id, {
       ...paymentChange("verified", now),
       utrNumber: reference,
@@ -208,7 +210,7 @@ export function applyStatement(ownerId: string, confirmedBy: string, upload: Sta
   // A squad whose number should have been in this statement, and is not.
   const searched = new Set(upload.searched);
   for (const team of teams) {
-    if (team.paymentStatus !== "pending" || !team.utrNumber || handled.has(team.id)) continue;
+    if (team.paymentStatus !== "pending" || !team.utrNumber || !isAdmitted(team) || handled.has(team.id)) continue;
     // An earlier statement did show this payment.
     if (team.paymentCheck && team.paymentCheck.result !== "not_found") continue;
     const sentAt = team.referenceSentAt || team.payingSince || team.registeredAt;
@@ -239,6 +241,10 @@ export function applyStatement(ownerId: string, confirmedBy: string, upload: Sta
     }
     for (const found of report.problems) {
       const team = teams.find((t) => t.id === found.teamId);
+      if (team && found.kind === "no_place") {
+        notePayment({ teamId: found.teamId, eventId: found.eventId, what: "Paid without a place. This money should go back", by: confirmedBy, amountPaise: found.paidPaise });
+        continue;
+      }
       // The same statement again must not send the same bad news again.
       if (!team || found.kind === "paid_twice" || found.kind === "unclear" || team.paymentCheck?.result === found.kind) continue;
       notePayment({ teamId: found.teamId, eventId: found.eventId, what: `Statement check failed: ${found.kind.replace(/_/g, " ")}`, by: confirmedBy, amountPaise: found.paidPaise });

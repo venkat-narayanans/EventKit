@@ -33,7 +33,12 @@ async function call<T>(keys: GatewayKeys, path: string, body?: unknown): Promise
   } catch {
     throw new GatewayUnavailableError("Razorpay did not answer.");
   }
-  if (res.ok) return (await res.json()) as T;
+  if (res.ok) {
+    // A proxy in between can answer with a page. That says nothing about the payment.
+    const data: unknown = await res.json().catch(() => null);
+    if (!data || typeof data !== "object") throw new GatewayUnavailableError("Razorpay sent no readable answer.");
+    return data as T;
+  }
   // Only the kind of request goes into the log, never what was in it.
   console.error(`Razorpay answered ${res.status} for ${path.split(/[/?]/)[0]}`);
   if (res.status === 401) throw new GatewayKeysError("Razorpay did not accept these keys.");
@@ -81,6 +86,7 @@ export const razorpay: Gateway = {
       if (error instanceof GatewayRefusedError) return null;
       throw error;
     }
+    if (!Array.isArray(items)) throw new GatewayUnavailableError("Razorpay sent no list of payments.");
     const matching = items.filter((p) => p.amount === order.amountPaise && (p.currency || "INR") === "INR");
     let payment = matching.find((p) => p.status === "captured");
     if (!payment) {

@@ -14,6 +14,7 @@ import {
   saveState,
   ticketProvesTeam,
 } from "./serverStore";
+import { checkSharedRateLimit } from "./sharedRateLimit";
 import { squadCode } from "./statementMatch";
 import { emailTeam, notePayment } from "./eventActions";
 import { isAdmitted } from "./eventStage";
@@ -37,7 +38,10 @@ function markPaid(orderId: string, payment: CapturedPayment): void {
   const order = state.feeOrders.find((o) => o.id === orderId);
   if (!order || order.status === "paid") return;
   const team = state.teams.find((t) => t.id === order.teamId);
-  const extra = !team || Boolean(team.paidOnline);
+  const hasEvent = state.events.some((e) => e.id === order.eventId);
+  const isGone = !team || !hasEvent || Boolean(team.cancelledAt) || team.admission === "declined";
+  const paidBefore = Boolean(team?.paidOnline || (team?.paymentStatus === "verified" && team.utrNumber));
+  const extra = isGone || paidBefore;
   saveState({
     ...state,
     feeOrders: state.feeOrders.map((o) =>
@@ -62,7 +66,7 @@ function markPaid(orderId: string, payment: CapturedPayment): void {
   notePayment({
     teamId: order.teamId,
     eventId: order.eventId,
-    what: extra ? "Paid online again. This money should go back" : "Paid online",
+    what: extra ? isGone ? "Paid online without a place. This money should go back" : "Paid online again. This money should go back" : "Paid online",
     by: "the payment provider",
     amountPaise: order.amountPaise,
   });
@@ -250,6 +254,14 @@ export async function startTeamPayment(
     o.amountPaise === plan.amountPaise &&
     o.collegePaise === plan.collegePaise;
   let order = ctx.orders.find(reusable);
+  // Two phones of one squad may press Pay together, on two servers. Only one of them makes
+  // the order, and the other waits for it. Two orders could be paid twice.
+  if (!order && !(await checkSharedRateLimit(`fee-order:${ownerId}:${team.id}:${plan.amountPaise}:${keys.keyId}`, 1, 10_000)).allowed) {
+    for (let i = 0; !order && i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 300));
+      order = await runWorkspaceTransaction(() => getServerWorkspace().feeOrders.find(reusable));
+    }
+  }
   if (!order) {
     const { id } = await getGateway(account.gateway).createOrder(keys, {
       amountPaise: plan.amountPaise,
@@ -258,7 +270,6 @@ export async function startTeamPayment(
     });
     order = await runWorkspaceTransaction(() => {
       const state = getServerWorkspace();
-      // Two phones of one squad may press Pay together. Both get the same order.
       const other = state.feeOrders.find(reusable);
       if (other) return other;
       const fresh: FeeOrder = {

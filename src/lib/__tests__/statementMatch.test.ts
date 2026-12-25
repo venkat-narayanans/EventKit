@@ -163,6 +163,17 @@ describe("confirming squads from a statement", () => {
     expect(saved("t1").paymentStatus).toBe("pending");
   });
 
+  it("asks for the money back when the squad cancelled, and never tells it that it has a pass", async () => {
+    await squad("t1", A);
+    change("t1", { cancelledAt: new Date().toISOString() });
+    expect((await statement([])).data.report.problems).toEqual([]);
+    const { data } = await statement([received(A), received(A)]);
+    expect(data.report).toMatchObject({ confirmed: [], problems: [{ teamId: "t1", kind: "no_place", paidPaise: 50000 }] });
+    // Written down as paid, so the refund can be recorded.
+    expect(saved("t1").paymentStatus).toBe("verified");
+    expect((await statement([received(A)])).data.report.problems).toEqual([]);
+  });
+
   it("survives nonsense", async () => {
     await squad("t1", A);
     const res = await account({ action: "statement", entries: [null, 5, { references: "x", paise: "500" }], searched: {}, from: 7 });

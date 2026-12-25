@@ -18,6 +18,7 @@ const EXPLAIN: Record<Problem["kind"], (p: Problem) => string> = {
   too_old: (p) => `Number ${p.reference} is from before the squad registered.`,
   returned: () => "The money went back to the squad. It has to pay again.",
   unclear: () => "In the statement, but not clear enough to confirm. Look at it yourself.",
+  no_place: (p) => `Paid ${formatRupees(p.paidPaise || p.duePaise)}, but this squad cancelled or has no place. Send the money back.`,
   paid_twice: (p) => `Paid a second time, number ${p.reference}. You may want to send ${formatRupees(p.paidPaise || p.duePaise)} back.`,
 };
 

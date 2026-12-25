@@ -228,7 +228,8 @@ export const PaymentsPage: React.FC = () => {
             <p className="text-sm text-slate-600">
               Squads pay by card or any UPI app, and their pass opens by itself. The money goes straight into your {gateway.name} account. To give you ₹500, a squad pays ₹{squadPrice(500, summary.chargePercent)}.
             </p>
-            {summary.mode === "test" && <Notice>Test mode. Only test keys work, and no real money moves.</Notice>}
+            {!summary.onlineAvailable && <Notice>Not available on Feztra yet. Use a UPI ID for now.</Notice>}
+            {summary.onlineAvailable && summary.mode === "test" && <Notice>Test mode. Only test keys work, and no real money moves.</Notice>}
             {summary.account && form !== "connect" && (
               <div>
                 <p className="font-semibold [overflow-wrap:anywhere]">{summary.account.keyId}</p>
@@ -237,7 +238,7 @@ export const PaymentsPage: React.FC = () => {
                 </p>
               </div>
             )}
-            {!summary.account && (
+            {summary.onlineAvailable && !summary.account && (
               <details className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700">
                 <summary className="cursor-pointer font-semibold text-slate-900">What you need first</summary>
                 <ol className="mt-3 list-decimal space-y-2 pl-5">
@@ -251,7 +252,7 @@ export const PaymentsPage: React.FC = () => {
                 </ol>
               </details>
             )}
-            {form === "connect" ? (
+            {!summary.onlineAvailable ? null : form === "connect" ? (
               proveAndSave(
                 { action: "connect", keyId: values.keyId, keySecret: values.keySecret },
                 "Connect",
@@ -344,7 +345,7 @@ export const PaymentsPage: React.FC = () => {
                       {p.paidAt && `, ${new Date(p.paidAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`}
                     </p>
                     {p.extra && (
-                      <p className="font-semibold text-rose-700">Paid twice, or the squad was removed. Refund payment {p.paymentId} in {gateway.name}.</p>
+                      <p className="font-semibold text-rose-700">Paid twice, or the squad cancelled or was removed. Refund payment {p.paymentId} in {gateway.name}.</p>
                     )}
                   </div>
                   <div className="text-right tabular-nums">

@@ -7,6 +7,8 @@ import { collectOwnData } from "../ownData";
 import { openKeys, webhookSecret } from "../payees";
 import { getServerWorkspace, resetServerWorkspace, saveState } from "../serverStore";
 import { gatewayChargePaise, holdsPlace, PLACE_HELD_MS, squadPrice, upiPaymentLink } from "../teamFee";
+import { setTestDbClient } from "../workspaceDb";
+import { FakeSupabase, newServer, onServer, separateServerMemory } from "./support/fakeSupabase";
 import { apiRequest, load, makeEvent, makeOrganizer, makeTeam, send } from "./support/api";
 
 const PASSWORD = "StrongPass#2026";
@@ -56,7 +58,7 @@ class FakeRazorpay {
 let count = 0;
 
 const team = async (body: Record<string, unknown>, cookie = "") => {
-  const res = await teamPost(apiRequest("/api/payments/team", body, cookie));
+  const res = await teamPost(apiRequest("/api/payments/team", body, cookie, `10.0.3.${count}`));
   return { status: res.status, data: await res.json() };
 };
 const account = async (body: Record<string, unknown>, cookie: string, ip = `10.0.1.${count}`) => {
@@ -407,6 +409,36 @@ describe("paying online", () => {
       expect((await connect()).status).toBe(409);
     });
 
+    it("asks for the money back when the squad cancelled, was removed or lost its event", async () => {
+      for (const id of ["t1", "t2"]) {
+        const orderId = await open(id);
+        if (id === "t1") {
+          saveState({
+            ...getServerWorkspace(),
+            teams: getServerWorkspace().teams.map((t) => (t.id === id ? { ...t, cancelledAt: new Date().toISOString() } : t)),
+          });
+        } else await send({ action: "deleteEvent", eventId: "e1" }, owner.cookie);
+        razorpay.pay(orderId);
+        await hook(orderId);
+        expect(getServerWorkspace().feeOrders.find((o) => o.id === orderId)).toMatchObject({ status: "paid", extra: true });
+        expect(savedTeam(id).paymentStatus).toBe("pending");
+      }
+    });
+
+    it("keeps trying when the answer cannot be read", async () => {
+      const ticketId = await register("t1");
+      const orderId = (await start("t1", ticketId)).data.orderId;
+      for (const answer of ["<html>", "null", '{"items":5}']) {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(answer)));
+        expect((await check("t1", ticketId)).status).toBe(502);
+        expect((await hook(orderId, "e-unread")).status).toBe(503);
+      }
+      vi.stubGlobal("fetch", vi.fn(razorpay.handle));
+      razorpay.pay(orderId);
+      await hook(orderId, "e-unread");
+      expect(savedTeam("t1").paymentStatus).toBe("verified");
+    });
+
     it("says so when the gateway is down, the keys were withdrawn or the account was disconnected", async () => {
       const ticketId = await register("t1");
       razorpay.down = true;
@@ -420,6 +452,77 @@ describe("paying online", () => {
       expect((await start("t1", ticketId)).status).toBe(409);
       // The event can still be edited.
       expect((await send({ action: "upsertEvent", event: { ...savedEvent(), venue: "Hall 2" } }, owner.cookie)).status).toBe(200);
-    });
+    }, 20_000);
   });
+});
+
+describe("the live site before real payments are switched on", () => {
+  it("takes no test keys, so nobody gets a pass with a test payment", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    owner = await makeOrganizer(`live${count}@nitt.edu`);
+    const refused = await connect();
+    expect(refused.status).toBe(409);
+    expect(refused.data.error).toContain("not switched on");
+    expect(await summaryFor(owner.cookie)).toMatchObject({ onlineAvailable: false, hasAccount: false });
+    const event = makeEvent("e1", { isPaid: true, feeMethod: "online", feeReceives: 500, ticketPrice: 1 });
+    expect((await send({ action: "upsertEvent", event }, owner.cookie)).status).toBe(409);
+    // UPI IDs work as before.
+    expect((await addUpi("fest@sbi")).status).toBe(200);
+  });
+
+  it("takes live keys once they are, and asks only for real payments", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("FESTRA_ALLOW_LIVE_FEES", "true");
+    owner = await makeOrganizer(`live${count}@nitt.edu`);
+    const live = { keyId: "rzp_live_abc12345", keySecret: "liveSecretOfCollege" };
+    razorpay.accounts.set(`Basic ${btoa(`${live.keyId}:${live.keySecret}`)}`, live.keyId);
+    expect((await connect()).status).toBe(409);
+    expect((await connect(live)).status).toBe(200);
+    await send({ action: "upsertEvent", event: makeEvent("e1", { isPaid: true, feeMethod: "online", feeReceives: 500, ticketPrice: 1 }) }, owner.cookie);
+    const ticketId = await register("t1");
+    const { data } = await team({ action: "start", teamId: "t1", ticketId });
+    expect(data).toMatchObject({ mode: "live", keyId: live.keyId });
+    razorpay.pay(data.orderId);
+    expect((await team({ action: "check", teamId: "t1", ticketId })).data.paid).toBe(true);
+  });
+});
+
+describe("many squads paying at the same moment, on several servers", () => {
+  it("confirms each one once and loses none", async () => {
+    const restore = separateServerMemory();
+    setTestDbClient(new FakeSupabase().client);
+    try {
+      const servers = [newServer(), newServer(), newServer()];
+      const on = <T,>(i: number, run: () => Promise<T>) => onServer(servers[i % 3], run);
+      owner = await on(0, () => makeOrganizer(`many${count}@nitt.edu`));
+      await on(0, () => connect());
+      await on(1, () => send({ action: "upsertEvent", event: makeEvent("e1", { isPaid: true, feeMethod: "online", feeReceives: 500, ticketPrice: 1, maxTeams: 0 }) }, owner.cookie));
+      const ids = Array.from({ length: 20 }, (_, i) => `t${i}`);
+      const results = await Promise.all(
+        ids.map(async (id, i) => {
+          const made = await on(i, () => send({ action: "registerTeam", team: makeTeam(id, "e1") }, "", `10.9.0.${i}`));
+          const ticketId = made.data.team.ticketId as string;
+          const both = await Promise.all([1, 2].map((n) => on(i + n, () => team({ action: "start", teamId: id, ticketId }))));
+          const orderIds = new Set(both.map((b) => b.data.orderId));
+          const [orderId] = Array.from(orderIds);
+          razorpay.pay(orderId);
+          await Promise.all([
+            on(i, () => hook(orderId)),
+            on(i + 1, () => team({ action: "check", teamId: id, ticketId, justPaid: true })),
+            on(i + 2, () => hook(orderId)),
+          ]);
+          return orderIds.size;
+        })
+      );
+      expect(results).toEqual(ids.map(() => 1));
+      const summary = await onServer(newServer(), () => summaryFor(owner.cookie));
+      expect(summary.payments).toHaveLength(20);
+      expect(summary.payments.some((p: { extra: boolean }) => p.extra)).toBe(false);
+      const { data } = await onServer(newServer(), () => load("scope=organizer", owner.cookie));
+      expect(data.teams.filter((t: { paymentStatus: string }) => t.paymentStatus === "verified")).toHaveLength(20);
+    } finally {
+      setTestDbClient(null);
+      restore();
+    }
+  }, 60_000);
 });

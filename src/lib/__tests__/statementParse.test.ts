@@ -151,3 +151,42 @@ Txn Date,Value Date,Description,Ref No.,Debit,Credit,Balance
     expect(readUpiReference("9876543210")).toBeNull();
   });
 });
+
+describe("numbers that are not the payment's own", () => {
+  const row = (narration: string) =>
+    readDelimited(`Date,Narration,Debit,Credit,Balance\n24/12/2026,${narration},,500.00,1500.00`);
+
+  it("does not take a phone number in a UPI ID for a payment number", () => {
+    const lines = row(`UPI-ASHA-919876543210@waicici-ICIC0001-${A}-fees`);
+    expect(readStatement(lines, ["919876543210"]).entries).toEqual([]);
+    expect(readStatement(lines, ["919876543210", A]).entries[0].references).toEqual([A]);
+  });
+
+  it("does not confirm an account number that stands next to the real one", () => {
+    const lines = row(`UPI/919876543210/ASHA/${A}/fees`);
+    expect(readStatement(lines, ["919876543210"]).entries).toMatchObject([{ paise: null }]);
+    expect(readStatement(lines, [A]).entries).toMatchObject([{ references: [A], paise: 50000 }]);
+  });
+});
+
+describe("the layouts of Indian banks and apps", () => {
+  const layouts: Record<string, string> = {
+    HDFC: `Statement From : 20/12/2026 To : 24/12/2026\nDate,Narration,Value Dat,Debit Amount,Credit Amount,Chq/Ref Number,Closing Balance\n24/12/26,UPI-ASHA RAO-ASHA@OKHDFCBANK-HDFC0000001-${A}-FEES,24/12/26,0.00,500.00,0000${A},10500.00`,
+    SBI: `Txn Date\tValue Date\tDescription\tRef No./Cheque No.\tDebit\tCredit\tBalance\n24 Dec 2026\t24 Dec 2026\tBY TRANSFER-UPI/CR/${A}/ASHA RAO/HDFC/asha@okhd/UPI--\tTRANSFER FROM 4897691162092\t \t500.00\t10,500.00`,
+    ICICI: `S No.,Value Date,Transaction Date,Cheque Number,Transaction Remarks,Withdrawal Amount(INR),Deposit Amount(INR),Balance(INR)\n1,24/12/2026,24/12/2026,-,UPI/${A}/Fees/asha@okicici/State Bank Of I/ICI123abc/,0,500,10500`,
+    Axis: `Tran Date,CHQNO,PARTICULARS,DR,CR,BAL,SOL\n24-12-2026,-,UPI/P2A/${A}/ASHA RAO/HDFC BANK/Fees, ,500.00,10500.00,123`,
+    Kotak: `Sl. No.,Transaction Date,Value Date,Description,Chq / Ref No.,Amount,Dr / Cr,Balance,Dr / Cr\n1,24-12-2026 10:11:12,24-12-2026,UPI/ASHA RAO/${A}/Fees,UPI-635800000001,500.00,CR,"10,500.00",CR`,
+    Canara: `Txn Date,Value Date,Cheque No.,Description,Branch Code,Debit,Credit,Balance\n24-12-2026 10:11:12,24 Dec 2026,,UPI/CR/${A}/ASHA/HDFC/**HA@OKHDFC/Fees//24/12/2026 10:11:12,33,,500.00,"10,500.00"`,
+    Union: `Date,Tran Id,Remarks,Amount(Rs.),Balance(Rs.)\n24/12/2026,S12345,UPIAR/${A}/CR/ASHA/HDFC/asha@ok,500.0 (Cr),10500.0 (Cr)`,
+    Baroda: `DATE,NARRATION,CHQ.NO.,WITHDRAWAL (DR),DEPOSIT (CR),BALANCE (INR)\n24-12-26,UPI/${A}/10:11:12/UPI/asha@okhdfc/Fees,,,500.00,10500.00 Cr`,
+    Indian: `Date,Transaction Details,Debits,Credits,Balance\n24 Dec 2026,HDFC BANK/${A}/ASHA RAO /BRANCH : ATM, - ,INR 500.00,INR 10500.00`,
+    IDFC: `Transaction Date,Value Date,Particulars,Cheque No.,Debit,Credit,Balance\n24-Dec-2026,24-Dec-2026,UPI/MOB/${A}/Fees,,,500.00,10500.00`,
+    PhonePe: `Date,Time,Transaction Details,Other Details,Transaction ID,UTR,Account,Type,Amount\n"Dec 24, 2026",10:11 am,Received from ASHA,,T2612241011,${A},XX1234,CREDIT,INR 500.00`,
+    Paytm: `Date,Time,Transaction Details,Other Transaction Details (UPI ID or A/c No),Your Account,Amount,UPI Ref No.,Order ID,Remarks\n24/12/2026,10:11:12,Received from Asha,asha@okhdfc,SBI - 12,+500.00,${A},,Fees`,
+  };
+  it.each(Object.entries(layouts))("reads %s", (_name, csv) => {
+    const result = readStatement(readDelimited(csv), [A]);
+    expect(result.entries).toEqual([{ references: [A], codes: [], paise: 50000, date: "2026-12-24" }]);
+    expect(result.showsReferences).toBe(true);
+  });
+});

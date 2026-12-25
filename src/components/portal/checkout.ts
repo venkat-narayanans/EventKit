@@ -37,6 +37,8 @@ const WINDOWS: Record<GatewayId, CheckoutWindow> = {
           name: request.title,
           description: request.note,
           prefill: { name: request.name, email: request.email },
+          // Closes before the 30 minutes that a place is kept are over.
+          timeout: 25 * 60,
           theme: { color: "#132126" },
           // What the window says is only a reason to ask our server, which asks Razorpay.
           handler: () => resolve(true),

@@ -1,6 +1,6 @@
 import type { FeeOrder, PayeeAccount, PayeeDetails } from "@/types";
 import { proveOrganizer, type OwnerProof } from "./accountSettings";
-import { getGateway, realPaymentsAllowed } from "./gateways";
+import { getGateway, onlineFeesAvailable, realPaymentsAllowed } from "./gateways";
 import { DEFAULT_GATEWAY, GATEWAYS, type GatewayMode } from "./gateways/info";
 import type { GatewayKeys } from "./gateways/types";
 import { decryptSecret, encryptSecret, keyedHash } from "./serverKeys";
@@ -28,7 +28,7 @@ export const findPayee = (ownerId: string | undefined): PayeeDetails | undefined
 /** The account for new payments. One with test keys never gets real money. */
 export const usableAccount = (ownerId: string | undefined): PayeeAccount | undefined => {
   const account = findPayee(ownerId)?.account;
-  return account?.mode === currentMode() ? account : undefined;
+  return onlineFeesAvailable() && account?.mode === currentMode() ? account : undefined;
 };
 
 const sealedFor = (ownerId: string) => `gateway-keys:${ownerId}`;
@@ -117,6 +117,7 @@ export async function connectAccount(
   proof: OwnerProof,
   transaction: WorkspaceTransaction
 ): Promise<{ ok: true } | PaymentRefusal> {
+  if (!onlineFeesAvailable()) return refuse(409, "Online payment is not switched on yet. Use a UPI ID for now.");
   const keys: GatewayKeys = { keyId: input.keyId.trim(), keySecret: input.keySecret.trim() };
   const gateway = getGateway(DEFAULT_GATEWAY);
   const read = gateway.readKeys(keys);
@@ -179,6 +180,8 @@ export type PaymentRow = Pick<
 export interface PayeeSummary {
   hasUpi: boolean;
   hasAccount: boolean;
+  /** False on the live site until the site owner switches real payments on. */
+  onlineAvailable: boolean;
   mode: GatewayMode;
   chargePercent: number;
   /** The rest is only for the owner. */
@@ -201,6 +204,7 @@ export function getPayeeSummary(ownerId: string, isOwner: boolean): PayeeSummary
   const summary: PayeeSummary = {
     hasUpi: Boolean(payee?.activeUpi),
     hasAccount: Boolean(account),
+    onlineAvailable: onlineFeesAvailable(),
     mode: currentMode(),
     chargePercent: ONLINE_CHARGE_PERCENT,
   };

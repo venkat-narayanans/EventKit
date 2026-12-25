@@ -474,7 +474,9 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 </div>
                 {missingPayee ? (
                   <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-                    {online ? "Connect your Razorpay account under Payments first." : "Add your UPI ID under Payments first."} Only the organiser can do that.
+                    {online && !payees?.onlineAvailable
+                      ? "Online payment is not available on Feztra yet. Choose your UPI ID."
+                      : `${online ? "Connect your Razorpay account" : "Add your UPI ID"} under Payments first. Only the organiser can do that.`}
                   </p>
                 ) : (
                   !online && payees && (
