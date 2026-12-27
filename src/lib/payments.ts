@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { place } from "./place";
 
 export type PlanTier = "single" | "pro" | "enterprise";
 
@@ -125,7 +126,7 @@ export function readPaidOrder(
 
 /** Pretend payments for organiser plans. Never on the live site, whatever the settings say. */
 export const allowsTestCheckout = (): boolean =>
-  process.env.VERCEL_ENV !== "production" &&
+  place() !== "production" &&
   (process.env.NODE_ENV !== "production" || process.env.FESTRA_ALLOW_TEST_CHECKOUT === "true");
 
 export function createSandboxCheckoutSignature(

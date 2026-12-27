@@ -1,0 +1,33 @@
+[Unit]
+Description=Feztra on port %i
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/srv/feztra/current/server.js
+StartLimitIntervalSec=0
+
+[Service]
+User=feztra
+Group=feztra
+WorkingDirectory=/srv/feztra/current
+EnvironmentFile=/etc/feztra/env
+# After the file, so that no setting in it can turn the live site into a test copy.
+ExecStart=/usr/bin/env FEZTRA_PLACE=production NODE_ENV=production HOSTNAME=127.0.0.1 PORT=%i /usr/local/bin/node --max-old-space-size=768 server.js
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+MemoryMax=1200M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+ReadWritePaths=/srv/feztra/releases
+
+[Install]
+WantedBy=multi-user.target

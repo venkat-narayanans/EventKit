@@ -34,6 +34,8 @@ const securityHeaders = {
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // On our own server: a small folder that runs without node_modules. nginx compresses there.
+  ...(process.env.FEZTRA_SERVER_BUILD === "1" ? { output: "standalone", compress: false } : {}),
   // Next streams the title and description into the page body, except for crawlers it knows.
   // The AI crawlers are not on its list, so every visitor gets them in the head.
   htmlLimitedBots: /.*/,

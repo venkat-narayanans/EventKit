@@ -4,6 +4,7 @@ import { runAfterResponse, sendDueMail } from "@/lib/background";
 import { runDailyJobsIfDue } from "@/lib/daily";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 import { readWorkspace } from "@/lib/serverStore";
+import { place } from "@/lib/place";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -109,7 +110,7 @@ export async function GET(request: Request) {
   const healthy = !configured || supabase.dbOk;
   if (configured && healthy && forceKeepAlive && !process.env.VITEST) {
     await readWorkspace(() => sendDueMail()).catch(() => {});
-    if (process.env.VERCEL_ENV === "production") runAfterResponse(runDailyJobsIfDue);
+    if (place() === "production") runAfterResponse(runDailyJobsIfDue);
   }
 
   return NextResponse.json(

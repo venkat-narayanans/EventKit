@@ -1,0 +1,48 @@
+#!/bin/bash
+# Writes the nginx site, and gets a free Let's Encrypt certificate that renews itself.
+#
+#   sudo feztra-https --test-name NAME     a test address that already points to this server
+#   sudo feztra-https --dns                feztra.online and www, proved with a DNS entry.
+#                                          Works while the address still points elsewhere.
+#   sudo feztra-https --renewable          after the switch: from now on it renews by itself
+#   sudo feztra-https --config-only        only writes the nginx site
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
+main=feztra.online
+site=/etc/nginx/conf.d/feztra-site.conf
+get=(certbot certonly --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring)
+
+case "${1:-}" in
+  --test-name) name=${2:?Which address?}; "${get[@]}" --webroot -w /var/www/acme --cert-name test -d "$name"; echo "$name" > /etc/feztra/test-name ;;
+  --dns) certbot certonly --manual --preferred-challenges dns --agree-tos --register-unsafely-without-email --cert-name $main -d $main -d www.$main ;;
+  --renewable) "${get[@]}" --force-renewal --webroot -w /var/www/acme --cert-name $main -d $main -d www.$main ;;
+  --config-only) ;;
+  *) echo "Usage: see the top of $0"; exit 1 ;;
+esac
+
+tls() { printf '  listen 443 ssl http2;\n  listen [::]:443 ssl http2;\n  ssl_certificate /etc/letsencrypt/live/%s/fullchain.pem;\n  ssl_certificate_key /etc/letsencrypt/live/%s/privkey.pem;\n' "$1" "$1"; }
+has() { [ -s "/etc/letsencrypt/live/$1/fullchain.pem" ]; }
+{
+  echo "# Written by feztra-https. Unknown addresses get no answer."
+  printf 'server {\n  listen 80 default_server;\n  listen [::]:80 default_server;\n  server_name _;\n'
+  printf '  location /.well-known/acme-challenge/ { root /var/www/acme; }\n  location / { return 444; }\n}\n'
+  if has $main || has test; then
+    printf 'server {\n  listen 443 ssl default_server;\n  listen [::]:443 ssl default_server;\n  ssl_reject_handshake on;\n}\n'
+  fi
+  if has $main; then
+    printf 'server {\n  listen 80;\n  listen [::]:80;\n  server_name %s www.%s;\n' $main $main
+    printf '  location /.well-known/acme-challenge/ { root /var/www/acme; }\n  location / { return 308 https://%s$request_uri; }\n}\n' $main
+    printf 'server {\n  server_name www.%s;\n' $main; tls $main; printf '  return 308 https://%s$request_uri;\n}\n' $main
+    printf 'server {\n  server_name %s;\n' $main; tls $main; printf '  include /etc/nginx/feztra-site.inc;\n}\n'
+  fi
+  if has test; then
+    printf 'server {\n  server_name %s;\n' "$(cat /etc/feztra/test-name)"; tls test
+    printf '  add_header X-Robots-Tag noindex always;\n  include /etc/nginx/feztra-site.inc;\n}\n'
+  fi
+} > $site.new
+mv $site.new $site
+nginx -t -q
+systemctl reload nginx 2>/dev/null || systemctl restart nginx
+mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/nginx
+chmod 755 /etc/letsencrypt/renewal-hooks/deploy/nginx

@@ -7,6 +7,7 @@ import {
   type RecordChange,
   type StoredRecord,
 } from "./workspaceRecords";
+import { place } from "./place";
 
 /**
  * Database access for the workspace.
@@ -24,7 +25,8 @@ const TABLE = "app_workspace_state";
 const PAGE_SIZE = 1000;
 const WRITE_CHUNK = 200;
 const MAX_ATTEMPTS = 6;
-const FULL_RELOAD_MS = 10 * 60_000;
+/** Changes arrive row by row. Reading everything again is only a safety net, and it uses up the free database traffic. */
+const FULL_RELOAD_MS = 60 * 60_000;
 /** Re-reads a little of the past, so rows saved at the same moment are not missed. */
 const REFRESH_OVERLAP_MS = 60_000;
 /** A database that does not answer must not hold up everyone who is waiting. */
@@ -131,7 +133,7 @@ export function setTestDbClient(client: SupabaseClient | null): void {
  * own rows and can never change live data.
  */
 function rowPrefix(): string {
-  return process.env.VERCEL_ENV === "preview" ? "preview-rec:" : "rec:";
+  return place() === "preview" ? "preview-rec:" : "rec:";
 }
 
 function rowId(collection: string, key: string): string {

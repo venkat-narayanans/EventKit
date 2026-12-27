@@ -21,6 +21,7 @@ import { readSettings } from "@/lib/siteSettings";
 import { getSupabaseAdminClient } from "@/lib/workspaceDb";
 import { checkStaffAccess } from "@/lib/workspaceActions";
 import type { StoredFile } from "@/types";
+import { originOf } from "@/lib/place";
 
 export const dynamic = "force-dynamic";
 
@@ -87,7 +88,7 @@ export async function GET(request: Request) {
     });
     // The same answer for "does not exist" and "not yours".
     if (!file) return refuse(404, "This file was not found.");
-    return NextResponse.redirect(new URL(await linkTo(file), request.url), { status: 302, headers: NO_STORE });
+    return NextResponse.redirect(new URL(await linkTo(file), originOf(request)), { status: 302, headers: NO_STORE });
   } catch (error) {
     return errorResponse(error, "Invalid request.");
   }

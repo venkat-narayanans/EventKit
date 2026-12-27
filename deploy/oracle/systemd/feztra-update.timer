@@ -1,0 +1,9 @@
+[Unit]
+Description=Feztra: look for a new version every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

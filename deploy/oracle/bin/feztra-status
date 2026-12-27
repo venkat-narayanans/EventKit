@@ -1,0 +1,11 @@
+#!/bin/bash
+# Shows whether the site runs, and how much of the free server it uses.
+echo "Version:   $(basename "$(readlink -f /srv/feztra/current 2>/dev/null)" 2>/dev/null)"
+for port in 3001 3002; do
+  code=$(curl -s -m 8 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health")
+  echo "Copy $port: $([ "$code" = 200 ] && echo "running, database reached" || echo "PROBLEM (answer $code)")"
+done
+free -m | awk '/^Mem/ {printf "Memory:    %d of %d MB in use (%d%%). Oracle may take back a server that stays under 20%%.\n", $3, $2, $3*100/$2}'
+df -BG --output=used,size / | awk 'NR==2 {print "Disk:      " $1 " of " $2 " in use"}'
+awk '/^cpu / {idle=$5+$6; for (i=2;i<=9;i++) all+=$i; printf "Processor: %d%% busy on average since the start\n", 100-idle*100/all}' /proc/stat
+systemctl list-timers 'feztra-*' certbot.timer --no-pager | head -5

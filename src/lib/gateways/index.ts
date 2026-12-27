@@ -1,6 +1,7 @@
 import type { GatewayId } from "./info";
 import { razorpay } from "./razorpay";
 import type { Gateway } from "./types";
+import { place } from "../place";
 
 /** Server only. */
 const ALL: Record<GatewayId, Gateway> = { razorpay };
@@ -11,4 +12,4 @@ export const getGateway = (id: GatewayId): Gateway => ALL[id];
 export const realPaymentsAllowed = () => process.env.FESTRA_ALLOW_LIVE_FEES === "true";
 
 /** A test payment opens a real pass, so the live site takes real payments or none at all. */
-export const onlineFeesAvailable = () => realPaymentsAllowed() || process.env.VERCEL_ENV !== "production";
+export const onlineFeesAvailable = () => realPaymentsAllowed() || place() !== "production";

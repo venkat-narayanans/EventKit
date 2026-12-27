@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { googleReturnsTo } from "@/lib/googleReturn";
 import { readWorkspace } from "@/lib/serverStore";
+import { place } from "@/lib/place";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export async function GET(request: Request) {
 
         // A preview has other data and other code than the live site, so nobody may land there unasked.
         if (
-          process.env.VERCEL_ENV === "preview" &&
+          place() === "preview" &&
           !(await googleReturnsTo(supabaseUrl, `https://${request.headers.get("host")}`))
         ) {
           return NextResponse.json(

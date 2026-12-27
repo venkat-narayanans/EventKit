@@ -8,6 +8,7 @@ import {
 } from "@/lib/serverStore";
 import { OAUTH_CONFIRM_COOKIE, OAUTH_ROLE_COOKIE } from "@/lib/authClient";
 import { readSessions, signIn, SUSPENDED } from "@/lib/apiSession";
+import { originOf } from "@/lib/place";
 import { getClientIp } from "@/lib/security";
 import { auditSecurityEvent, maskEmail } from "@/lib/serverSecurity";
 import {
@@ -21,7 +22,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = originOf(request);
   const code = searchParams.get("code");
   // The role is missing from the address when Supabase fell back to the home page.
   const wantedRole = searchParams.get("role") || request.cookies.get(OAUTH_ROLE_COOKIE)?.value;
@@ -152,7 +154,7 @@ async function signInStaff(
       await endSessions({ personId: previous.personId, sessionId: previous.id, reason: "replaced" });
     }
     auditSecurityEvent("staff_google_sign_in", { email: maskEmail(user.email), ip: getClientIp(request) });
-    const response = leave(new URL("/admin", request.url));
+    const response = leave(new URL("/admin", originOf(request)));
     setSessionCookie(response, "staff", started.token);
     return response;
   } catch {

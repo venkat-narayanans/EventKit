@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { linkTo } from "@/lib/privateFiles";
 import { getServerWorkspace, readWorkspace } from "@/lib/serverStore";
 import { adminRoute, writeAudit } from "@/lib/staff";
+import { originOf } from "@/lib/place";
 
 export const dynamic = "force-dynamic";
 
@@ -11,5 +12,5 @@ export const GET = adminRoute("registrations.read", async (request, staff) => {
   const file = await readWorkspace(() => getServerWorkspace().storedFiles.find((f) => f.id === id));
   if (!file) return NextResponse.json({ ok: false, error: "This file was not found." }, { status: 404 });
   await writeAudit(request, staff, { action: "file.open", recordType: "file", recordId: file.id });
-  return NextResponse.redirect(new URL(await linkTo(file), request.url), { status: 303, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.redirect(new URL(await linkTo(file), originOf(request)), { status: 303, headers: { "Cache-Control": "no-store" } });
 });

@@ -1,0 +1,8 @@
+[Unit]
+Description=Feztra: put the newest tested version live
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/feztra-deploy --if-tested
+TimeoutStartSec=45min

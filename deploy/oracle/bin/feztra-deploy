@@ -1,0 +1,115 @@
+#!/bin/bash
+# Builds a version of Feztra and switches to it without a gap: one copy of the app restarts while
+# the other one answers. When the new version does not come up, the old one stays.
+#
+#   sudo feztra-deploy               the newest version on main
+#   sudo feztra-deploy --again       the same version once more, for changed settings
+#   sudo feztra-deploy --back        the version before this one, without building
+#   sudo feztra-deploy --if-tested   newest version, only when GitHub's tests passed (used by the timer)
+#   sudo feztra-deploy BRANCH        another branch
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "Run this with sudo."; exit 1; }
+root=/srv/feztra
+repo=$root/repo
+env=/etc/feztra/env
+branch=main again="" back="" tested=""
+case "${1:-}" in
+  --again) again=1; branch=${2:-main} ;;
+  --back) back=1 ;;
+  --if-tested) tested=1 ;;
+  -*) echo "Unknown option $1"; exit 1 ;;
+  "") ;;
+  *) branch=$1 ;;
+esac
+[ -s $env ] || { echo "The settings are missing. Run: sudo feztra-settings FILE"; exit 1; }
+exec 9>/run/feztra-deploy.lock
+flock -n 9 || { echo "Another update is running."; exit 1; }
+
+as_app() { runuser -u feztra -- env HOME=$root npm_config_cache=$root/npm-cache NEXT_TELEMETRY_DISABLED=1 "$@"; }
+healthy() {
+  for _ in $(seq 40); do
+    [ "$(curl -s -m 8 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/api/health")" = 200 ] && return 0
+    sleep 1
+  done
+  return 1
+}
+point_to() { ln -sfn "$1" $root/current.new && mv -T $root/current.new $root/current; }
+# Restarts both copies on whatever "current" points to.
+switch() {
+  local port
+  for port in 3001 3002; do
+    systemctl restart feztra@$port
+    healthy $port || return 1
+  done
+}
+
+old=$(readlink -f $root/current 2>/dev/null || true)
+
+if [ -n "$back" ]; then
+  previous=$(cat $root/previous 2>/dev/null || true)
+  [ -d "$previous" ] || { echo "There is no earlier version."; exit 1; }
+  point_to "$previous"
+  echo "$old" > $root/previous
+  # Otherwise the timer would bring the newer version straight back.
+  systemctl stop feztra-update.timer
+  switch || { echo "The earlier version does not answer. See: journalctl -u 'feztra@*' -n 50"; exit 1; }
+  echo "Back on $(basename "$previous"). Automatic updates are paused until: sudo systemctl start feztra-update.timer"
+  exit 0
+fi
+
+as_app git -C $repo fetch --quiet --depth 1 origin "$branch"
+sha=$(as_app git -C $repo rev-parse FETCH_HEAD)
+# A folder name is the version plus the time, so changed settings get a build of their own.
+if [ -z "$again" ] && [ -n "$old" ] && [[ "$(basename "$old")" == "$sha"-* ]]; then
+  [ -n "$tested" ] || echo "Already on the newest version."
+  exit 0
+fi
+
+if [ -n "$tested" ]; then
+  [ "$(cat $root/failed 2>/dev/null || true)" != "$sha" ] || exit 0
+  slug=$(as_app git -C $repo remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+  state=$(curl -fsS -m 20 "https://api.github.com/repos/$slug/commits/$sha/check-runs?per_page=100" | jq -r '
+    [.check_runs[] | select(.name | test("^np[mx] "))]
+    | if length < 4 or any(.status != "completed") then "waiting"
+      elif all(.conclusion == "success") then "passed" else "failed" end')
+  [ "$state" = passed ] || { echo "$sha: tests $state"; exit 0; }
+fi
+
+release=$root/releases/$sha-$(date +%s)
+build=$(as_app mktemp -d $root/releases/build-XXXXXX)
+trap 'rm -rf "$build"' EXIT
+[ -z "$tested" ] || echo "$sha" > $root/failed
+
+echo "== Building $sha"
+as_app git -C $repo archive "$sha" | as_app tar -x -C "$build"
+cd "$build"
+# Low priority: visitors go first.
+gentle=(nice -n 15 ionice -c 3)
+as_app "${gentle[@]}" npm ci --no-audit --no-fund --loglevel=error
+as_app FEZTRA_SERVER_BUILD=1 FEZTRA_PLACE=production NODE_OPTIONS=--max-old-space-size=2048 \
+  "${gentle[@]}" node --env-file=$env node_modules/next/dist/bin/next build
+
+as_app cp -r public .next/standalone/public
+as_app find .next/static .next/standalone/public -type f -size +1k \
+  \( -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.txt' \) -exec gzip -9 -k -f {} +
+# Every version's files stay for a month, so a page that is still open keeps working after an update.
+as_app cp -r .next/static/. $root/static/
+as_app find $root/static -type f -mtime +30 -delete
+as_app cp -r .next/static .next/standalone/.next/static
+as_app mv .next/standalone "$release"
+cd $root
+
+echo "== Switching"
+point_to "$release"
+if ! switch; then
+  echo "The new version does not answer. Going back."
+  journalctl -u 'feztra@*' -n 30 --no-pager || true
+  if [ -d "$old" ]; then point_to "$old"; switch || true; fi
+  exit 1
+fi
+rm -f $root/failed
+[ -z "$old" ] || echo "$old" > $root/previous
+systemctl start feztra-tick.timer feztra-update.timer
+# Keep this version and the one before it.
+find $root/releases -mindepth 1 -maxdepth 1 -type d ! -path "$release" ! -path "${old:-none}" ! -path "$build" -exec rm -rf {} +
+echo "Live on this server: $(basename "$release")"

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdminClient, WorkspaceStorageError } from "./workspaceDb";
+import { isHosted, place } from "./place";
 
 /**
  * The only way to the tables of people, sessions, codes, staff and logs. Each call runs
@@ -22,14 +23,14 @@ function overApi(client: SupabaseClient): AccountsDb {
 
 /** Live, preview and local rows never meet, although previews use the live database. */
 export function accountsSpace(): "live" | "preview" | "local" {
-  if (process.env.VERCEL_ENV === "production") return "live";
-  return process.env.VERCEL_ENV === "preview" ? "preview" : "local";
+  if (place() === "production") return "live";
+  return place() === "preview" ? "preview" : "local";
 }
 
 async function connect(): Promise<AccountsDb> {
   const client = process.env.VITEST ? null : getSupabaseAdminClient();
   if (client) return overApi(client);
-  if (process.env.VERCEL) throw new Error("The database settings are missing.");
+  if (isHosted()) throw new Error("The database settings are missing.");
   // On a computer without Supabase, and in the tests: a real Postgres inside this process.
   const { openLocalAccountsDb } = await import("./localAccountsDb");
   return openLocalAccountsDb();

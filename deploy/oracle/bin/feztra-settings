@@ -1,0 +1,57 @@
+#!/usr/local/bin/node
+// Takes the settings file that "vercel env pull --environment=production" writes, keeps what the
+// server needs, and stores it where only the app can read it. It never prints a value.
+//
+//   sudo feztra-settings FILE                 replaces the settings
+//   sudo feztra-settings --set NAME           asks for one value and adds it
+import { chownSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createInterface } from "node:readline/promises";
+import { parseEnv } from "node:util";
+
+const TARGET = "/etc/feztra/env";
+const NEEDED = [
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "FESTRA_SIGNING_SECRET",
+  "NEXT_PUBLIC_QR_SIGNING_SECRET",
+  "NEXT_PUBLIC_SITE_URL",
+];
+const WANTED = ["RESEND_API_KEY", "EMAIL_FROM_ADDRESS", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"];
+// Vercel's own values, and one that only test copies may have.
+const LEFT_OUT = /^(VERCEL|TURBO_|NX_|FEZTRA_PLACE$|FESTRA_ALLOW_TEST_CHECKOUT$|NODE_ENV$)/;
+
+const stop = (message) => {
+  console.error(message);
+  process.exit(1);
+};
+const read = (file) => parseEnv(readFileSync(file, "utf8"));
+
+const [first, name] = process.argv.slice(2);
+if (!first || (first === "--set" && !/^[A-Z][A-Z0-9_]*$/.test(name || ""))) {
+  stop("Usage: sudo feztra-settings FILE, or sudo feztra-settings --set NAME");
+}
+let settings;
+if (first === "--set") {
+  const ask = createInterface({ input: process.stdin, output: process.stdout });
+  settings = { ...read(TARGET), [name]: (await ask.question(`Value of ${name}: `)).trim() };
+  ask.close();
+} else {
+  settings = read(first);
+}
+
+const kept = Object.entries(settings).filter(([key, value]) => value !== "" && !LEFT_OUT.test(key));
+const names = new Set(kept.map(([key]) => key));
+const missing = NEEDED.filter((key) => !names.has(key));
+if (missing.length > 0) stop(`Nothing was changed. Missing: ${missing.join(", ")}`);
+const unusable = kept.filter(([, value]) => /["\\\n]/.test(value)).map(([key]) => key);
+if (unusable.length > 0) stop(`Nothing was changed. Quotes, backslashes or line breaks in: ${unusable.join(", ")}`);
+
+writeFileSync(`${TARGET}.new`, kept.map(([key, value]) => `${key}="${value}"\n`).join(""), { mode: 0o640 });
+chownSync(`${TARGET}.new`, 0, Number(execFileSync("id", ["-g", "feztra"])));
+renameSync(`${TARGET}.new`, TARGET);
+console.log(`Saved: ${[...names].join(", ")}`);
+const absent = WANTED.filter((key) => !names.has(key));
+if (absent.length > 0) console.log(`Not set yet: ${absent.join(", ")}. Add each with: sudo feztra-settings --set NAME`);
+console.log("Then run: sudo feztra-deploy --again");

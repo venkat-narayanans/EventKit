@@ -1,0 +1,25 @@
+name: Own server
+
+# Installs the site on an ARM machine like Oracle's free server and checks it there.
+# Uses a made-up database. It never touches the live site.
+on:
+  push:
+    paths: ["deploy/**", "next.config.mjs", ".github/workflows/server.yml", "src/lib/place.ts"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo CI=true bash deploy/oracle/test/run.sh "$BRANCH"
+        env:
+          BRANCH: ${{ github.ref_name }}

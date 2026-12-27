@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { isHosted, place } from "./place";
 
 /**
  * Keys made from the one server secret. Each use gets its own key, and so does each
@@ -10,7 +11,7 @@ const holder = globalThis as typeof globalThis & { __festraServerSessionSecret?:
 function serverSecret(): string {
   const configured = process.env.FESTRA_SIGNING_SECRET || process.env.TICKET_SIGNING_SECRET;
   if (configured && configured.length >= 16) return configured;
-  if (process.env.VERCEL) {
+  if (isHosted()) {
     throw new Error("FESTRA_SIGNING_SECRET is missing or shorter than 16 characters.");
   }
   holder.__festraServerSessionSecret ??= crypto.randomBytes(32).toString("hex");
@@ -18,8 +19,7 @@ function serverSecret(): string {
 }
 
 function keyFor(use: string): Buffer {
-  const place = process.env.VERCEL_ENV || "local";
-  return Buffer.from(crypto.hkdfSync("sha256", serverSecret(), "", `${place}:${use}`, 32));
+  return Buffer.from(crypto.hkdfSync("sha256", serverSecret(), "", `${place()}:${use}`, 32));
 }
 
 /** A keyed hash. Without the server secret, a short value cannot be guessed from it. */
