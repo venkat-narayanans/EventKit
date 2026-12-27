@@ -101,7 +101,7 @@ describe("scores", () => {
 
 describe("other fixes", () => {
   it("checks a judge's college only while the organiser wants it", () => {
-    const user = { id: "v1", accountRole: "volunteer", volunteerRole: "judge", assignedPermissions: ["judging"], institution: "Lakeview College" } as OrganizerAccount;
+    const user = { id: "v1", accountRole: "volunteer", assignedPermissions: ["judging"], institution: "Lakeview College" } as unknown as OrganizerAccount;
     const ask = (isCollegeChecked: boolean) => canJudgeAccessTeam({ user, eventId: "e1", team: team("a"), assignments: [], isCollegeChecked }).allowed;
     expect(ask(true)).toBe(false);
     expect(ask(false)).toBe(true);
