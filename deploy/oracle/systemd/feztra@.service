@@ -11,11 +11,11 @@ Group=feztra
 WorkingDirectory=/srv/feztra/current
 EnvironmentFile=/etc/feztra/env
 # After the file, so that no setting in it can turn the live site into a test copy.
-ExecStart=/usr/bin/env FEZTRA_PLACE=production NODE_ENV=production HOSTNAME=127.0.0.1 PORT=%i /usr/local/bin/node --max-old-space-size=768 server.js
+ExecStart=/usr/bin/env FEZTRA_PLACE=production NODE_ENV=production HOSTNAME=127.0.0.1 PORT=%i /usr/local/bin/node --max-old-space-size=512 server.js
 Restart=always
 RestartSec=2
 TimeoutStopSec=20
-MemoryMax=1200M
+MemoryMax=800M
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

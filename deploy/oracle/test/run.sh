@@ -12,6 +12,12 @@ check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: expecte
 get() { curl -sk --resolve $name:443:127.0.0.1 "$@"; }
 code() { get -o /dev/null -w '%{http_code}' "$@"; }
 
+memory() {
+  local port
+  for port in 3001 3002; do ps -o rss= -p "$(systemctl show feztra@$port -p MainPID --value)" | awk -v p=$port '{printf "Copy %s uses %d MB\n", p, $1/1024}'; done
+  awk '{printf "Most that site and build used together: %d MB, ", $1/1048576}' /sys/fs/cgroup/site.slice/memory.peak
+  awk '{printf "and %d MB of swap\n", $1/1048576}' /sys/fs/cgroup/site.slice/memory.swap.peak
+}
 systemctl stop docker docker.socket containerd 2>/dev/null || true
 apt-get install -yq wrk >/dev/null
 mkdir -p /srv/feztra
@@ -43,9 +49,16 @@ echo $name > /etc/feztra/test-name
 feztra-https --config-only
 
 # The site gets two cores, like the free server. The test uses the others.
-systemctl set-property --runtime system.slice AllowedCPUs=0,1
+# Building and running together get the memory that Ubuntu leaves on a 2 GB server; the rest is swap.
+printf '[Slice]\nAllowedCPUs=0,1\nMemoryHigh=1500M\nMemoryMax=1600M\n' > /etc/systemd/system/site.slice
+for unit in feztra@ nginx; do
+  mkdir -p /etc/systemd/system/$unit.service.d
+  printf '[Service]\nSlice=site.slice\n' > /etc/systemd/system/$unit.service.d/test.conf
+done
+systemctl daemon-reload
+systemctl restart nginx
 started=$(date +%s)
-systemd-run --quiet --wait --pipe --slice=system.slice /usr/local/bin/feztra-deploy "$branch"
+systemd-run --quiet --wait --pipe --slice=site.slice /usr/local/bin/feztra-deploy "$branch"
 echo "Built and switched in $(($(date +%s) - started)) seconds on two cores"
 
 check "home page" 200 "$(code https://$name/)"
@@ -65,13 +78,13 @@ organizer="https://$name/api/workspace?scope=organizer"
 check "an organiser sees the squads" 500 "$(get -b "$cookie" "$organizer" | jq '.teams | length')"
 check "nobody else gets them, also right after" 401 "$(code "$organizer")"
 check "pretend payments stay off" true "$(get -b "$cookie" -H 'Content-Type: application/json' -d '{"plan":"pro"}' https://$name/api/payments/checkout | jq '(.sandbox // false) != true and (.ok != true)')"
-# 120 a minute are allowed. Invented addresses must not add more.
-blocked=$(for i in $(seq 140); do code -X POST -H "X-Forwarded-For: 10.0.0.$i" -H 'Content-Type: application/json' -d '{"action":"none"}' https://$name/api/workspace; echo; done | grep -c 429 || true)
-check "an invented address does not get around the limits" 20 "$blocked"
+# Each of the two copies allows 120 a minute. Invented addresses must not add more.
+blocked=$(for i in $(seq 280); do code -X POST -H "X-Forwarded-For: 10.0.0.$i" -H 'Content-Type: application/json' -d '{"action":"none"}' https://$name/api/workspace; echo; done | grep -c 429 || true)
+check "an invented address does not get around the limits" yes "$([ "$blocked" -ge 40 ] && echo yes || echo "no, only $blocked refused")"
 systemctl start feztra-tick.service && echo "ok    the five-minute job runs"
 
-echo "== Memory at rest"; feztra-status
-for port in 3001 3002; do systemctl show feztra@$port -p MemoryCurrent; done
+echo "== Memory at rest"; feztra-status || true
+memory
 
 echo "== Load, with the app and nginx on two cores"
 echo "$name" | sed 's/^/127.0.0.1 /' >> /etc/hosts
@@ -80,16 +93,15 @@ load "home page, 100 at once" -c100 -d10s https://$name/
 load "students looking at a poster page, 200 at once" -c200 -d10s "$portal"
 load "same, without the shared store" -c100 -d10s "http://127.0.0.1:3001/api/workspace?scope=portal&event=ev-1"
 load "organiser's screens, everything sent again, 20 at once" -c20 -d10s -H "Cookie: $cookie" "$organizer"
-feztra-status | head -4
-for port in 3001 3002; do systemctl show feztra@$port -p MemoryCurrent; done
+memory
 
 echo "== An update while people use the site"
 taskset -c 2,3 bash -c "for i in \$(seq 100000); do [ -f /tmp/stop ] && break; curl -sk -m 10 -o /dev/null -w '%{http_code}\n' https://$name/portal; done" > /tmp/during &
 before=$(readlink -f /srv/feztra/current)
-systemd-run --quiet --wait --pipe --slice=system.slice /usr/local/bin/feztra-deploy --again "$branch" > /tmp/again.log 2>&1 || { tail -30 /tmp/again.log; fails=$((fails + 1)); }
-grep -c "" /tmp/during | sed 's/$/ requests during the update/'
+systemd-run --quiet --wait --pipe --slice=site.slice /usr/local/bin/feztra-deploy --again "$branch" > /tmp/again.log 2>&1 || { tail -30 /tmp/again.log; fails=$((fails + 1)); }
+grep -c "" /tmp/during | sed 's/$/ requests during the update/'; memory
 check "the update is live" 1 "$([ "$before" != "$(readlink -f /srv/feztra/current)" ] && echo 1)"
-feztra-deploy --back
+systemd-run --quiet --wait --pipe --slice=site.slice /usr/local/bin/feztra-deploy --back
 check "going back works" "$before" "$(readlink -f /srv/feztra/current)"
 systemctl kill -s KILL feztra@3001; sleep 0.2
 check "one crashed copy is not noticed" 200 "$(code https://$name/)"

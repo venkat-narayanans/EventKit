@@ -80,13 +80,16 @@ build=$(as_app mktemp -d $root/releases/build-XXXXXX)
 trap 'rm -rf "$build"' EXIT
 [ -z "$tested" ] || echo "$sha" > $root/failed
 
+# A version from before this server existed would not know that it is the live site.
+as_app git -C $repo cat-file -e "$sha:src/lib/place.ts" 2>/dev/null || { echo "$branch is too old for this server."; exit 1; }
+
 echo "== Building $sha"
 as_app git -C $repo archive "$sha" | as_app tar -x -C "$build"
 cd "$build"
 # Low priority: visitors go first.
 gentle=(nice -n 15 ionice -c 3)
 as_app "${gentle[@]}" npm ci --no-audit --no-fund --loglevel=error
-as_app FEZTRA_SERVER_BUILD=1 FEZTRA_PLACE=production NODE_OPTIONS=--max-old-space-size=2048 \
+as_app FEZTRA_SERVER_BUILD=1 FEZTRA_PLACE=production NODE_OPTIONS=--max-old-space-size=1536 \
   "${gentle[@]}" node --env-file=$env node_modules/next/dist/bin/next build
 
 as_app cp -r public .next/standalone/public

@@ -8,4 +8,4 @@ done
 free -m | awk '/^Mem/ {printf "Memory:    %d of %d MB in use (%d%%). Oracle may take back a server that stays under 20%%.\n", $3, $2, $3*100/$2}'
 df -BG --output=used,size / | awk 'NR==2 {print "Disk:      " $1 " of " $2 " in use"}'
 awk '/^cpu / {idle=$5+$6; for (i=2;i<=9;i++) all+=$i; printf "Processor: %d%% busy on average since the start\n", 100-idle*100/all}' /proc/stat
-systemctl list-timers 'feztra-*' certbot.timer --no-pager | head -5
+systemctl list-timers 'feztra-*' certbot.timer --no-pager | sed 5q
