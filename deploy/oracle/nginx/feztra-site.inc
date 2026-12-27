@@ -31,6 +31,19 @@ location = /api/workspace {
   add_header X-Cache $upstream_cache_status;
 }
 
+# These pages depend only on their address (src/app/page.tsx reads no cookie), so everyone gets the
+# same one. An update empties this store.
+location ~ ^/(|portal|dashboard|workspace|organizer|scanner)$ {
+  proxy_pass http://feztra;
+  proxy_cache feztra;
+  proxy_ignore_headers Cache-Control Expires;
+  proxy_cache_valid 200 5m;
+  proxy_cache_lock on;
+  proxy_cache_background_update on;
+  proxy_cache_use_stale updating error timeout http_502 http_503 http_504;
+  add_header X-Cache $upstream_cache_status;
+}
+
 location / {
   proxy_pass http://feztra;
 }

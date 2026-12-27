@@ -3,12 +3,14 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/venkat-narayanans/EventKit/main/deploy/oracle/create-server.sh -o create.sh && bash create.sh
 #
-# 2 cores, 4 GB of memory and a 50 GB disk: inside the free 2 cores, 12 GB and 200 GB. It stops
+# 2 cores, 2 GB of memory and a 50 GB disk: inside the free 2 cores, 12 GB and 200 GB. The site
+# needs about a third of 2 GB. That keeps it above the 20% under which Oracle calls a server idle
+# and may take it back; with 12 GB it would be far below. More memory can be added later. It stops
 # when this account already has a server, so running it twice cannot go over the free amount.
 # When Oracle has no free machine at the moment, it keeps asking until there is one.
 set -euo pipefail
 name=feztra
-cores=2 memory=4 disk=50
+cores=2 memory=2 disk=50
 export OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING=True
 home=${OCI_TENANCY:?Run this in the Cloud Shell of the Oracle console.}
 region=$(oci iam region-subscription list --query 'data[?"is-home-region"]|[0]."region-name"' --raw-output)

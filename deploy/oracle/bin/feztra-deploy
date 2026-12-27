@@ -41,6 +41,7 @@ switch() {
     systemctl restart feztra@$port
     healthy $port || return 1
   done
+  find /var/lib/nginx/feztra -type f -delete 2>/dev/null || true
 }
 
 old=$(readlink -f $root/current 2>/dev/null || true)

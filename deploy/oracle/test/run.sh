@@ -73,6 +73,8 @@ check "scripts are compressed and kept" "gzip public, max-age=31536000, immutabl
 portal="https://$name/api/workspace?scope=portal&event=ev-1"
 check "a poster shows the college's events" 10 "$(get "$portal" | jq '.events | length')"
 check "the second phone is answered from the store" HIT "$(get -o /dev/null -D - "$portal" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-cache"{print $2}')"
+check "the first page is answered from the store" HIT "$(get -o /dev/null -D - https://$name/portal | tr -d '\r' | awk -F': ' 'tolower($1)=="x-cache"{print $2}')"
+check "each poster keeps its own page" "$(get "http://127.0.0.1:3001/portal?event=ev-2" | grep -c 'event=ev-2')" "$(get "https://$name/portal?event=ev-2" | grep -c 'event=ev-2')"
 cookie="festra_session=$(printf 'a%.0s' $(seq 43))"
 organizer="https://$name/api/workspace?scope=organizer"
 check "an organiser sees the squads" 500 "$(get -b "$cookie" "$organizer" | jq '.teams | length')"
@@ -89,7 +91,9 @@ memory
 echo "== Load, with the app and nginx on two cores"
 echo "$name" | sed 's/^/127.0.0.1 /' >> /etc/hosts
 load() { echo "-- $1"; shift; taskset -c 2,3 wrk -t2 --latency "$@" | grep -E "50%|99%|Requests/sec|Non-2xx|Socket" || true; }
+echo 'n = 0; request = function() n = n + 1; return wrk.format("GET", "/portal?event=" .. n .. tostring({}):sub(8)) end' > /tmp/new.lua
 load "home page, 100 at once" -c100 -d10s https://$name/
+load "a new poster page every time, 50 at once" -c50 -d10s -s /tmp/new.lua https://$name/
 load "students looking at a poster page, 200 at once" -c200 -d10s "$portal"
 load "same, without the shared store" -c100 -d10s "http://127.0.0.1:3001/api/workspace?scope=portal&event=ev-1"
 load "organiser's screens, everything sent again, 20 at once" -c20 -d10s -H "Cookie: $cookie" "$organizer"
@@ -108,6 +112,7 @@ check "one crashed copy is not noticed" 200 "$(code https://$name/)"
 sleep 6
 check "and it comes back" active "$(systemctl is-active feztra@3001)"
 touch /tmp/stop; wait
+grep -v '^200$' /tmp/during | sort | uniq -c || true
 check "no visitor saw an error in all that time" 0 "$(grep -vc '^200$' /tmp/during || true)"
 
 [ $fails = 0 ] || { echo "$fails checks failed"; journalctl -u 'feztra@*' -n 40 --no-pager; exit 1; }
