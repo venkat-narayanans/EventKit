@@ -499,6 +499,7 @@ function submitJudgeScore(body: WorkspaceActionBody, actor: WorkspaceActor): Act
     eventId: score.eventId,
     team,
     assignments: state.judgeAssignments,
+    isCollegeChecked: state.coiEnabledByEvent[score.eventId],
   });
   if (!access.allowed) {
     return refuse(403, access.reason || "Judge access blocked for this team.");
@@ -512,7 +513,7 @@ function submitJudgeScore(body: WorkspaceActionBody, actor: WorkspaceActor): Act
   const rubrics = state.rubrics.filter((r) => r.eventId === score.eventId);
   const total =
     rubrics.length > 0 ? calculateWeightedScore(scores, rubrics) : Number(score.totalRaw) || 0;
-  const totalRaw = Math.min(100, Math.max(0, Math.round(total)));
+  const totalRaw = Math.min(100, Math.max(0, total));
 
   const saved: JudgeScore = {
     id: score.id,
@@ -546,7 +547,7 @@ function recountScores(eventId: string): void {
   let isChanged = false;
   const judgeScores = state.judgeScores.map((s) => {
     if (s.eventId !== eventId || Object.keys(s.scores).length === 0) return s;
-    const totalRaw = Math.min(100, Math.max(0, Math.round(calculateWeightedScore(s.scores, rubrics))));
+    const totalRaw = calculateWeightedScore(s.scores, rubrics);
     if (totalRaw === s.totalRaw) return s;
     isChanged = true;
     return { ...s, totalRaw, normalizedScore: totalRaw };

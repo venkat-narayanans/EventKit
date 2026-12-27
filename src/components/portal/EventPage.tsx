@@ -140,7 +140,7 @@ export const EventPage: React.FC<EventPageProps> = ({
             <img src={event.bannerUrl} alt="" className="mt-3 aspect-[5/2] w-full rounded-3xl object-cover" />
           )}
           <h1 className="type-display mt-4 text-[2.25rem] [overflow-wrap:anywhere] sm:text-5xl">{event.title}</h1>
-          <p className="mt-3 max-w-[56ch] text-base">{event.tagline}</p>
+          {event.tagline && <p className="mt-3 max-w-[56ch] text-base">{event.tagline}</p>}
         </div>
       </div>
 
@@ -175,9 +175,9 @@ export const EventPage: React.FC<EventPageProps> = ({
                         <span className={`text-lg font-semibold tabular-nums ${r.rank <= 3 ? "text-amber-400" : ""}`}>{r.rank}</span>
                         <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="font-semibold">{r.teamName}</span>
-                          <span className="block text-sm text-slate-300">{r.projectTitle}, {r.collegeName}</span>
+                          <span className="block text-sm text-slate-300">{[r.projectTitle, r.collegeName].filter(Boolean).join(", ")}</span>
                         </span>
-                        <span className="tabular-nums">{r.score}<span className="text-sm text-slate-300"> / 100</span></span>
+                        <span className="tabular-nums">{r.score.toFixed(1)}<span className="text-sm text-slate-300"> / 100</span></span>
                       </li>
                     ))}
                   </ol>

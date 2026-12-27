@@ -191,7 +191,10 @@ function normalizeWorkspacePayload(
         ? parsed.frozenLeaderboards
         : {},
     organizers: Array.isArray(parsed?.organizers) ? parsed.organizers : [],
-    participants: Array.isArray(parsed?.participants) ? parsed.participants : [],
+    // Google and email sign-ups once got a made-up college, which then landed on their registrations.
+    participants: (Array.isArray(parsed?.participants) ? parsed.participants : []).map((p) =>
+      p.college === "Campus Participant" ? { ...p, college: "" } : p
+    ),
     certificateIndex: Array.isArray(parsed?.certificateIndex)
       ? parsed.certificateIndex
       : [],
@@ -595,7 +598,7 @@ function limitToJudge(judge: OrganizerAccount, all: OrganizerWorkspaceSnapshot):
     all.teams
       .filter(
         (team) =>
-          canJudgeAccessTeam({ user: judge, eventId: team.eventId, team, assignments: all.judgeAssignments }).allowed
+          canJudgeAccessTeam({ user: judge, eventId: team.eventId, team, assignments: all.judgeAssignments, isCollegeChecked: all.coiEnabledByEvent[team.eventId] }).allowed
       )
       .map((team) => team.id)
   );
@@ -1967,7 +1970,7 @@ export function upsertOAuthServerParticipant(data: {
     normalizedEmail.split("@")[0] ||
     "Student Participant";
   const cleanCollege =
-    stripControlChars(data.college || "", 160).trim() || "Campus Participant";
+    stripControlChars(data.college || "", 160).trim();
 
   const created: ParticipantAccount = {
     id: data.supabaseUserId

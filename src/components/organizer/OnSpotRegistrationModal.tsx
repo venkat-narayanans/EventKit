@@ -66,6 +66,8 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!teamName.trim() || !leaderName.trim() || !leaderEmail.trim()) return;
+    // Somebody whose fee is open cannot be inside already.
+    const isPresent = markPresentNow && !(event.isPaid && paymentStatus === "pending");
 
     const members: TeamMember[] = [
       {
@@ -74,7 +76,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
         email: leaderEmail.trim(),
         college: collegeName.trim() || "Walk-in",
         role: "lead",
-        present: markPresentNow,
+        present: isPresent,
       },
     ];
 
@@ -86,7 +88,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
           email: tm.email.trim(),
           college: collegeName.trim() || "Walk-in",
           role: "member",
-          present: markPresentNow,
+          present: isPresent,
         });
       }
     });
@@ -103,7 +105,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
       utrNumber: event.isPaid && utrNumber.trim() ? utrNumber.trim() : undefined,
     });
 
-    if (markPresentNow && !(event.isPaid && paymentStatus === "pending")) {
+    if (isPresent) {
       checkInTeamMembers(registered.id);
     }
 
@@ -117,6 +119,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
     setCollegeName("");
     setTeammates([]);
     setUtrNumber("");
+    setPaymentStatus(event.isPaid ? "verified" : "free");
     setCreatedTeam(null);
   };
 
@@ -164,7 +167,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
               <p className="text-xs sm:text-sm text-emerald-800">
                 <strong>{createdTeam.teamName}</strong> has been added to{" "}
                 <strong>{event.title}</strong>
-                {markPresentNow ? " and marked present." : "."}
+                {createdTeam.members.some((m) => m.present) ? " and marked present." : "."}
               </p>
               <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-emerald-200 px-4 py-2 text-sm font-semibold text-blue-700 tabular-nums mt-1">
                 <Ticket className="h-4 w-4 text-slate-500" />
@@ -270,6 +273,7 @@ export const OnSpotRegistrationModal: React.FC<OnSpotRegistrationModalProps> = (
                   <div key={tm.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                     <input
                       type="text"
+                      required={Boolean(tm.email.trim())}
                       placeholder={`Member ${idx + 2} name`}
                       value={tm.name}
                       onChange={(e) => handleUpdateMember(idx, "name", e.target.value)}

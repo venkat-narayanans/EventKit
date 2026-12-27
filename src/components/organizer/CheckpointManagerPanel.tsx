@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { useStore } from "@/lib/store";
 import { CHECKPOINT_TYPE_LABELS } from "@/lib/checkpoints";
-import type { CheckpointType } from "@/types";
+import type { CheckpointType, EventCheckpoint } from "@/types";
 import { DoorOpen, Gift, Trash2, Utensils, Wrench } from "lucide-react";
+import { Ask } from "./Ask";
 import { btn, Count, field, Switch } from "./ui";
 
 
@@ -26,6 +27,7 @@ export const CheckpointManagerPanel: React.FC<{
   }, [eventId, ensureDefaultCheckpointsForEvent]);
 
   const eventCheckpoints = checkpoints.filter((c) => c.eventId === eventId);
+  const [deleting, setDeleting] = useState<EventCheckpoint | null>(null);
   const [name, setName] = useState("");
   const [type, setType] = useState<CheckpointType>("meal");
   const [maxScans, setMaxScans] = useState(1);
@@ -45,6 +47,18 @@ export const CheckpointManagerPanel: React.FC<{
 
   return (
     <div className="space-y-6">
+      {deleting && (
+        <Ask
+          title={`Delete ${deleting.name}?`}
+          text="Volunteers can no longer scan passes at this point, and its count disappears. To stop only for now, switch it off instead."
+          button="Delete point"
+          run={async () => {
+            deleteCheckpoint(deleting.id);
+            return { ok: true };
+          }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       <p className="max-w-[60ch] text-sm text-slate-600">
         Each point keeps its own count, so a squad can collect lunch once and a swag kit once.
       </p>
@@ -81,7 +95,7 @@ export const CheckpointManagerPanel: React.FC<{
                   {eventCheckpoints.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => deleteCheckpoint(cp.id)}
+                      onClick={() => setDeleting(cp)}
                       aria-label={`Delete ${cp.name}`}
                       title="Delete"
                       className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}

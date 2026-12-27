@@ -6,7 +6,8 @@ import { useStore, getOrganizerEvents, getEventPhases, getNormalizedTeamMembers 
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
-import { normalizeJudgeScores, aggregateTeamRankings } from "@/lib/normalization";
+import { isAdmitted } from "@/lib/eventStage";
+import { buildEventStandings } from "@/lib/standings";
 import { computeMentorQueueMetrics } from "@/lib/matchmaking";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import {
@@ -47,6 +48,7 @@ export const ComplianceDossier: React.FC = () => {
     judgeScores,
     generatedCertificates,
     finalizedLeaderboards,
+    frozenLeaderboardSnapshots,
     checkpoints,
     checkpointScans,
     mentorTickets,
@@ -80,7 +82,8 @@ export const ComplianceDossier: React.FC = () => {
     );
   }
 
-  const eventTeams = teams.filter((t) => t.eventId === currentEvent.id);
+  // Squads that cancelled, were declined or still wait did not take part.
+  const eventTeams = teams.filter((t) => t.eventId === currentEvent.id && isAdmitted(t));
   const checkedInCount = eventTeams.filter((t) => t.checkedIn).length;
   const totalStudents = eventTeams.reduce(
     (sum, t) => sum + getNormalizedTeamMembers(t).length,
@@ -93,10 +96,9 @@ export const ComplianceDossier: React.FC = () => {
   const squadTurnoutPct =
     eventTeams.length > 0 ? Math.round((checkedInCount / eventTeams.length) * 100) : 0;
 
-  const eventSubmissions = submissions.filter((s) => s.eventId === currentEvent.id);
+  const eventSubmissions = submissions.filter((s) => s.eventId === currentEvent.id && !s.isDraft);
   const eventRubrics = rubrics.filter((r) => r.eventId === currentEvent.id);
-  const eventScores = judgeScores.filter((s) => s.eventId === currentEvent.id);
-  const eventCerts = generatedCertificates.filter((c) => c.eventId === currentEvent.id);
+  const eventCerts = generatedCertificates.filter((c) => c.eventId === currentEvent.id && !c.revokedAt);
   const eventCheckpoints = checkpoints.filter((c) => c.eventId === currentEvent.id);
   const eventScans = checkpointScans.filter((s) => s.eventId === currentEvent.id);
   const eventMentorMetrics = computeMentorQueueMetrics(
@@ -128,21 +130,11 @@ export const ComplianceDossier: React.FC = () => {
     (a, b) => b.squads - a.squads || a.college.localeCompare(b.college)
   );
 
-  // Normalized merit audit table using shared Z-Score engine
-  const normalizedEvalInputs = eventScores.map((s) => ({
-    id: s.id,
-    judgeId: s.judgeName.trim().toLowerCase(),
-    judgeName: s.judgeName,
-    teamId: s.teamId,
-    teamName: s.teamName,
-    scores: s.scores,
-    totalWeightedScore: s.totalRaw,
-    evaluatedAt: s.evaluatedAt,
-  }));
-  const meritRankings = aggregateTeamRankings(normalizeJudgeScores(normalizedEvalInputs)).slice(
-    0,
-    10
-  );
+  // The same ranking as the Results page, final once the results are final.
+  const meritRankings = (
+    (isFinalized && frozenLeaderboardSnapshots[currentEvent.id]) ||
+    buildEventStandings(currentEvent.id, { judgeScores, teams, submissions, rubrics })
+  ).slice(0, 10);
 
   const institutionName = currentUser?.institution?.trim() || "Organizing Institution";
   const coordinatorName = currentUser?.name?.trim() || "Faculty Coordinator";
@@ -152,7 +144,11 @@ export const ComplianceDossier: React.FC = () => {
     month: "short",
     year: "numeric",
   });
-  const academicYear = "2026–2027";
+  // The academic year in India runs from June to May.
+  const started = new Date(currentEvent.startDate);
+  const eventDate = Number.isNaN(started.getTime()) ? new Date() : started;
+  const yearFrom = eventDate.getFullYear() - (eventDate.getMonth() < 5 ? 1 : 0);
+  const academicYear = `${yearFrom}–${yearFrom + 1}`;
   const categoryLabel =
     CATEGORY_LABELS[currentEvent.category] ||
     currentEvent.category.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -175,7 +171,7 @@ export const ComplianceDossier: React.FC = () => {
 <html>
 <head>
 <meta charset="utf-8" />
-<title>${currentEvent.title} — NAAC & IQAC Report</title>
+<title>${currentEvent.title.replace(/[&<>]/g, " ")} — NAAC & IQAC Report</title>
 <style>
   body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; line-height: 1.45; }
   table { width: 100%; border-collapse: collapse; margin: 10px 0; }
@@ -382,7 +378,7 @@ export const ComplianceDossier: React.FC = () => {
                   Prize Pool
                 </th>
                 <td className="px-3 py-1.5 text-slate-900 border-r border-slate-300">
-                  {currentEvent.prizes?.pool || "Certificate of Merit"}
+                  {currentEvent.prizes?.pool || "None"}
                   {currentEvent.prizes?.first ? ` (1st: ${currentEvent.prizes.first})` : ""}
                 </td>
                 <th className="bg-slate-50 px-3 py-1.5 text-left font-semibold text-slate-600 border-r border-slate-300">
@@ -739,16 +735,16 @@ export const ComplianceDossier: React.FC = () => {
                           {row.teamName}
                         </td>
                         <td className="px-3 py-1.5 text-slate-700 border-r border-slate-200">
-                          {team?.collegeName || "Participant Institution"}
+                          {team?.collegeName || row.collegeName}
                         </td>
                         <td className="px-2.5 py-1.5 text-right text-slate-700 border-r border-slate-200">
                           {row.judgeCount}
                         </td>
                         <td className="px-3 py-1.5 text-right text-slate-800 border-r border-slate-200">
-                          {row.averageRawScore.toFixed(1)}
+                          {row.avgRaw.toFixed(1)}
                         </td>
                         <td className="px-3 py-1.5 text-right font-bold text-blue-900">
-                          {row.averageNormalizedScore.toFixed(2)}
+                          {row.normalized.toFixed(1)}
                         </td>
                       </tr>
                     );

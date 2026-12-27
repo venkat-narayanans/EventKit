@@ -146,8 +146,10 @@ export function canJudgeAccessTeam(params: {
   eventId: string;
   team: RegisteredTeam;
   assignments: JudgeAssignment[];
+  /** The organiser's switch "Block same college". On unless it was switched off. */
+  isCollegeChecked?: boolean;
 }): { allowed: boolean; reason?: string } {
-  const { user, eventId, team, assignments } = params;
+  const { user, eventId, team, assignments, isCollegeChecked = true } = params;
   if (!user) return { allowed: false, reason: "Authentication required." };
 
   const eventAssignments = assignments.filter((a) => a.eventId === eventId);
@@ -202,7 +204,8 @@ export function canJudgeAccessTeam(params: {
     }
   }
 
-  // Also perform runtime institutional COI check as defense-in-depth
+  // Squads that registered after the judges were assigned are checked here.
+  if (!isCollegeChecked) return { allowed: true };
   const runtimeCoi = detectConflictOfInterest(
     { email: user.email, institution: user.institution },
     team

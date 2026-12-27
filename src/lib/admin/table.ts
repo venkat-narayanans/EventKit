@@ -1,3 +1,4 @@
+import { csvCell } from "../csv";
 /** Search, filters, sorting and pages for the admin panel's tables. The work is done on the server. */
 
 export type CellKind = "text" | "email" | "date" | "money" | "number" | "percent" | "status";
@@ -163,12 +164,6 @@ export function filterRows(rows: Row[], query: TableQuery, columns: Column[], fi
 export const pageOf = <T>(rows: T[], query: Pick<TableQuery, "page" | "size">): T[] =>
   rows.slice((query.page - 1) * query.size, query.page * query.size);
 
-/** A spreadsheet runs a cell that starts with one of these signs. A quote in front stops that. */
-const csvCell = (value: Cell): string => {
-  const text = value === null || value === undefined ? "" : String(value);
-  const safe = typeof value !== "number" && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
 export function toCsv(columns: Column[], rows: Row[]): string {
   const lines = [columns.map((c) => csvCell(c.label + (c.kind === "money" ? " (rupees)" : ""))).join(",")];
   for (const row of rows) {

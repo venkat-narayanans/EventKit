@@ -80,11 +80,14 @@ export const LeaderboardManager: React.FC = () => {
   if (!frozen && !showNormalized) {
     standings = [...standings]
       .sort((a, b) => b.avgRaw - a.avgRaw)
-      .map((row, idx) => ({ ...row, rank: idx + 1 }));
+      .reduce<typeof standings>((done, row, idx) => {
+        const above = done[idx - 1];
+        return [...done, { ...row, rank: above?.avgRaw === row.avgRaw ? above.rank : idx + 1, tieNote: undefined }];
+      }, []);
   }
 
   const top3MembersTotal = standings
-    .slice(0, 3)
+    .filter((st) => st.rank <= 3)
     .reduce((sum, st) => sum + st.memberCount, 0);
 
   const topScore = standings[0]
@@ -263,7 +266,7 @@ export const LeaderboardManager: React.FC = () => {
                     >
                       <span className="text-4xl font-semibold leading-none tracking-[-0.04em]">{st.rank}</span>
                       <span className={`text-sm ${look.soft}`}>
-                        <span className="text-xl font-semibold">{showNormalized ? Math.round(st.normalized) : st.avgRaw.toFixed(1)}</span> out of 100
+                        <span className="text-xl font-semibold">{(showNormalized ? st.normalized : st.avgRaw).toFixed(1)}</span> out of 100
                       </span>
                     </div>
                   </div>
@@ -330,7 +333,7 @@ export const LeaderboardManager: React.FC = () => {
                                 ))}
                               </ul>
                               <p className="mt-2 border-t border-slate-300 pt-2">
-                                Average {st.avgRaw.toFixed(1)}, balanced {st.normalized}. Balancing raises the marks of a strict judge and lowers those of a generous one.
+                                Average {st.avgRaw.toFixed(1)}, balanced {st.normalized.toFixed(1)}. Balancing raises the marks of a strict judge and lowers those of a generous one.
                               </p>
                             </div>
                           )}
@@ -341,8 +344,8 @@ export const LeaderboardManager: React.FC = () => {
                         <td className="py-3.5 pl-4 pr-5 text-right">
                           <div className="flex items-center justify-end gap-3">
                             <Bar part={score} whole={100} className="hidden h-2 w-28 sm:block" />
-                            <span className="w-12 text-lg font-semibold">
-                              <Count id={`${eventId}/${st.teamId}/score`} value={showNormalized ? Math.round(score) : score} decimals={showNormalized ? 0 : 1} />
+                            <span className="w-14 text-lg font-semibold">
+                              <Count id={`${eventId}/${st.teamId}/score`} value={score} decimals={1} />
                             </span>
                           </div>
                         </td>
@@ -439,7 +442,7 @@ export const LeaderboardManager: React.FC = () => {
                   className={`rounded-3xl border-2 p-6 space-y-4 sm:p-7 ${accentClass} ${isVisible ? "ws-window" : "border-dashed"}`}
                 >
                   <div className="flex items-center justify-between text-sm">
-                    <span className="font-semibold">{["First", "Second", "Third"][idx]} place</span>
+                    <span className="font-semibold">{["First", "Second", "Third"][item.rank - 1]} place</span>
                     <span className="tabular-nums">
                       {item.judgeCount} {item.judgeCount === 1 ? "judge" : "judges"}
                     </span>
@@ -454,7 +457,7 @@ export const LeaderboardManager: React.FC = () => {
                     <span className="text-sm">{isVisible ? item.collegeName : ""}</span>
                     {isVisible && (
                       <span className="shrink-0 text-4xl font-semibold tabular-nums tracking-[-0.04em]">
-                        {showNormalized ? Math.round(item.normalized) : item.avgRaw.toFixed(1)}
+                        {(showNormalized ? item.normalized : item.avgRaw).toFixed(1)}
                         <span className="ml-1 text-sm font-normal tracking-normal">/ 100</span>
                       </span>
                     )}

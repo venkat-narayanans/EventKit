@@ -12,6 +12,7 @@ import {
   Check,
   X,
 } from "lucide-react";
+import { Ask } from "./Ask";
 import { btn } from "./ui";
 
 interface EventPhasesEditorProps {
@@ -22,6 +23,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
   const { setEventPhases } = useStore();
   const phases = getEventPhases(event);
 
+  const [deleting, setDeleting] = useState<EventPhase | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [editingPhaseId, setEditingPhaseId] = useState<string | null>(null);
 
@@ -108,6 +110,18 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
 
   return (
     <div className="ws-panel p-4 sm:p-6 space-y-4">
+      {deleting && (
+        <Ask
+          title={`Delete ${deleting.title}?`}
+          text="Squads can no longer hand in work for this phase. Work they already sent stays under Submissions."
+          button="Delete phase"
+          run={async () => {
+            handleDelete(deleting.id);
+            return { ok: true };
+          }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h3 className="font-semibold tracking-tight text-xl text-slate-900">
@@ -294,7 +308,7 @@ export const EventPhasesEditor: React.FC<EventPhasesEditorProps> = ({ event }) =
                   <button type="button" onClick={() => startEdit(phase)} title="Edit phase" aria-label={`Edit ${phase.title}`} className={btn.icon}>
                     <Pencil className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   </button>
-                  <button type="button" onClick={() => handleDelete(phase.id)} title="Delete phase" aria-label={`Delete ${phase.title}`} className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}>
+                  <button type="button" onClick={() => setDeleting(phase)} title="Delete phase" aria-label={`Delete ${phase.title}`} className={`${btn.icon} hover:bg-rose-50 hover:text-rose-700`}>
                     <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.75} />
                   </button>
                 </div>

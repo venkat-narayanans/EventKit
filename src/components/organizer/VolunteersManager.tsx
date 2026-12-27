@@ -34,14 +34,9 @@ const ROLE_ORDER: VolunteerRoleId[] = [
 function generateRandomPassword(): string {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
   const digits = "23456789";
-  let out = "Vol";
-  for (let i = 0; i < 4; i++) {
-    out += letters[Math.floor(Math.random() * letters.length)];
-  }
-  for (let i = 0; i < 3; i++) {
-    out += digits[Math.floor(Math.random() * digits.length)];
-  }
-  return out;
+  // Math.random can be guessed. This is a real password.
+  const picks = crypto.getRandomValues(new Uint32Array(11));
+  return Array.from(picks, (n, i) => (i < 8 ? letters[n % letters.length] : digits[n % digits.length])).join("");
 }
 
 export const VolunteersManager: React.FC = () => {

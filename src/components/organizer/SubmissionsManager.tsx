@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import { Avatar, btn, Empty, PageHeader } from "./ui";
+import { isAdmitted } from "@/lib/eventStage";
 import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
 import { EventPhasesEditor } from "./EventPhasesEditor";
@@ -15,7 +16,7 @@ export const SubmissionsManager: React.FC = () => {
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const currentEventId = currentEvent?.id;
   const eventTeams = useMemo(
-    () => teams.filter((t) => t.eventId === currentEventId),
+    () => teams.filter((t) => t.eventId === currentEventId && isAdmitted(t)),
     [teams, currentEventId]
   );
   const eventPhases = getEventPhases(currentEvent);
@@ -101,7 +102,7 @@ export const SubmissionsManager: React.FC = () => {
       phaseId: activePhase?.id,
       phaseTitle: activePhase?.title,
       problemStatement: problemStatement.trim() || "Project",
-      techStack: techStack.split(",").map((s) => s.trim()),
+      techStack: techStack.split(",").map((s) => s.trim()).filter(Boolean),
       githubRepoUrl: githubRepoUrl.trim(),
       liveDemoUrl: liveDemoUrl.trim() || undefined,
       presentationDeckUrl: deckUrl.trim() || undefined,
@@ -113,6 +114,7 @@ export const SubmissionsManager: React.FC = () => {
     setGithubRepoUrl("");
     setLiveDemoUrl("");
     setDeckUrl("");
+    setTechStack("");
   };
 
   return (

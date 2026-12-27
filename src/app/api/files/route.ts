@@ -82,7 +82,7 @@ export async function GET(request: Request) {
       if (checkStaffAccess(actor, "readSubmissions", team.eventId)) return null;
       const isBlocked =
         isJudgeOnly(actor.organizer) &&
-        !canJudgeAccessTeam({ user: actor.organizer, eventId: team.eventId, team, assignments: state.judgeAssignments }).allowed;
+        !canJudgeAccessTeam({ user: actor.organizer, eventId: team.eventId, team, assignments: state.judgeAssignments, isCollegeChecked: state.coiEnabledByEvent[team.eventId] }).allowed;
       return isBlocked ? null : found;
     });
     // The same answer for "does not exist" and "not yours".

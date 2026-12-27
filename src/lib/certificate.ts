@@ -1,6 +1,7 @@
 import {
   CanvasElement,
   CanvasElementKind,
+  CertificateBadgeStyle,
   CertificateBatchType,
   CertificateConfig,
   CertificateBorderStyle,
@@ -92,14 +93,16 @@ export function generateLinkedInCertificateUrl(cert: {
   issueDate: string; // YYYY-MM-DD
   verificationUrl: string;
 }): string {
-  const [year, month] = cert.issueDate.split("-");
+  // The date is written out, such as "December 27, 2026".
+  const issued = new Date(cert.issueDate);
+  const date = Number.isNaN(issued.getTime()) ? new Date() : issued;
 
   const params = new URLSearchParams({
     startTask: "CERTIFICATION_NAME",
     name: `${cert.eventName} — Proof of Work & Achievement`,
     organizationName: cert.institutionName,
-    issueYear: year || "2026",
-    issueMonth: month ? String(parseInt(month, 10)) : "11",
+    issueYear: String(date.getFullYear()),
+    issueMonth: String(date.getMonth() + 1),
     certUrl: cert.verificationUrl,
     certId: cert.certificateCode,
   });
@@ -119,6 +122,117 @@ export function getElementKind(el: CanvasElement): CanvasElementKind {
   return "text";
 }
 
+/** Colleges, people and claims that older versions of the designs were filled in with. None of them is real. */
+const MADE_UP_HOSTS = new Set([
+  "NATIONAL INSTITUTE OF TECHNOLOGY • DEPT. OF CSE",
+  "NATIONAL INSTITUTE OF TECHNOLOGY • OFFICIAL ACADEMIC CREDENTIAL",
+  "NATIONAL INSTITUTE OF TECHNOLOGY • OFFICIAL TRANSCRIPT",
+  "NATIONAL RESEARCH SYMPOSIUM • ACADEMIC EXCELLENCE BOARD",
+  "FEZTRA HACKATHON CREDENTIAL • VERIFIED PROOF OF WORK",
+  "SENATE OF ACADEMIC EXCELLENCE • CHENNAI",
+  "GLOBAL INNOVATION & TECH SUMMIT",
+  "DESIGNATHON CREATIVE LAB • COHORT 2026",
+  "FEZTRA PRESTIGE LAUREATE • OFFICIAL AWARD",
+]);
+const MADE_UP_TEXTS: Record<string, string> = {
+  "Dr. K. Ramanathan (HOD)  •  Dr. S. Meenakshi (Dean)": "Head of Department  •  Dean",
+  "Dr. K. Ramanathan • Convener": "Convener",
+  "Dr. K. Ramanathan (Chair)  •  Dr. S. Meenakshi (Dean)": "Chair  •  Dean",
+  "Dr. K. Ramanathan (HOD)  •  Dr. S. Meenakshi (Convener)": "Head of Department  •  Convener",
+  "Prof. R. Subramanian (Dean)  •  Dr. K. Ramanathan (HOD)": "Dean  •  Head of Department",
+  "Recorded on the immutable Feztra credential registry with SHA-256 verification.": "In recognition of dedication, creativity & active contribution during the event.",
+};
+
+/** Takes the made-up college and names out of a design that was saved before they were removed. */
+export function withoutMadeUpDetails(config: CertificateConfig): CertificateConfig {
+  return {
+    ...config,
+    elements: config.elements.map((el) => {
+      const text = MADE_UP_HOSTS.has(el.text) ? "{{host_college}}" : MADE_UP_TEXTS[el.text] ?? el.text;
+      return text === el.text ? el : { ...el, text };
+    }),
+  };
+}
+
+/** Puts the organiser's own college into a design. Without a college, that line is left out. */
+export function withHostCollege(config: CertificateConfig, hostCollege?: string): CertificateConfig {
+  const host = hostCollege?.trim() || "";
+  return {
+    ...config,
+    elements: withoutMadeUpDetails(config).elements.map((el) => {
+      if (!HOST_TOKEN.test(el.text)) return el;
+      const text = el.text.replace(new RegExp(HOST_TOKEN, "gi"), () => host).trim();
+      return { ...el, text, enabled: el.enabled && text !== "" };
+    }),
+  };
+}
+
+const HOST_TOKEN = /\{\{host_college\}\}/i;
+
+/** White ink on dark paper, dark ink on light paper. */
+export function isDarkColor(hex?: string): boolean {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || "");
+  if (!m) return false;
+  const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128;
+}
+
+/** The size at which a line stays inside the certificate and clear of the seals and logos beside it. */
+export function fitFontSize(el: CanvasElement, text: string, config: Omit<CertificateConfig, "eventId">): number {
+  const W = config.width || CERT_CANVAS_WIDTH;
+  const H = config.height || CERT_CANVAS_HEIGHT;
+  const x = (el.xPercent / 100) * W;
+  const y = (el.yPercent / 100) * H;
+  let left = 48;
+  let right = W - 48;
+  for (const other of config.elements) {
+    const kind = getElementKind(other);
+    if (!other.enabled || (kind !== "badge" && kind !== "image")) continue;
+    const w = ((other.widthPercent || 10) / 100) * W;
+    const h = ((other.heightPercent || 14) / 100) * H;
+    const ox = (other.xPercent / 100) * W;
+    // Large pictures are backgrounds, and a seal in the middle was put there on purpose.
+    if (w > W / 4 || Math.abs(ox - x) < W / 5) continue;
+    if (Math.abs((other.yPercent / 100) * H - y) > (h + el.fontSize) / 2) continue;
+    if (ox > x) right = Math.min(right, ox - w / 2 - 14);
+    else left = Math.max(left, ox + w / 2 + 14);
+  }
+  const room = Math.max(80, el.textAlign === "left" ? right - x : el.textAlign === "right" ? x - left : 2 * Math.min(x - left, right - x));
+  if (el.type === "name") return calculateAutoFontSize(text, Math.min(W * 0.78, room), el.fontSize, 14);
+  // Capitals are wider than small letters.
+  const letter = text === text.toUpperCase() ? 0.68 : 0.55;
+  const width = text.length * (el.fontSize * letter + (el.letterSpacing || 0));
+  return width <= room ? el.fontSize : Math.max(8, Math.floor((el.fontSize * room) / width));
+}
+
+/** The seals, on a 120 by 120 sheet. The editor and every download draw them from here. */
+export function badgeMarkup(style: CertificateBadgeStyle = "blue_crest", inkColor?: string): string {
+  const ink = escapeXml(inkColor || "#2563eb");
+  if (style === "gold_seal") {
+    const id = `gold-${ink.replace(/[^a-zA-Z0-9]/g, "")}`;
+    return `<defs><linearGradient id="${id}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fde68a"/><stop offset="50%" stop-color="${ink}"/><stop offset="100%" stop-color="#92400e"/></linearGradient></defs>
+<path d="M40 84 L30 116 L48 106 L58 118 L58 86 Z" fill="${ink}" opacity="0.88"/>
+<path d="M80 84 L90 116 L72 106 L62 118 L62 86 Z" fill="${ink}" opacity="0.95"/>
+<circle cx="60" cy="52" r="40" fill="url(#${id})" stroke="#fef3c7" stroke-width="2.5"/>
+<circle cx="60" cy="52" r="32" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4 3"/>
+<polygon points="60,26 66,42 83,42 69,52 74,68 60,58 46,68 51,52 37,42 54,42" fill="#ffffff" opacity="0.95"/>`;
+  }
+  if (style === "star_ribbon") {
+    return `<circle cx="60" cy="60" r="48" fill="${ink}" fill-opacity="0.1" stroke="${ink}" stroke-width="3"/>
+<circle cx="60" cy="60" r="38" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="5 3"/>
+<polygon points="60,24 68,45 90,45 72,58 79,80 60,67 41,80 48,58 30,45 52,45" fill="${ink}"/>`;
+  }
+  if (style === "verified_stamp") {
+    return `<circle cx="60" cy="60" r="50" fill="${ink}" fill-opacity="0.12" stroke="${ink}" stroke-width="3.5"/>
+<circle cx="60" cy="60" r="41" fill="none" stroke="${ink}" stroke-width="1.5" stroke-dasharray="3 3"/>
+<path d="M40 52 L54 66 L82 36" fill="none" stroke="${ink}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="60" y="86" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="1" fill="${ink}" font-family="Inter, sans-serif">VERIFIED</text>`;
+  }
+  return `<path d="M60 10 L102 26 L102 62 C102 88 83 104 60 112 C37 104 18 88 18 62 L18 26 Z" fill="${ink}" fill-opacity="0.12" stroke="${ink}" stroke-width="4"/>
+<path d="M60 22 L91 34 L91 60 C91 80 77 93 60 100 C43 93 29 80 29 60 L29 34 Z" fill="${ink}" fill-opacity="0.92"/>
+<polygon points="60,38 65,51 79,51 68,59 72,72 60,64 48,72 52,59 41,51 55,51" fill="#ffffff"/>`;
+}
+
 /**
  * Resolves dynamic mail-merge variables for a given certificate element & recipient.
  * - For Participation certificates: Keeps ALL wording uniform across every participant;
@@ -131,16 +245,18 @@ export function resolveElementText(
   eventTitle: string
 ): string {
   if (!recipient) return el.text;
+  // A line about a project says nothing when no project was handed in.
+  if (!recipient.projectTitle && /\{\{project_title\}\}/i.test(el.text)) return "";
 
   const hasTokens = /\{\{[a-z_]+\}\}/i.test(el.text);
 
   if (hasTokens) {
     return el.text
-      .replace(/\{\{participant_name\}\}/gi, recipient.name)
-      .replace(/\{\{team_name\}\}/gi, recipient.teamName)
-      .replace(/\{\{college_name\}\}/gi, recipient.collegeName)
-      .replace(/\{\{event_title\}\}/gi, eventTitle)
-      .replace(/\{\{award_role\}\}/gi, recipient.awardRole)
+      .replace(/\{\{participant_name\}\}/gi, () => recipient.name)
+      .replace(/\{\{team_name\}\}/gi, () => recipient.teamName)
+      .replace(/\{\{college_name\}\}/gi, () => recipient.collegeName)
+      .replace(/\{\{event_title\}\}/gi, () => eventTitle)
+      .replace(/\{\{award_role\}\}/gi, () => recipient.awardRole)
       .replace(
         /\{\{leaderboard_place\}\}/gi,
         recipient.leaderboardPlace || recipient.awardRole
@@ -151,7 +267,7 @@ export function resolveElementText(
       )
       .replace(
         /\{\{project_title\}\}/gi,
-        recipient.projectTitle || "Verified Technical Project"
+        () => recipient.projectTitle || ""
       )
       .replace(/\{\{certificate_id\}\}/gi, recipient.certificateCode)
       .replace(/\{\{issue_date\}\}/gi, recipient.issueDate);
@@ -281,7 +397,8 @@ export function buildWinnerRecipientsFromLeaderboard(
     year: "numeric",
   });
 
-  const rankedTeams = [...standings].sort((a, b) => a.rank - b.rank).slice(0, topN);
+  // Squads that share a place all get their certificate, with that place on it.
+  const rankedTeams = [...standings].sort((a, b) => a.rank - b.rank).filter((row) => row.rank <= topN);
 
   const placeLabels = [
     "1st Place — Grand Prize Winner",
@@ -291,21 +408,20 @@ export function buildWinnerRecipientsFromLeaderboard(
 
   const winners: CertificateRecipient[] = [];
 
-  rankedTeams.forEach((ranked, idx) => {
-    const rank = idx + 1;
-    const placeLabel = placeLabels[idx] || `#${rank} Place Finalist`;
+  rankedTeams.forEach((ranked) => {
+    const rank = ranked.rank;
+    const placeLabel = placeLabels[rank - 1] || `#${rank} Place Finalist`;
     const team = teams.find((t) => t.id === ranked.teamId && t.eventId === eventId) ||
-      teams.find((t) => t.teamName.toLowerCase() === ranked.teamName.toLowerCase());
+      teams.find((t) => t.eventId === eventId && t.teamName.toLowerCase() === ranked.teamName.toLowerCase());
     const submission = submissions.find(
       (s) =>
         s.eventId === eventId &&
+        !s.isDraft &&
         (s.teamId === ranked.teamId ||
           s.teamName.toLowerCase() === ranked.teamName.toLowerCase())
     );
 
-    const projectTitle =
-      submission?.problemStatement ||
-      `${ranked.teamName} — Winning Prototype`;
+    const projectTitle = submission?.problemStatement;
     const collegeName =
       team?.collegeName || ranked.collegeName || "";
 
@@ -366,9 +482,13 @@ export function buildWinnerTemplateFromBase(
       const k = getElementKind(el);
       return k === "image" || el.type === "institution" || el.type === "signatures" || el.type === "date";
     })
-    .map((el) => ({ ...el }));
+    // The winner title sits higher than the title of most designs, so a line in its way moves above it.
+    .map((el) => ({
+      ...el,
+      ...(el.type === "institution" && el.yPercent > 16 && el.yPercent < 30 ? { yPercent: 16 } : {}),
+    }));
 
-  const isDark = baseConfig.backgroundColor === "#0f172a";
+  const isDark = !baseConfig.backgroundDataUrl && isDarkColor(baseConfig.backgroundColor);
   const primaryInk = isDark ? "#ffffff" : "#0f172a";
   const accentBlue = isDark ? "#38bdf8" : baseConfig.borderColor || "#2563eb";
   const goldAccent = "#d97706";
@@ -387,13 +507,13 @@ export function buildWinnerTemplateFromBase(
       label: "Winner Gold Seal",
       text: "",
       xPercent: 90,
-      yPercent: 16,
+      yPercent: 13,
       fontSize: 16,
       fontFamily: "Georgia, serif",
       color: goldAccent,
       fontWeight: "700",
-      widthPercent: 9.5,
-      heightPercent: 13.5,
+      widthPercent: 9,
+      heightPercent: 12.5,
       badgeStyle: "gold_seal",
       opacity: 1,
       enabled: true,
@@ -405,7 +525,7 @@ export function buildWinnerTemplateFromBase(
             kind: "text" as const,
             type: "institution" as const,
             label: "Host College / Institution",
-            text: "NATIONAL INSTITUTE OF TECHNOLOGY • DEPT. OF CSE",
+            text: "{{host_college}}",
             xPercent: 50,
             yPercent: 14,
             fontSize: 16,
@@ -553,7 +673,7 @@ export function buildWinnerTemplateFromBase(
             kind: "text" as const,
             type: "signatures" as const,
             label: "Faculty Signatures",
-            text: "Dr. K. Ramanathan (HOD)  •  Dr. S. Meenakshi (Dean)",
+            text: "Head of Department  •  Dean",
             xPercent: 80,
             yPercent: 85,
             fontSize: 14,
@@ -674,7 +794,7 @@ export function buildMailtoLink(cert: GeneratedCertificate): string {
   const isWinner = cert.batchType === "winner";
   const subject = isWinner
     ? `🏆 Winner Certificate — ${cert.recipient.leaderboardPlace || cert.recipient.awardRole} (${cert.eventTitle})`
-    : `Certificate of Participation — ${cert.eventTitle}`;
+    : `Your certificate — ${cert.eventTitle}`;
 
   const verifyUrl = buildCertificateVerifyUrl(cert.recipient.certificateCode);
   const bodyLines = [
@@ -682,20 +802,22 @@ export function buildMailtoLink(cert: GeneratedCertificate): string {
     "",
     isWinner
       ? `Congratulations on securing ${cert.recipient.leaderboardPlace || cert.recipient.awardRole} at ${cert.eventTitle}!`
-      : `Thank you for participating in ${cert.eventTitle}!`,
+      : cert.batchType === "participation"
+      ? `Thank you for participating in ${cert.eventTitle}!`
+      : `Thank you for your work as a ${cert.recipient.awardRole.toLowerCase()} at ${cert.eventTitle}!`,
     "",
-    `Team: ${cert.recipient.teamName}`,
+    ...(cert.recipient.teamName ? [`Team: ${cert.recipient.teamName}`] : []),
     ...(isWinner && cert.recipient.projectTitle
       ? [`Project Title: ${cert.recipient.projectTitle}`]
       : []),
-    `Institution: ${cert.recipient.collegeName}`,
+    ...(cert.recipient.collegeName ? [`College: ${cert.recipient.collegeName}`] : []),
     `Certificate ID: ${cert.recipient.certificateCode}`,
-    `Verification Proof: ${verifyUrl}`,
+    `View and check it: ${verifyUrl}`,
     "",
-    "You can view, download, and add this cryptographically verified credential directly to your LinkedIn profile.",
+    "You can open it there, download it and add it to your LinkedIn profile.",
     "",
     "Warm regards,",
-    "Event Organizing Committee • Powered by Feztra",
+    "The organising team",
   ];
 
   return `mailto:${encodeURIComponent(cert.recipient.email)}?subject=${encodeURIComponent(
@@ -921,7 +1043,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host College / Institution",
-          text: "NATIONAL INSTITUTE OF TECHNOLOGY • DEPT. OF CSE",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 15,
           fontSize: 16,
@@ -1060,7 +1182,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "signatures",
           label: "Faculty Signatures",
-          text: "Dr. K. Ramanathan (HOD)  •  Dr. S. Meenakshi (Dean)",
+          text: "Head of Department  •  Dean",
           xPercent: 80,
           yPercent: 85,
           fontSize: 15,
@@ -1112,7 +1234,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host College / Institution",
-          text: "NATIONAL INSTITUTE OF TECHNOLOGY • OFFICIAL ACADEMIC CREDENTIAL",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 16,
           fontSize: 17,
@@ -1248,7 +1370,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "signatures",
           label: "Faculty Signatures",
-          text: "Dr. K. Ramanathan (HOD)  •  Dr. S. Meenakshi (Dean)",
+          text: "Head of Department  •  Dean",
           xPercent: 80,
           yPercent: 85,
           fontSize: 14,
@@ -1282,7 +1404,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host College / Institution",
-          text: "NATIONAL INSTITUTE OF TECHNOLOGY • OFFICIAL TRANSCRIPT",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 16,
           fontSize: 15,
@@ -1404,7 +1526,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "signatures",
           label: "Faculty Signatures",
-          text: "Dr. K. Ramanathan • Convener",
+          text: "Convener",
           xPercent: 80,
           yPercent: 86,
           fontSize: 14,
@@ -1456,7 +1578,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host College / Institution",
-          text: "NATIONAL RESEARCH SYMPOSIUM • ACADEMIC EXCELLENCE BOARD",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 22,
           fontSize: 16,
@@ -1577,7 +1699,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "signatures",
           label: "Faculty Signatures",
-          text: "Dr. K. Ramanathan (Chair)  •  Dr. S. Meenakshi (Dean)",
+          text: "Chair  •  Dean",
           xPercent: 80,
           yPercent: 86,
           fontSize: 14,
@@ -1629,7 +1751,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host College / Institution",
-          text: "FEZTRA HACKATHON CREDENTIAL • VERIFIED PROOF OF WORK",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 16,
           fontSize: 16,
@@ -1751,7 +1873,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "signatures",
           label: "Faculty Signatures",
-          text: "Dr. K. Ramanathan (HOD)  •  Dr. S. Meenakshi (Convener)",
+          text: "Head of Department  •  Convener",
           xPercent: 80,
           yPercent: 86,
           fontSize: 14,
@@ -1803,7 +1925,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "University / Institution",
-          text: "SENATE OF ACADEMIC EXCELLENCE • CHENNAI",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 16,
           fontSize: 17,
@@ -1924,7 +2046,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "signatures",
           label: "Dean Signatures",
-          text: "Prof. R. Subramanian (Dean)  •  Dr. K. Ramanathan (HOD)",
+          text: "Dean  •  Head of Department",
           xPercent: 80,
           yPercent: 86,
           fontSize: 14,
@@ -1976,7 +2098,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host Organization",
-          text: "GLOBAL INNOVATION & TECH SUMMIT",
+          text: "{{host_college}}",
           xPercent: 52,
           yPercent: 16,
           fontSize: 15,
@@ -2150,7 +2272,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Design Studio / Host",
-          text: "DESIGNATHON CREATIVE LAB • COHORT 2026",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 16,
           fontSize: 16,
@@ -2322,7 +2444,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "institution",
           label: "Host Authority",
-          text: "FEZTRA PRESTIGE LAUREATE • OFFICIAL AWARD",
+          text: "{{host_college}}",
           xPercent: 50,
           yPercent: 16,
           fontSize: 16,
@@ -2400,7 +2522,7 @@ export const CERTIFICATE_TEMPLATES: CertificateTemplatePreset[] = [
           kind: "text",
           type: "custom_text",
           label: "Citation Note",
-          text: "Recorded on the immutable Feztra credential registry with SHA-256 verification.",
+          text: "In recognition of dedication, creativity & active contribution during the event.",
           xPercent: 50,
           yPercent: 70,
           fontSize: 16,
@@ -2848,22 +2970,17 @@ export function renderCertificateToSvg(
       }
 
       if (kind === "badge") {
-        const r = Math.min(((el.widthPercent || 10) / 100) * W, ((el.heightPercent || 14) / 100) * H) / 2;
-        const badgeColor = el.color || "#2563eb";
-        return `
-          <g opacity="${opacity}"${transformAttr}>
-            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${badgeColor}" fill-opacity="0.12" stroke="${badgeColor}" stroke-width="3"/>
-            <circle cx="${cx}" cy="${cy}" r="${r * 0.78}" fill="none" stroke="${badgeColor}" stroke-width="1.5" stroke-dasharray="4 3"/>
-            <text x="${cx}" y="${cy + 5}" font-family="Inter, sans-serif" font-size="${Math.max(10, r * 0.28)}" font-weight="800" fill="${badgeColor}" text-anchor="middle">VERIFIED</text>
-          </g>
-        `;
+        const bw = ((el.widthPercent || 10) / 100) * W;
+        const bh = ((el.heightPercent || 14) / 100) * H;
+        return `<g opacity="${opacity}"${transformAttr}><svg x="${cx - bw / 2}" y="${cy - bh / 2}" width="${bw}" height="${bh}" viewBox="0 0 120 120">${badgeMarkup(el.badgeStyle, el.color)}</svg></g>`;
       }
 
       if (kind === "qr") {
         const label = resolveElementText(el, recipient, eventTitle);
         const verifyUrl = buildCertificateVerifyUrl(recipient?.certificateCode || label);
         const { size: qrSize, pathData: qrPath } = buildQrSvgPaths(verifyUrl);
-        const bw = 236;
+        // Certificate numbers differ in length, and the box grows with them.
+        const bw = Math.max(200, 58 + label.length * 6.7 + 14);
         const bh = 56;
         const boxX = cx - bw / 2 + 10;
         const boxY = cy - 19;
@@ -2877,7 +2994,7 @@ export function renderCertificateToSvg(
               <path d="${qrPath}" fill="#0f172a"/>
             </g>
             <text x="${cx - bw / 2 + 58}" y="${cy - 2}" font-family="monospace" font-size="11" font-weight="700" fill="${el.color || "#1e3a8a"}">${escapeXml(label)}</text>
-            <text x="${cx - bw / 2 + 58}" y="${cy + 13}" font-family="Inter, sans-serif" font-size="9" fill="#64748b">SHA-256 FEZTRA PROOF</text>
+            <text x="${cx - bw / 2 + 58}" y="${cy + 13}" font-family="Inter, sans-serif" font-size="9" fill="#64748b">CHECK IT ON FEZTRA</text>
           </g>
         `;
       }
@@ -2888,10 +3005,8 @@ export function renderCertificateToSvg(
         el.textTransform === "uppercase"
           ? resolved.toUpperCase()
           : resolved;
-      const computedSize =
-        el.type === "name"
-          ? calculateAutoFontSize(displayText, W * 0.78, el.fontSize, 26)
-          : el.fontSize;
+      if (!displayText.trim()) return "";
+      const computedSize = fitFontSize(el, displayText, config);
       const anchor =
         el.textAlign === "left" ? "start" : el.textAlign === "right" ? "end" : "middle";
 
@@ -2917,6 +3032,25 @@ export function renderCertificateToSvg(
 </svg>`.trim();
 }
 
+const DISPLAY_FONT = /Festra Certificate/;
+let displayFont: Promise<string> | null = null;
+
+/** A picture cannot use the fonts of the page, so the display font travels inside the file. */
+export async function withDisplayFont(svg: string): Promise<string> {
+  if (!DISPLAY_FONT.test(svg)) return svg;
+  displayFont ??= fetch("/fonts/lilita-one.woff2")
+    .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error("font"))))
+    .then((buffer) => btoa(Array.from(new Uint8Array(buffer), (b) => String.fromCharCode(b)).join("")));
+  try {
+    const face = `<style>@font-face{font-family:'Festra Certificate';src:url(data:font/woff2;base64,${await displayFont}) format('woff2');font-weight:100 900}</style>`;
+    return svg.replace(/^<svg[^>]*>/, (open) => open + face);
+  } catch {
+    // Without a connection the certificate still comes out, in another font.
+    displayFont = null;
+    return svg;
+  }
+}
+
 /**
  * Converts a Certificate SVG string into a crisp High-Res PNG data URL in the browser.
  */
@@ -2927,7 +3061,7 @@ export async function renderCertificateToPngDataUrl(
   scale: number = 2,
   type: "image/png" | "image/jpeg" = "image/png"
 ): Promise<string> {
-  const svgString = renderCertificateToSvg(config, recipient, eventTitle);
+  const svgString = await withDisplayFont(renderCertificateToSvg(config, recipient, eventTitle));
   const W = (config.width || CERT_CANVAS_WIDTH) * scale;
   const H = (config.height || CERT_CANVAS_HEIGHT) * scale;
 

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
 import { getEventPhases, useStore } from "@/lib/store";
-import { ADMISSION_LABELS, admissionOf, isAdmitted } from "@/lib/eventStage";
+import { ADMISSION_LABELS, admissionOf, isAdmitted, isHandInClosed } from "@/lib/eventStage";
 import { hasPassed } from "@/lib/eventTime";
 import { formatPhaseDeadlineCountdown } from "@/lib/appInstallAndAlerts";
 import type { Event, RegisteredTeam } from "@/types";
@@ -30,13 +30,15 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
   const [trackId, setTrackId] = useState("");
   const [fileIds, setFileIds] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState<"sent" | "draft" | null>(null);
 
   const phases = getEventPhases(event);
-  const isClosed = (deadline?: string) => hasPassed(deadline, event.timezoneOffsetMinutes);
-  const phase = phases.find((p) => p.id === phaseId) || phases.find((p) => !isClosed(p.deadline)) || phases[0];
-  const squad = squads.find((t) => t.id === teamId) || squads[0];
+  // The same rule as on the server, so nobody fills in a form that is then refused.
+  const isClosed = (p?: { deadline?: string }) => isHandInClosed(event, p);
+  const phase = phases.find((p) => p.id === phaseId) || phases.find((p) => !isClosed(p)) || phases[0];
+  const squad = squads.find((t) => t.id === teamId) || squads.find(isAdmitted) || squads[0];
 
   const workFor = (p: (typeof phases)[number] | undefined, isDraft: boolean) =>
     submissions.find(
@@ -87,7 +89,7 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
     );
   }
 
-  const closed = isClosed(phase.deadline);
+  const closed = isClosed(phase);
   if (!isAdmitted(squad)) {
     return <Blank title={ADMISSION_LABELS[admissionOf(squad)]} text="Only squads with a place can hand in work." />;
   }
@@ -124,13 +126,14 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
   };
 
   const send = async (isDraft: boolean) => {
-    if (closed) return;
+    if (closed || isSending) return;
     if (!isDraft && !github.trim() && !demo.trim() && !deck.trim() && !video.trim() && fileIds.length === 0) {
       setMessage("Add at least one link or file.");
       return;
     }
     setMessage(null);
     setSaved(null);
+    setIsSending(true);
     const outcome = await submitMilestone({
       teamId: squad.id,
       teamName: squad.teamName,
@@ -141,7 +144,7 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
       phaseTitle: phase.title,
       problemStatement: project.trim() || phase.title,
       submissionNotes: notes.trim() || undefined,
-      techStack: ["Web", "Submission"],
+      techStack: [],
       githubRepoUrl: github.trim(),
       liveDemoUrl: demo.trim() || undefined,
       presentationDeckUrl: deck.trim() || undefined,
@@ -151,6 +154,7 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
       ...(fileIds.length > 0 ? { fileIds } : {}),
       ...(isDraft ? { isDraft } : {}),
     });
+    setIsSending(false);
     if (outcome.status === "queued") return;
     if (outcome.status === "refused") {
       setMessage(outcome.error || "The links were not accepted. Please try again.");
@@ -184,7 +188,7 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-semibold">{p.title}</span>
                   <span className="text-sm text-slate-600">
-                    {workFor(p, false) ? "Sent" : workFor(p, true) ? "Draft" : isClosed(p.deadline) ? "Closed" : countdown?.label || "Open"}
+                    {workFor(p, false) ? "Sent" : workFor(p, true) ? "Draft" : isClosed(p) ? "Closed" : countdown?.label || "Open"}
                   </span>
                 </span>
               </button>
@@ -197,7 +201,7 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
         <h2 className="text-2xl font-semibold">{phase.title}</h2>
         {phase.deadline && (
           <p className="mt-1 text-base text-slate-600">
-            {closed ? "Closed" : "Due"} {formatDay(phase.deadline)}
+            {hasPassed(phase.deadline, event.timezoneOffsetMinutes) ? "Closed" : "Due"} {formatDay(phase.deadline)}
             {phase.deadline.includes("T") && `, ${formatClock(phase.deadline)}`}
           </p>
         )}
@@ -235,7 +239,7 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
           {squads.length > 1 && (
             <Field label="Squad">
               <select value={squad.id} onChange={(e) => setTeamId(e.target.value)} className={pfield}>
-                {squads.map((t) => (
+                {squads.filter((t) => isAdmitted(t) || t.id === squad.id).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.teamName}
                   </option>
@@ -304,10 +308,10 @@ export const SubmitPanel: React.FC<SubmitPanelProps> = ({ event, squads, isSigne
           {message && <Notice tone="bad">{message}</Notice>}
           {saved && <Notice tone="good">{saved === "draft" ? "Saved as a draft. It is not handed in yet." : "Your work was handed in."}</Notice>}
           {draft && !saved && <Notice>This is a draft. It counts only after you hand it in.</Notice>}
-          <button type="submit" className={`${pbtn.primary} w-full`}>
-            {sent ? "Hand in again" : "Hand in"}
+          <button type="submit" disabled={isSending || isUploading} className={`${pbtn.primary} w-full`}>
+            {isSending ? "Sending" : sent ? "Hand in again" : "Hand in"}
           </button>
-          <button type="button" disabled={isUploading} onClick={() => void send(true)} className={`${pbtn.secondary} w-full`}>
+          <button type="button" disabled={isSending || isUploading} onClick={() => void send(true)} className={`${pbtn.secondary} w-full`}>
             Save as draft
           </button>
         </form>

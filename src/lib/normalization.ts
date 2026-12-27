@@ -40,6 +40,11 @@ export function normalizeJudgeScores(evaluations: JudgeEvaluation[]): JudgeEvalu
     judgeGroups.set(ev.judgeId, list);
   }
 
+  // One judge has nobody to be evened out with, so their marks stand as they gave them.
+  if (judgeGroups.size === 1) {
+    return evaluations.map((ev) => ({ ...ev, normalizedZScore: ev.totalWeightedScore }));
+  }
+
   const normalizedResults: JudgeEvaluation[] = [];
 
   judgeGroups.forEach((evals) => {

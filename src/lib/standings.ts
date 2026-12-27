@@ -91,10 +91,10 @@ export function buildEventStandings(
       teamName: row.teamName,
       projectTitle: submission?.problemStatement || "No project handed in",
       memberCount: team?.members?.length || 1,
-      collegeName: team?.collegeName || "Participant Institution",
+      collegeName: team?.collegeName || "",
       judgeCount: row.judgeCount,
       avgRaw: row.averageRawScore,
-      normalized: Math.round(row.averageNormalizedScore),
+      normalized: row.averageNormalizedScore,
       feedback: scores.find((sc) => sc.teamId === row.teamId && sc.feedback)?.feedback || "",
       rank: row.rank,
       parts: evaluations

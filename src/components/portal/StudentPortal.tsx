@@ -85,6 +85,8 @@ export const StudentPortal: React.FC = () => {
     [events, portalOrg]
   );
   const squadEventIds = useMemo(() => new Set(teams.map((t) => t.eventId)), [teams]);
+  /** A cancelled or declined squad has no place, so its event does not say "Registered". */
+  const registeredIds = useMemo(() => new Set(teams.filter(isAdmitted).map((t) => t.eventId)), [teams]);
   const eventById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   const currentEvent = (place.eventId && eventById.get(place.eventId)) || null;
 
@@ -252,7 +254,7 @@ export const StudentPortal: React.FC = () => {
   const tickets = (list: typeof found) => (
     <div className="grid gap-3 md:grid-cols-2 md:gap-4">
       {list.map((ev) => (
-        <EventTicket key={ev.id} event={ev} isRegistered={squadEventIds.has(ev.id)} onOpen={() => go({ eventId: ev.id })} />
+        <EventTicket key={ev.id} event={ev} isRegistered={registeredIds.has(ev.id)} onOpen={() => go({ eventId: ev.id })} />
       ))}
     </div>
   );

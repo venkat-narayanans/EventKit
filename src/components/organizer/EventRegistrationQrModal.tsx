@@ -281,7 +281,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
               <option value="all">All events by {orgName}</option>
               {events.map((ev) => (
                 <option key={ev.id} value={ev.id}>
-                   {ev.title || "Untitled event"} ({(ev.category || "event").replace("_", " ")})
+                   {ev.title || "Untitled event"} ({(ev.category || "event").replace(/_/g, " ")})
                 </option>
               ))}
             </select>
@@ -401,16 +401,18 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 border-t border-slate-100 pt-2 font-medium">
                     <div className="flex items-center gap-1.5 truncate">
                       <MapPin className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
-                      <span className="truncate">{selectedEvent.venue || "Main campus"}</span>
+                      <span className="truncate">{selectedEvent.venue || "To be announced"}</span>
                     </div>
                     <div className="flex items-center gap-1.5 truncate">
                       <Calendar className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
                       <span className="truncate">{formatDate(selectedEvent.startDate)}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 truncate">
-                      <Trophy className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
-                      <span className="truncate">Prize: {selectedEvent.prizes?.pool || "Trophy and certificates"}</span>
-                    </div>
+                    {selectedEvent.prizes?.pool && (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Trophy className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
+                        <span className="truncate">Prize: {selectedEvent.prizes.pool}</span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-1.5 truncate">
                       <CreditCard className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" />
                       <span className="truncate">
@@ -556,7 +558,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                 {/* Event Title Banner */}
                 <div className="space-y-1.5 pt-1">
                   <span className="inline-block rounded-md px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-700">
-                    {selectedEvent ? (selectedEvent.category || "event").replace("_", " ") : orgName}
+                    {selectedEvent ? (selectedEvent.category || "event").replace(/_/g, " ") : orgName}
                   </span>
                   <h2 className="font-semibold tracking-tight text-2xl sm:text-3xl text-slate-900 leading-tight">
                     {selectedEvent ? selectedEvent.title : "Events and registration"}
@@ -594,16 +596,18 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                   <div className="grid grid-cols-2 gap-3 text-left border-t border-b border-slate-100 py-4 text-xs">
                     <div className="space-y-0.5">
                       <div className="text-xs font-semibold text-slate-500">Venue</div>
-                      <div className="font-semibold text-slate-800 truncate">{selectedEvent.venue || "Main campus"}</div>
+                      <div className="font-semibold text-slate-800 truncate">{selectedEvent.venue || "To be announced"}</div>
                     </div>
                     <div className="space-y-0.5">
                       <div className="text-xs font-semibold text-slate-500">Date</div>
                       <div className="font-semibold text-slate-800 truncate">{formatDate(selectedEvent.startDate)}</div>
                     </div>
-                    <div className="space-y-0.5">
-                      <div className="text-xs font-semibold text-slate-500">Prizes</div>
-                      <div className="font-semibold text-blue-600 text-sm">{selectedEvent.prizes?.pool || "Awards and certificates"}</div>
-                    </div>
+                    {selectedEvent.prizes?.pool && (
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-semibold text-slate-500">Prizes</div>
+                        <div className="font-semibold text-blue-600 text-sm">{selectedEvent.prizes.pool}</div>
+                      </div>
+                    )}
                     <div className="space-y-0.5">
                       <div className="text-xs font-semibold text-slate-500">Entry fee</div>
                       <div className="font-semibold text-emerald-600 tabular-nums">

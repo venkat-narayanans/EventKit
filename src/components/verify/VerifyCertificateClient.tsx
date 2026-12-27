@@ -238,7 +238,8 @@ export const VerifyCertificateClient: React.FC<{ code: string }> = ({ code }) =>
                     href={generateLinkedInCertificateUrl({
                       certificateCode: matchedCert.recipient.certificateCode,
                       eventName: matchedCert.eventTitle,
-                      institutionName: matchedCert.recipient.collegeName || SITE_NAME,
+                      // The student's own college did not give this certificate.
+                      institutionName: SITE_NAME,
                       issueDate: matchedCert.recipient.issueDate,
                       verificationUrl: buildCertificateVerifyUrl(
                         matchedCert.recipient.certificateCode

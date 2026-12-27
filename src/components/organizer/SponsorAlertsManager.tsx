@@ -5,6 +5,8 @@ import { FestraMark } from "@/components/FestraMark";
 import { btn, field, PageHeader, Tick } from "./ui";
 import { useStore, getOrganizerEvents, getEventPhases } from "@/lib/store";
 import { EmptyWorkspaceState } from "./EmptyWorkspaceState";
+import { hasPassed } from "@/lib/eventTime";
+import { csvFile } from "@/lib/csv";
 import { saveOrShareGeneratedFile } from "@/lib/mobileNative";
 import type { AlertChannel, EventAlert } from "@/types";
 import { Trash2, Send } from "lucide-react";
@@ -76,7 +78,7 @@ export const SponsorAlertsManager: React.FC = () => {
       eventId: currentEvent.id,
       sponsorName: sponsorName.trim(),
       bountyTitle: bountyTitle.trim(),
-      prizeAmount: prizeAmount.trim() || "Special Bounty Prize",
+      prizeAmount: prizeAmount.trim(),
       problemStatement: problemStatement.trim() || bountyTitle.trim(),
       contactEmail: currentUser?.email,
     });
@@ -100,9 +102,9 @@ export const SponsorAlertsManager: React.FC = () => {
     }
     if (preset === "phase_deadline") {
       setAlertCategory("phase_deadline");
-      const firstPhase = eventPhases[0];
+      const firstPhase = eventPhases.find((p) => !hasPassed(p.deadline, currentEvent.timezoneOffsetMinutes)) || eventPhases[0];
       const deadlineLabel = firstPhase?.deadline
-        ? new Date(firstPhase.deadline).toLocaleString()
+        ? new Date(firstPhase.deadline).toLocaleString("en-IN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })
         : "the deadline";
       setAlertTitle(
         firstPhase
@@ -153,20 +155,17 @@ export const SponsorAlertsManager: React.FC = () => {
   };
 
   const handleExportSponsorCsv = () => {
-    const header = "Sponsor,Bounty Title,Prize,Matching Submissions\n";
-    const rows = eventBounties
-      .map((b) => {
+    const rows = eventBounties.map((b) => {
         const matches = eventSubmissions.filter((s) =>
           `${s.problemStatement} ${s.submissionNotes || ""}`
             .toLowerCase()
             .includes(b.sponsorName.toLowerCase())
         ).length;
-        return `"${b.sponsorName}","${b.bountyTitle}","${b.prizeAmount}",${matches}`;
-      })
-      .join("\n");
+        return [b.sponsorName, b.bountyTitle, b.prizeAmount, matches];
+      });
     void saveOrShareGeneratedFile({
       filename: `${currentEvent.title.replace(/[^a-zA-Z0-9]+/g, "_")}_Sponsor_Metrics.csv`,
-      textContent: header + rows,
+      textContent: csvFile([["Sponsor", "Prize title", "Prize", "Projects that name the sponsor"], ...rows]),
       mimeType: "text/csv;charset=utf-8",
       shareTitle: `${currentEvent.title} Sponsor Track Metrics`,
     });

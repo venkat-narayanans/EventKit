@@ -40,7 +40,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [category, setCategory] = useState<EventCategory>("hackathon");
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
-  const [venue, setVenue] = useState("Main Seminar Hall");
+  const [venue, setVenue] = useState("");
   const [startDate, setStartDate] = useState(() => dateFromToday(30, "09:00"));
   const [endDate, setEndDate] = useState(() => dateFromToday(31, "18:00"));
   const [registrationDeadline, setRegistrationDeadline] = useState(() => dateFromToday(29, "23:59"));
@@ -59,16 +59,18 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const [maxTeams, setMaxTeams] = useState(40);
   const [teamSizeMin, setTeamSizeMin] = useState(2);
   const [teamSizeMax, setTeamSizeMax] = useState(4);
-  const [prizePool, setPrizePool] = useState("₹25,000");
-  const [prizeFirst, setPrizeFirst] = useState("Gold Trophy + Cash Award");
-  const [prizeSecond, setPrizeSecond] = useState("Silver Trophy");
-  const [prizeThird, setPrizeThird] = useState("Bronze Trophy");
+  const [prizePool, setPrizePool] = useState("");
+  const [prizeFirst, setPrizeFirst] = useState("");
+  const [prizeSecond, setPrizeSecond] = useState("");
+  const [prizeThird, setPrizeThird] = useState("");
   const [rulesText, setRulesText] = useState(DEFAULT_RULES.join("\n"));
   const [phases, setPhases] = useState<EventPhase[]>([]);
   const [extras, setExtras] = useState(() => extrasOf());
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    setProblem(null);
     setExtras(extrasOf(editingEvent));
 
     if (editingEvent) {
@@ -92,14 +94,14 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setPrizeFirst(editingEvent.prizes?.first || "");
       setPrizeSecond(editingEvent.prizes?.second || "");
       setPrizeThird(editingEvent.prizes?.third || "");
-      setRulesText((editingEvent.rules || DEFAULT_RULES).join("\n"));
+      setRulesText((editingEvent.rules || []).join("\n"));
       setPhases(editingEvent.phases || []);
     } else {
       setTitle("");
       setCategory("hackathon");
       setTagline("");
       setDescription("");
-      setVenue("Main Seminar Hall");
+      setVenue("");
       setStartDate(dateFromToday(30, "09:00"));
       setEndDate(dateFromToday(31, "18:00"));
       setRegistrationDeadline(dateFromToday(29, "23:59"));
@@ -109,10 +111,10 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       setMaxTeams(40);
       setTeamSizeMin(2);
       setTeamSizeMax(4);
-      setPrizePool("₹25,000");
-      setPrizeFirst("Gold Trophy + Cash Award");
-      setPrizeSecond("Silver Trophy");
-      setPrizeThird("Bronze Trophy");
+      setPrizePool("");
+      setPrizeFirst("");
+      setPrizeSecond("");
+      setPrizeThird("");
       setRulesText(DEFAULT_RULES.join("\n"));
       setPhases([]);
     }
@@ -123,6 +125,16 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || (isPaid && missingPayee)) return;
+    const wrong =
+      endDate <= startDate
+        ? "The event has to end after it starts."
+        : registrationDeadline > endDate
+        ? "Registration has to close before the event ends."
+        : Number(teamSizeMin) > Number(teamSizeMax)
+        ? "The largest squad cannot be smaller than the smallest."
+        : null;
+    setProblem(wrong);
+    if (wrong) return;
 
     const parsedRules = rulesText
       .split(/\r?\n/)
@@ -134,15 +146,15 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       onlineLink: extras.onlineLink.trim(),
       title: title.trim(),
       category,
-      tagline: tagline.trim() || "National college technical competition",
-      description: description.trim() || "Open to all college students.",
+      tagline: tagline.trim(),
+      description: description.trim(),
       accentColor:
         category === "hackathon"
           ? "#3b82f6"
           : category === "robotics"
           ? "#f59e0b"
           : "#10b981",
-      venue: venue.trim() || "Main Seminar Hall",
+      venue: venue.trim(),
       startDate,
       endDate,
       registrationDeadline: registrationDeadline || startDate,
@@ -156,12 +168,13 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
       feeMethod: isPaid ? (online ? ("online" as const) : ("upi" as const)) : undefined,
       feeReceives: isPaid && online ? Math.round(fee) : undefined,
       prizes: {
-        first: prizeFirst.trim() || "Gold Trophy + Cash Award",
-        second: prizeSecond.trim() || "Silver Trophy",
-        third: prizeThird.trim() || "Bronze Trophy",
-        pool: prizePool.trim() || "₹25,000",
+        // What is left empty stays empty. Students read this as a promise.
+        first: prizeFirst.trim(),
+        second: prizeSecond.trim(),
+        third: prizeThird.trim(),
+        pool: prizePool.trim(),
       },
-      rules: parsedRules.length > 0 ? parsedRules : DEFAULT_RULES,
+      rules: parsedRules,
       phases: phases
         .filter((p) => p.title.trim().length > 0)
         .map((p, idx) => ({
@@ -299,6 +312,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <label className="font-semibold text-slate-700">Starts</label>
               <input
                 type="datetime-local"
+                required
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -308,6 +322,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <label className="font-semibold text-slate-700">Ends</label>
               <input
                 type="datetime-local"
+                required
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -317,6 +332,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <label className="font-semibold text-slate-700">Registration closes</label>
               <input
                 type="datetime-local"
+                required
                 value={registrationDeadline}
                 onChange={(e) => setRegistrationDeadline(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -342,7 +358,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
               <input
                 type="number"
                 min={1}
-                max={6}
+                max={10}
                 value={teamSizeMin}
                 onChange={(e) => setTeamSizeMin(Number(e.target.value))}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
@@ -364,7 +380,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
           {/* Prize Pool Breakdown */}
           <div className="rounded-2xl border border-slate-200 bg-blue-50/40 p-4 space-y-3">
             <h3 className="font-semibold tracking-tight text-base text-slate-900">
-              Prizes
+              Prizes (optional)
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div>
@@ -373,7 +389,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                   type="text"
                   value={prizePool}
                   onChange={(e) => setPrizePool(e.target.value)}
-                  placeholder="₹55,000"
+                  placeholder="₹25,000"
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
               </div>
@@ -382,6 +398,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 <input
                   type="text"
                   value={prizeFirst}
+                  placeholder="Trophy and ₹12,000"
                   onChange={(e) => setPrizeFirst(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
@@ -391,6 +408,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 <input
                   type="text"
                   value={prizeSecond}
+                  placeholder="Trophy and ₹8,000"
                   onChange={(e) => setPrizeSecond(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
@@ -400,6 +418,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                 <input
                   type="text"
                   value={prizeThird}
+                  placeholder="Trophy and ₹5,000"
                   onChange={(e) => setPrizeThird(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
@@ -554,6 +573,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
                         onClick={() =>
                           setPhases((prev) => prev.filter((item) => item.id !== p.id))
                         }
+                        aria-label={`Remove phase ${idx + 1}`}
                         className="text-slate-500 hover:text-rose-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -593,6 +613,7 @@ export const CreateEventModal: React.FC<CreateEventModalProps> = ({
             )}
           </div>
 
+          {problem && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{problem}</p>}
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"

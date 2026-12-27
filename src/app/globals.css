@@ -206,20 +206,27 @@ h3 {
 }
 
 /* Dropdowns */
-.workspace select {
+select:not([multiple]) {
   appearance: none;
-  padding-right: 2.25rem;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2343555a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.7rem center;
   background-size: 1rem;
+}
+/* The room for the arrow stays free whatever padding a page asks for, and long choices end in dots. */
+select:not([multiple]) {
+  padding-right: 2.25rem !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Browsers that can style the open list get one that matches. The rest show their own. */
 @supports (appearance: base-select) {
   @media (hover: hover) and (pointer: fine) {
     .workspace select,
     .workspace select::picker(select) { appearance: base-select; }
-    .workspace select { display: block; align-content: center; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+    /* Here the text ignores the padding, so it is cut where the padding starts. */
+    .workspace select:not([multiple]) { display: block; align-content: center; overflow: clip; overflow-clip-margin: content-box; text-align: left; white-space: nowrap; }
     .workspace select::picker-icon { display: none; }
     .workspace select::picker(select) {
       margin-block: 6px;

@@ -2,10 +2,11 @@
 
 import { QrCode, TriangleAlert, X } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isAdmitted } from "@/lib/eventStage";
 import { mayEnter } from "@/lib/teamFee";
 import { useStore, getOrganizerEvents, getNormalizedTeamMembers } from "@/lib/store";
 import { pushAppUrl } from "@/lib/navigation";
-import { evaluateGateScan, GateScanResult } from "@/lib/qr";
+import { evaluateGateScan, GateScanResult, verifyTicketQrPayload } from "@/lib/qr";
 import { hasPermission } from "@/lib/permissions";
 import { loadLocalStationState } from "@/lib/stationMode";
 import {
@@ -123,10 +124,9 @@ export const GateScannerPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (activeEvent?.id) {
-      ensureDefaultCheckpointsForEvent(activeEvent.id);
-    }
-  }, [activeEvent?.id, ensureDefaultCheckpointsForEvent]);
+    const ids = scopeEventId === "all" ? Array.from(myEventIds) : activeEvent ? [activeEvent.id] : [];
+    ids.forEach((id) => ensureDefaultCheckpointsForEvent(id));
+  }, [activeEvent, scopeEventId, myEventIds, ensureDefaultCheckpointsForEvent]);
 
   const activeCheckpoints = useMemo(() => {
     const targetIds = scopeEventId === "all" ? myEventIds : new Set([scopeEventId]);
@@ -186,7 +186,19 @@ export const GateScannerPage: React.FC = () => {
 
   const processTicketScan = useCallback(
     (rawPayload: string) => {
-      if (currentCheckpoint) {
+      // The squad of the pass before this one must not stay on screen under a new answer.
+      setInspectedTeamId(null);
+      const chosen = currentCheckpoint;
+      if (chosen) {
+        // With "All events", a pass counts at the point of the same name in its own event.
+        const pass = scopeEventId === "all" ? verifyTicketQrPayload(rawPayload) : null;
+        const passEventId = pass?.valid
+          ? myTeams.find((t) => t.ticketId.toUpperCase() === (pass.ticketId || "").toUpperCase())?.eventId
+          : undefined;
+        const currentCheckpoint =
+          passEventId && passEventId !== chosen.eventId
+            ? activeCheckpoints.find((c) => c.eventId === passEventId && c.name === chosen.name) || chosen
+            : chosen;
         const cpRes = recordCheckpointQrScan({
           checkpointId: currentCheckpoint.id,
           rawPayload,
@@ -285,6 +297,7 @@ export const GateScannerPage: React.FC = () => {
       isOnline,
       scopeEventId,
       myTeams,
+      activeCheckpoints,
       activeEvent?.title,
       checkInTeamMembers,
     ]
@@ -337,6 +350,11 @@ export const GateScannerPage: React.FC = () => {
         video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
+      // The permission question can be answered after the page was left.
+      if (!videoRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       setCameraActive(true);
 
@@ -374,6 +392,7 @@ export const GateScannerPage: React.FC = () => {
     try {
       const decoded = await decodeQrFromImageFile(file);
       if (!decoded) {
+        setInspectedTeamId(null);
         setOutcome({
           status: "invalid",
           message: "No QR code in that photo. Try a clearer one, or type the pass number.",
@@ -382,6 +401,7 @@ export const GateScannerPage: React.FC = () => {
       }
       processTicketScan(decoded);
     } catch {
+      setInspectedTeamId(null);
       setOutcome({
         status: "invalid",
         message: "That image could not be read.",
@@ -397,7 +417,7 @@ export const GateScannerPage: React.FC = () => {
   };
 
   const scopedTeams = myTeams.filter(
-    (t) => scopeEventId === "all" || t.eventId === scopeEventId
+    (t) => isAdmitted(t) && (scopeEventId === "all" || t.eventId === scopeEventId)
   );
   const checkedInTeamsCount = scopedTeams.filter((t) => t.checkedIn).length;
   const totalMembersCount = scopedTeams.reduce(
@@ -422,6 +442,7 @@ export const GateScannerPage: React.FC = () => {
 
   const recentCheckedTeams = scopedTeams
     .filter((t) => t.checkedIn)
+    .sort((a, b) => (b.checkedInAt || "").localeCompare(a.checkedInAt || ""))
     .slice(0, 6);
 
   const openNameList = () => {
@@ -499,16 +520,18 @@ export const GateScannerPage: React.FC = () => {
             setSelectedCheckpointId(id);
             setOutcome(null);
           }}
-          items={activeCheckpoints.map((cp) => ({
-            id: cp.id,
-            label: cp.name,
-            count: checkpointScans.filter((s) => s.checkpointId === cp.id).length,
-          }))}
+          items={activeCheckpoints
+            // Several events have a "Main Entry". One button stands for all of them.
+            .filter((cp, i, all) => all.findIndex((c) => c.name === cp.name) === i)
+            .map((cp) => {
+              const ids = activeCheckpoints.filter((c) => c.name === cp.name).map((c) => c.id);
+              return { id: cp.id, label: cp.name, count: checkpointScans.filter((s) => ids.includes(s.checkpointId)).length };
+            })}
         />
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-2 lg:gap-12">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="min-w-0 space-y-5">
           {/* The video element stays mounted, because the camera attaches to it. */}
           <div className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden rounded-3xl bg-slate-900 sm:min-h-[360px]">
             <video
@@ -604,7 +627,7 @@ export const GateScannerPage: React.FC = () => {
           </form>
         </div>
 
-        <div className="space-y-8">
+        <div className="min-w-0 space-y-8">
           {outcome && (
             <div
               role="status"
@@ -618,7 +641,7 @@ export const GateScannerPage: React.FC = () => {
                 {good ? <Tick className="h-7 w-7" /> : warn ? <TriangleAlert className="h-6 w-6" /> : <X className="h-7 w-7" />}
               </span>
               <div className="min-w-0">
-              <p className="text-2xl font-semibold leading-tight tracking-[-0.02em]">
+              <p className="text-2xl font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">
                 {good
                   ? outcome.teamName
                   : outcome.status === "already_checked_in"
@@ -627,7 +650,7 @@ export const GateScannerPage: React.FC = () => {
                   ? `${outcome.teamName}, payment not confirmed`
                   : "Pass not recognised"}
               </p>
-              <p className="mt-1 text-sm">{outcome.message}</p>
+              <p className="mt-1 text-sm [overflow-wrap:anywhere]">{outcome.message}</p>
               </div>
               </div>
               {!cameraActive && (
@@ -650,7 +673,7 @@ export const GateScannerPage: React.FC = () => {
                   {inspectedMembers.filter((m) => m.present).length} of {inspectedMembers.length} present
                 </span>
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 [overflow-wrap:anywhere]">
                 {inspectedTeam.collegeName}, {inspectedTeam.ticketId}
               </p>
               <ul className="mt-3 divide-y divide-slate-200 border-t border-slate-200">

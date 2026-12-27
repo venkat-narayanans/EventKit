@@ -10,7 +10,8 @@ import {
 import {
   CERT_CANVAS_HEIGHT,
   CERT_CANVAS_WIDTH,
-  calculateAutoFontSize,
+  badgeMarkup,
+  fitFontSize,
   getElementKind,
   resolveElementText,
 } from "@/lib/certificate";
@@ -31,99 +32,9 @@ interface CertificateCanvasRendererProps {
   className?: string;
 }
 
-const VectorBadge: React.FC<{ style?: CertificateBadgeStyle; color: string }> = ({
-  style = "blue_crest",
-  color,
-}) => {
-  if (style === "gold_seal") {
-    return (
-      <svg viewBox="0 0 120 120" className="w-full h-full drop-shadow-md">
-        <defs>
-          <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#fde68a" />
-            <stop offset="50%" stopColor={color || "#d97706"} />
-            <stop offset="100%" stopColor="#92400e" />
-          </linearGradient>
-        </defs>
-        {/* Ribbon tails */}
-        <path d="M40 84 L30 116 L48 106 L58 118 L58 86 Z" fill={color || "#b45309"} opacity="0.88" />
-        <path d="M80 84 L90 116 L72 106 L62 118 L62 86 Z" fill={color || "#d97706"} opacity="0.95" />
-        {/* Scalloped medallion */}
-        <circle cx="60" cy="52" r="40" fill="url(#goldGrad)" stroke="#fef3c7" strokeWidth="2.5" />
-        <circle cx="60" cy="52" r="32" fill="none" stroke="#ffffff" strokeWidth="1.5" strokeDasharray="4 3" />
-        <polygon
-          points="60,26 66,42 83,42 69,52 74,68 60,58 46,68 51,52 37,42 54,42"
-          fill="#ffffff"
-          opacity="0.95"
-        />
-      </svg>
-    );
-  }
-
-  if (style === "star_ribbon") {
-    return (
-      <svg viewBox="0 0 120 120" className="w-full h-full drop-shadow-sm">
-        <circle cx="60" cy="60" r="48" fill={color} fillOpacity="0.1" stroke={color} strokeWidth="3" />
-        <circle cx="60" cy="60" r="38" fill="none" stroke={color} strokeWidth="1.5" strokeDasharray="5 3" />
-        <polygon
-          points="60,24 68,45 90,45 72,58 79,80 60,67 41,80 48,58 30,45 52,45"
-          fill={color}
-        />
-      </svg>
-    );
-  }
-
-  if (style === "verified_stamp") {
-    return (
-      <svg viewBox="0 0 120 120" className="w-full h-full">
-        <circle cx="60" cy="60" r="50" fill={color} fillOpacity="0.12" stroke={color} strokeWidth="3.5" />
-        <circle cx="60" cy="60" r="41" fill="none" stroke={color} strokeWidth="1.5" strokeDasharray="3 3" />
-        <path
-          d="M40 60 L54 74 L82 44"
-          fill="none"
-          stroke={color}
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <text
-          x="60"
-          y="96"
-          textAnchor="middle"
-          fontSize="10"
-          fontWeight="800"
-          letterSpacing="2"
-          fill={color}
-          fontFamily="Inter, sans-serif"
-        >
-          VERIFIED
-        </text>
-      </svg>
-    );
-  }
-
-  // Default: blue_crest
-  return (
-    <svg viewBox="0 0 120 120" className="w-full h-full drop-shadow-sm">
-      <path
-        d="M60 10 L102 26 L102 62 C102 88 83 104 60 112 C37 104 18 88 18 62 L18 26 Z"
-        fill={color}
-        fillOpacity="0.12"
-        stroke={color}
-        strokeWidth="4"
-      />
-      <path
-        d="M60 22 L91 34 L91 60 C91 80 77 93 60 100 C43 93 29 80 29 60 L29 34 Z"
-        fill={color}
-        fillOpacity="0.92"
-      />
-      <polygon
-        points="60,38 65,51 79,51 68,59 72,72 60,64 48,72 52,59 41,51 55,51"
-        fill="#ffffff"
-      />
-    </svg>
-  );
-};
+const VectorBadge: React.FC<{ style?: CertificateBadgeStyle; color: string }> = ({ style, color }) => (
+  <svg viewBox="0 0 120 120" className="h-full w-full" dangerouslySetInnerHTML={{ __html: badgeMarkup(style, color) }} />
+);
 
 export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps> = ({
   config,
@@ -585,7 +496,7 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                       {qrText}
                     </div>
                     <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                      SHA-256 FEZTRA VERIFIED
+                      CHECK IT ON FEZTRA
                     </div>
                   </div>
                 </div>
@@ -598,10 +509,9 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
               el.textTransform === "uppercase"
                 ? resolvedText.toUpperCase()
                 : resolvedText;
-            const computedSize =
-              el.type === "name"
-                ? calculateAutoFontSize(displayText, W * 0.78, el.fontSize, 26)
-                : el.fontSize;
+            // An empty line stays visible while editing, so that it can still be picked.
+            if (!displayText.trim() && !interactive) return null;
+            const computedSize = fitFontSize(el, displayText, config);
 
             return (
               <div
@@ -610,6 +520,8 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                 onClick={(e) => e.stopPropagation()}
                 style={{
                   ...baseStyle,
+                  // The chosen side of the text sits on the point, exactly as in the downloads.
+                  transform: `translate(${el.textAlign === "left" ? "-12px" : el.textAlign === "right" ? "calc(-100% + 12px)" : "-50%"}, -50%) rotate(${rotation}deg)`,
                   fontSize: `${computedSize}px`,
                   fontWeight: el.fontWeight,
                   fontStyle: el.fontStyle || "normal",
@@ -627,7 +539,7 @@ export const CertificateCanvasRenderer: React.FC<CertificateCanvasRendererProps>
                   interactive ? (el.locked ? "cursor-not-allowed" : "cursor-move") : ""
                 } ${selectionRing}`}
               >
-                {displayText}
+                {displayText || el.label}
                 {isSelected && el.locked && (
                   <span className="ml-2 inline-flex align-middle text-slate-500">
                     <Lock className="h-3.5 w-3.5" />

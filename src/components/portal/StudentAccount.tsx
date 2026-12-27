@@ -37,7 +37,7 @@ export const StudentAccount: React.FC<StudentAccountProps> = ({ account, onLogOu
     <section className="rounded-3xl border border-slate-200 bg-white p-5">
       <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">{account.name}</h2>
       <p className="text-base text-slate-600 [overflow-wrap:anywhere]">{account.email}</p>
-      <p className="text-base text-slate-600 [overflow-wrap:anywhere]">{account.college}</p>
+      {account.college && <p className="text-base text-slate-600 [overflow-wrap:anywhere]">{account.college}</p>}
 
       <div className="mt-4 space-y-3 empty:hidden">
         {saved && <Notice tone="good">{saved}</Notice>}

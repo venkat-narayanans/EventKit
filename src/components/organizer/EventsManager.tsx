@@ -208,7 +208,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
         ) : (
           <ul className="grid gap-4 xl:grid-cols-2">
             {myEvents.map((ev) => {
-              const squads = teams.filter((t) => t.eventId === ev.id).length;
+              // Cancelled and declined squads take no place, but they keep the event from being deleted.
+              const own = teams.filter((t) => t.eventId === ev.id);
+              const squads = own.length;
+              const placed = own.filter(isAdmitted).length;
               return (
                 <li key={ev.id} className="ws-panel ws-ticket group relative flex min-h-40">
                   <EventStub event={ev} all={myEvents} className="w-[5.5rem] sm:w-28" />
@@ -231,10 +234,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
                     <div className="mt-auto flex items-end gap-3 pt-4">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm tabular-nums text-slate-900">
-                          <span className="font-semibold">{squads}</span>{" "}
+                          <span className="font-semibold">{placed}</span>{" "}
                           <span className="text-slate-600">of {ev.maxTeams} squads</span>
                         </p>
-                        <Bar part={squads} whole={ev.maxTeams} className="mt-2 h-2" />
+                        <Bar part={placed} whole={ev.maxTeams} className="mt-2 h-2" />
                       </div>
                       {canManageEvents && (
                         <div className="relative z-10 -mb-1.5 -mr-1.5 flex shrink-0">
@@ -298,8 +301,10 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   /** Squads that paid a UPI ID and wait for someone to find the money. */
   const toCheck = eventTeams.filter((t) => t.paymentStatus === "pending" && t.utrNumber);
   const inLine = eventTeams.filter((t) => !t.cancelledAt && (t.admission === "waiting" || t.admission === "waitlisted"));
-  const checkedInCount = eventTeams.filter((t) => t.checkedIn).length;
-  const allParticipantRows = eventTeams.flatMap((team) =>
+  /** Squads with a place. The others are listed under Squads only, and nobody expects them at the gate. */
+  const placedTeams = eventTeams.filter(isAdmitted);
+  const checkedInCount = placedTeams.filter((t) => t.checkedIn).length;
+  const allParticipantRows = placedTeams.flatMap((team) =>
     getTeamMembers(team).map((member) => ({
       team,
       member,
@@ -312,8 +317,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
   const turnoutPercent =
     totalParticipants > 0
       ? Math.round((presentParticipantsCount / totalParticipants) * 100)
-      : eventTeams.length > 0
-      ? Math.round((checkedInCount / eventTeams.length) * 100)
+      : placedTeams.length > 0
+      ? Math.round((checkedInCount / placedTeams.length) * 100)
       : 0;
 
   const filteredTeams = eventTeams.filter((t) => {
@@ -330,7 +335,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
       t.leaderName.toLowerCase().includes(q) ||
       t.collegeName.toLowerCase().includes(q) ||
       t.ticketId.toLowerCase().includes(q) ||
-      Boolean(t.utrNumber?.includes(q)) ||
+      Boolean(t.utrNumber?.toLowerCase().includes(q)) ||
       memberMatch
     );
   });
@@ -459,8 +464,8 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             <dl className="space-y-3 text-sm text-slate-600">
               {[
                 { label: "people here", value: presentParticipantsCount, of: totalParticipants },
-                { label: "squads checked in", value: checkedInCount, of: eventTeams.length },
-                { label: "squads registered", value: eventTeams.length, of: openedEvent.maxTeams },
+                { label: "squads checked in", value: checkedInCount, of: placedTeams.length },
+                { label: "squads registered", value: placedTeams.length, of: openedEvent.maxTeams },
               ].map((row) => (
                 <div key={row.label} className="flex flex-col-reverse">
                   <dt>{row.label}</dt>
@@ -475,7 +480,7 @@ export const EventsManager: React.FC<EventsManagerProps> = ({
             </dl>
           </div>
           <ArrivalMap
-            squads={eventTeams.map((t) => ({
+            squads={placedTeams.map((t) => ({
               id: t.id,
               name: canViewNameList ? t.teamName : "Squad",
               members: getTeamMembers(t).map((m) => ({ id: m.id, present: Boolean(m.present) })),

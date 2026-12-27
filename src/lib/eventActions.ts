@@ -272,7 +272,9 @@ const sameEmail = (a: string | undefined, b: string | undefined) =>
 const isLeader = (team: RegisteredTeam, actor: WorkspaceActor) => sameEmail(team.leaderEmail, actor.participant?.email);
 
 export function cancelTeam(teamId: string, reason: string): void {
+  const before = findTeam(teamId);
   changeTeam(teamId, {
+    ...(before ? { members: before.members.map((m) => ({ ...m, present: false })) } : {}),
     cancelledAt: new Date().toISOString(),
     cancelReason: text(reason, 300) || undefined,
     checkedIn: false,

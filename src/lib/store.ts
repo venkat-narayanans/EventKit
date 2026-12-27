@@ -67,6 +67,8 @@ import {
   buildWinnerRecipientsFromLeaderboard,
   buildWinnerTemplateFromBase,
   generateBulkCertificates,
+  withHostCollege,
+  withoutMadeUpDetails,
 } from "./certificate";
 import {
   hashPassword,
@@ -625,6 +627,15 @@ export function getNormalizedTeamMembers(team: RegisteredTeam): TeamMember[] {
     id: m.id || `m-${team.id}-${idx + 1}`,
     present: m.present ?? fallbackPresent,
   }));
+}
+
+/** Making a batch again keeps what happened to each certificate: revoked, or sent by email. */
+function keepMarks(batch: GeneratedCertificate[], before: GeneratedCertificate[]): GeneratedCertificate[] {
+  const byCode = new Map(before.map((c) => [c.recipient.certificateCode, c]));
+  return batch.map((c) => {
+    const old = byCode.get(c.recipient.certificateCode);
+    return old ? { ...c, emailSentAt: old.emailSentAt, revokedAt: old.revokedAt, revocationReason: old.revocationReason } : c;
+  });
 }
 
 const DEFAULT_CERT_CONFIG: CertificateConfig = {
@@ -1616,6 +1627,7 @@ export const useStore = create<FestraStore>()(
             eventId: scoreData.eventId,
             team,
             assignments: state.judgeAssignments,
+            isCollegeChecked: state.coiEnabledByEvent[scoreData.eventId],
           });
           if (!access.allowed) return;
         }
@@ -1624,7 +1636,7 @@ export const useStore = create<FestraStore>()(
         );
         const weightedTotal =
           eventRubrics.length > 0
-            ? Math.round(calculateWeightedScore(scoreData.scores, eventRubrics))
+            ? calculateWeightedScore(scoreData.scores, eventRubrics)
             : Math.round(
                 (Object.values(scoreData.scores).reduce((a, b) => a + b, 0) /
                   (Object.keys(scoreData.scores).length || 1)) *
@@ -1807,10 +1819,7 @@ export const useStore = create<FestraStore>()(
 
       generatedCertificates: [],
       generateAllCertificates: (eventId, recipients, eventTitle) => {
-        const templateConfig: CertificateConfig = {
-          ...get().certConfig,
-          eventId,
-        };
+        const templateConfig = withHostCollege({ ...get().certConfig, eventId }, get().currentUser?.institution);
         const batch = generateBulkCertificates(
           templateConfig,
           recipients,
@@ -1823,7 +1832,7 @@ export const useStore = create<FestraStore>()(
             ...state.generatedCertificates.filter(
               (c) => !(c.eventId === eventId && c.batchType === "participation")
             ),
-            ...batch,
+            ...keepMarks(batch, state.generatedCertificates),
           ],
           certStudioView: "gallery",
           certGalleryTab: "participation",
@@ -1837,7 +1846,7 @@ export const useStore = create<FestraStore>()(
       generateHelperCertificates: (eventId, type, lines) => {
         const event = get().events.find((e) => e.id === eventId);
         const batch = generateBulkCertificates(
-          buildHelperTemplate({ ...get().certConfig, eventId }, type),
+          buildHelperTemplate(withHostCollege({ ...get().certConfig, eventId }, get().currentUser?.institution), type),
           buildHelperRecipients(type, lines, event),
           event?.title || "Event",
           type
@@ -1845,7 +1854,7 @@ export const useStore = create<FestraStore>()(
         set((state) => ({
           generatedCertificates: [
             ...state.generatedCertificates.filter((c) => !(c.eventId === eventId && c.batchType === type)),
-            ...batch,
+            ...keepMarks(batch, state.generatedCertificates),
           ],
           certStudioView: "gallery",
           certGalleryTab: type,
@@ -1870,10 +1879,10 @@ export const useStore = create<FestraStore>()(
           event,
           3
         );
-        const winnerTemplate = buildWinnerTemplateFromBase({
-          ...state.certConfig,
-          eventId,
-        });
+        const winnerTemplate = withHostCollege(
+          buildWinnerTemplateFromBase({ ...state.certConfig, eventId }),
+          state.currentUser?.institution
+        );
         const batch = generateBulkCertificates(
           winnerTemplate,
           winners,
@@ -1886,7 +1895,7 @@ export const useStore = create<FestraStore>()(
             ...prev.generatedCertificates.filter(
               (c) => !(c.eventId === eventId && c.batchType === "winner")
             ),
-            ...batch,
+            ...keepMarks(batch, prev.generatedCertificates),
           ],
           activeSection: "certificates",
           certStudioView: "gallery",
@@ -2328,7 +2337,7 @@ export const useStore = create<FestraStore>()(
           sponsorName: data.sponsorName.trim(),
           bountyTitle: data.bountyTitle.trim(),
           problemStatement: data.problemStatement.trim(),
-          prizeAmount: data.prizeAmount.trim() || "Special Track Prize",
+          prizeAmount: data.prizeAmount.trim(),
           contactEmail: data.contactEmail?.trim(),
           logoText: data.logoText?.trim() || data.sponsorName.trim().slice(0, 2).toUpperCase(),
           createdAt: existing?.createdAt || new Date().toISOString(),
@@ -2659,7 +2668,7 @@ export const useStore = create<FestraStore>()(
           compactCertificates?: CompactCertificateRecord[];
           certTemplates?: Record<string, CertificateConfig>;
         };
-        const mergedCertConfig = persisted.certConfig || currentState.certConfig;
+        const mergedCertConfig = withoutMadeUpDetails(persisted.certConfig || currentState.certConfig);
         const hydratedCerts = persisted.compactCertificates
           ? hydrateCertificatesFromStorage(
               persisted.compactCertificates,

@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdmitted } from "@/lib/eventStage";
 import React, { useEffect, useState, useMemo } from "react";
 import { Bar, btn, Count, PageHeader, Ring, Slider, Switch, Tabs } from "./ui";
 import { askServer, useStore, getOrganizerEvents } from "@/lib/store";
@@ -45,7 +46,7 @@ export const JudgingRubricsStudio: React.FC = () => {
   const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
   const eventRubrics = rubrics.filter((r) => r.eventId === currentEvent?.id);
-  const eventTeams = teams.filter((t) => t.eventId === currentEvent?.id);
+  const eventTeams = teams.filter((t) => t.eventId === currentEvent?.id && isAdmitted(t));
   const stationRole = loadLocalStationState().role;
   const canManageEvents = hasPermission(currentUser, "manage_events", stationRole);
   const canLeaderboard = hasPermission(currentUser, "leaderboard", stationRole);
@@ -71,9 +72,10 @@ export const JudgingRubricsStudio: React.FC = () => {
           eventId: currentEvent.id,
           team: t,
           assignments: judgeAssignments,
+          isCollegeChecked: coiEnabledByEvent[currentEvent.id],
         }).allowed
     );
-  }, [eventTeams, currentEvent, currentUser, judgeAssignments]);
+  }, [eventTeams, currentEvent, currentUser, judgeAssignments, coiEnabledByEvent]);
 
   const blockedTeams = useMemo(() => {
     if (!currentEvent) return [];
@@ -85,10 +87,11 @@ export const JudgingRubricsStudio: React.FC = () => {
           eventId: currentEvent.id,
           team: t,
           assignments: judgeAssignments,
+          isCollegeChecked: coiEnabledByEvent[currentEvent.id],
         }),
       }))
       .filter((entry) => !entry.access.allowed);
-  }, [eventTeams, currentEvent, currentUser, judgeAssignments]);
+  }, [eventTeams, currentEvent, currentUser, judgeAssignments, coiEnabledByEvent]);
 
   // Judge scoring state
   const [selectedTeamId, setSelectedTeamId] = useState(accessibleTeams[0]?.id || "");
@@ -215,6 +218,7 @@ export const JudgingRubricsStudio: React.FC = () => {
       eventId: currentEvent.id,
       team: selectedTeam,
       assignments: judgeAssignments,
+          isCollegeChecked: coiEnabledByEvent[currentEvent.id],
     });
     if (!access.allowed) return;
 
@@ -284,7 +288,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                 <span>Who judges whom</span>
               </h3>
               <p className="text-sm text-slate-600 mt-0.5">
-                Judges are never given a squad from their own college.
+                {coiEnabled ? "Judges are never given a squad from their own college." : "Judges may be given squads from their own college."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -543,7 +547,7 @@ export const JudgingRubricsStudio: React.FC = () => {
                     type="text"
                     required
                     readOnly={isJudgeAccount}
-                    placeholder="Dr. K. Ramanathan"
+                    placeholder="Name of the judge"
                     value={judgeName}
                     onChange={(e) => setJudgeName(e.target.value)}
                     className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:bg-white"

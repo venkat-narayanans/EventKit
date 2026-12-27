@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { CertificateBatchType, GeneratedCertificate, RegisteredTeam } from "@/types";
 import { SITE_URL } from "@/lib/seo";
+import { csvFile } from "@/lib/csv";
 import { useStore } from "@/lib/store";
 import { CertificateCanvasRenderer } from "./CertificateCanvasRenderer";
 import { buildCertificateVerifyUrl } from "@/lib/qr";
@@ -14,6 +15,7 @@ import {
   generateLinkedInCertificateUrl,
   renderCertificateToPngDataUrl,
   renderCertificateToSvg,
+  withDisplayFont,
 } from "@/lib/certificate";
 import {
   ArrowLeft,
@@ -80,7 +82,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   onMakeHelpers,
 }) => {
   const pdfJob = usePdfJob();
-  const { revokeCertificate, reinstateCertificate } = useStore();
+  const { revokeCertificate, reinstateCertificate, currentUser } = useStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [columns, setColumns] = useState<2 | 3>(3);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -272,9 +274,10 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
   const handleSingleEmailDispatch = (cert: GeneratedCertificate) => sendCertificates([cert]);
 
   const handleCopyAllEmails = () => {
-    const emails = activeList.map((c) => c.recipient.email).join(", ");
+    const list = Array.from(new Set(activeList.map((c) => c.recipient.email).filter((e) => e.includes("@"))));
+    const emails = list.join(", ");
     navigator.clipboard?.writeText(emails);
-    showToast(`Copied ${activeList.length} email addresses.`);
+    showToast(`Copied ${list.length} email address${list.length === 1 ? "" : "es"}.`);
   };
 
   const handleDownloadDispatchCsv = () => {
@@ -293,16 +296,16 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     const rows = activeList.map((c) => [
       c.recipient.certificateCode,
       c.batchType,
-      `"${c.recipient.name}"`,
+      c.recipient.name,
       c.recipient.email,
-      `"${c.recipient.teamName}"`,
-      `"${c.recipient.collegeName}"`,
-      `"${c.recipient.leaderboardPlace || c.recipient.awardRole}"`,
-      `"${c.recipient.projectTitle || ""}"`,
+      c.recipient.teamName,
+      c.recipient.collegeName,
+      c.recipient.leaderboardPlace || c.recipient.awardRole,
+      c.recipient.projectTitle || "",
       buildCertificateVerifyUrl(c.recipient.certificateCode),
       c.emailSentAt ? "Sent" : "Pending",
     ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csv = csvFile([headers, ...rows]);
     void saveOrShareGeneratedFile({
       filename: `Feztra_${activeTab}_email_dispatch_${activeList.length}.csv`,
       textContent: csv,
@@ -311,11 +314,9 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
     });
   };
 
-  const handleDownloadSvg = (cert: GeneratedCertificate) => {
-    const svg = renderCertificateToSvg(
-      cert.templateSnapshot,
-      cert.recipient,
-      cert.eventTitle
+  const handleDownloadSvg = async (cert: GeneratedCertificate) => {
+    const svg = await withDisplayFont(
+      renderCertificateToSvg(cert.templateSnapshot, cert.recipient, cert.eventTitle)
     );
     const safeName = cert.recipient.name.replace(/[^a-zA-Z0-9]+/g, "_");
     void saveOrShareGeneratedFile({
@@ -343,7 +344,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
         shareTitle: `${cert.recipient.name} — Certificate PNG`,
       });
     } catch {
-      handleDownloadSvg(cert);
+      await handleDownloadSvg(cert);
     } finally {
       setDownloadingId(null);
     }
@@ -372,6 +373,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
 <head>
   <title>Feztra ${activeTab === "winner" ? "Winner" : "Participation"} Certificates (${targetCerts.length})</title>
   <style>
+    @font-face { font-family: "Festra Certificate"; src: url("${window.location.origin}/fonts/lilita-one.woff2") format("woff2"); font-weight: 100 900; }
     @page { size: A4 landscape; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #e2e8f0; font-family: Inter, sans-serif; }
@@ -744,7 +746,8 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                 const linkedInUrl = generateLinkedInCertificateUrl({
                   certificateCode: cert.recipient.certificateCode,
                   eventName: cert.eventTitle,
-                  institutionName: cert.recipient.collegeName,
+                  // The college that gives the certificate, not the one the student studies at.
+                  institutionName: currentUser?.institution || "Feztra",
                   issueDate: cert.recipient.issueDate,
                   verificationUrl: buildCertificateVerifyUrl(cert.recipient.certificateCode),
                 });
@@ -808,7 +811,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                             }`}
                           >
                             {isWinnerCard
-                              ? `#${cert.recipient.leaderboardRank || 1} Winner`
+                              ? `Place ${cert.recipient.leaderboardRank || 1}`
                               : { participation: "Participant", winner: "Winner", judge: "Judge", mentor: "Mentor", volunteer: "Volunteer" }[activeTab]}
                           </span>
                         </div>
@@ -951,7 +954,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
                   )}
                 </div>
                 <p className="mt-0.5 text-sm text-slate-600">
-                  {activeLightboxCert.recipient.email}, {activeLightboxCert.recipient.teamName}
+                  {[activeLightboxCert.recipient.email, activeLightboxCert.recipient.teamName].filter(Boolean).join(", ")}
                 </p>
                 <p className="text-sm tabular-nums text-slate-600">{activeLightboxCert.recipient.certificateCode}</p>
               </div>
@@ -1052,7 +1055,7 @@ export const CertificateGallery: React.FC<CertificateGalleryProps> = ({
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-semibold tracking-tight text-2xl text-slate-900 uppercase">
-                  Send {activeTab === "winner" ? "WINNER" : "PARTICIPATION"} certificates by email ({activeList.length})
+                  Send {activeTab === "winner" ? "winner " : isHelperTab ? "" : "participation "}certificates by email ({activeList.length})
                 </h3>
                 <p className="text-slate-500 text-xs">
                   Each student gets a link to their own certificate.

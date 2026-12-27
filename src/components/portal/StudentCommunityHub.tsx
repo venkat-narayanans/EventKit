@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { isAdmitted } from "@/lib/eventStage";
 import { useStore } from "@/lib/store";
 import { MATCHMAKING_SKILL_TAGS, MENTOR_TOPIC_TAGS } from "@/lib/matchmaking";
 import type { Event, OpenTeamSummary, RegisteredTeam } from "@/types";
@@ -59,8 +60,16 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
   const [joinError, setJoinError] = useState<string | null>(null);
   const [requestToast, setRequestToast] = useState<string | null>(null);
 
-  const activeTicketTeam =
-    enrolledTeams.find((t) => t.id === ticketTeamId) || enrolledTeams[0];
+  // Someone who logs in while this page is open finds their card filled in.
+  useEffect(() => {
+    setSoloName((v) => v || defaultName);
+    setSoloEmail((v) => v || defaultEmail);
+    setSoloCollege((v) => v || defaultCollege);
+  }, [defaultName, defaultEmail, defaultCollege]);
+
+  // Only squads with a place can ask a mentor or take someone in.
+  const placedTeams = enrolledTeams.filter(isAdmitted);
+  const activeTicketTeam = placedTeams.find((t) => t.id === ticketTeamId) || placedTeams[0];
 
   const eventTickets = useMemo(() => {
     const teamIds = new Set(enrolledTeams.map((t) => t.id));
@@ -124,7 +133,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       eventId: event.id,
       name: soloName,
       email: soloEmail,
-      college: soloCollege || "Campus Participant",
+      college: soloCollege.trim(),
       skills: selectedSkills,
       bio: soloBio || "",
       lookingForTeam,
@@ -149,7 +158,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
       teamName: team.teamName,
       applicantName: soloName.trim(),
       applicantEmail: soloEmail.trim(),
-      applicantCollege: soloCollege.trim() || "Campus Participant",
+      applicantCollege: soloCollege.trim(),
       skills: selectedSkills,
       note: soloBio.trim() || "",
     });
@@ -171,9 +180,11 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               <div key={b.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-sm space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-blue-700">{b.sponsorName}</span>
-                  <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-semibold text-emerald-700">
-                    {b.prizeAmount}
-                  </span>
+                  {b.prizeAmount && (
+                    <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-semibold text-emerald-700">
+                      {b.prizeAmount}
+                    </span>
+                  )}
                 </div>
                 <div className="text-sm font-bold text-slate-900">{b.bountyTitle}</div>
                 <p className="text-slate-600">{b.problemStatement}</p>
@@ -194,7 +205,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
           </p>
         </div>
 
-        {enrolledTeams.length === 0 ? (
+        {placedTeams.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
             Register your squad first, then you can ask a mentor.
           </div>
@@ -212,7 +223,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
                 onChange={(e) => setTicketTeamId(e.target.value)}
                 className="min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-500"
               >
-                {enrolledTeams.map((t) => (
+                {placedTeams.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.teamName}
                   </option>
@@ -318,7 +329,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
               <div key={req.id} className="rounded-xl bg-white border border-blue-100 p-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-bold text-slate-900">
-                    {req.applicantName} ({req.applicantCollege})
+                    {req.applicantName}{req.applicantCollege && ` (${req.applicantCollege})`}
                   </div>
                   <div className="text-slate-600">
                     Wants to join <strong>{req.teamName}</strong>. {req.skills.length > 0 && `Skills: ${req.skills.join(", ")}`}
@@ -424,8 +435,8 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
         </form>
 
         {/* Open Squads & Solo Builders Lists */}
-        <div className="grid gap-4 sm:grid-cols-2 text-sm">
-          <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+          <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
             <div className="font-bold text-slate-800">
               Squads with space ({teamsWithOpenSlots.length})
             </div>
@@ -457,7 +468,7 @@ export const StudentCommunityHub: React.FC<StudentCommunityHubProps> = ({
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
             <div className="font-bold text-slate-800">
               Students looking for a squad ({eventProfiles.length})
             </div>

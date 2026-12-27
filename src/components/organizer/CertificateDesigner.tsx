@@ -12,6 +12,9 @@ import {
 } from "@/types";
 import {
   CERTIFICATE_TEMPLATES,
+  isDarkColor,
+  withDisplayFont,
+  withHostCollege,
   buildRecipientsFromEvent,
   getElementKind,
   parseRecipientsFromText,
@@ -114,7 +117,8 @@ const VARIABLE_TOKENS = [
   { label: "Team / Squad", token: "{{team_name}}" },
   { label: "Project Title", token: "{{project_title}}" },
   { label: "Leaderboard Place", token: "{{leaderboard_place}}" },
-  { label: "College", token: "{{college_name}}" },
+  { label: "Your college", token: "{{host_college}}" },
+  { label: "Student's college", token: "{{college_name}}" },
   { label: "Event Title", token: "{{event_title}}" },
   { label: "Cert ID", token: "{{certificate_id}}" },
   { label: "Issue Date", token: "{{issue_date}}" },
@@ -150,6 +154,9 @@ export const CertificateDesigner: React.FC = () => {
     markCertificateEmailsSent,
     currentUser,
   } = useStore();
+
+  /** The design as it comes out: with the organiser's own college in place of the token. */
+  const shownConfig = useMemo(() => withHostCollege(certConfig, currentUser?.institution), [certConfig, currentUser?.institution]);
 
   const myEvents = getOrganizerEvents(events, currentUser);
   const currentEvent = myEvents.find((e) => e.id === selectedEventId) || myEvents[0];
@@ -442,7 +449,7 @@ export const CertificateDesigner: React.FC = () => {
       yPercent: 50,
       fontSize,
       fontFamily: fontSize >= 36 ? "Georgia, serif" : "Inter, sans-serif",
-      color: certConfig.backgroundColor === "#0f172a" ? "#ffffff" : "#0f172a",
+      color: isDarkColor(certConfig.backgroundColor) ? "#ffffff" : "#0f172a",
       fontWeight,
       enabled: true,
     });
@@ -522,8 +529,8 @@ export const CertificateDesigner: React.FC = () => {
   };
 
   // Sample Download / Native Share Handlers
-  const handleDownloadSampleSvg = () => {
-    const svg = renderCertificateToSvg(certConfig, previewRecipient, eventTitle);
+  const handleDownloadSampleSvg = async () => {
+    const svg = await withDisplayFont(renderCertificateToSvg(shownConfig, previewRecipient, eventTitle));
     const safeName = (previewRecipient?.name || "Sample").replace(/[^a-zA-Z0-9]+/g, "_");
     void saveOrShareGeneratedFile({
       filename: `Sample_Certificate_${safeName}.svg`,
@@ -536,7 +543,7 @@ export const CertificateDesigner: React.FC = () => {
   const handleDownloadSamplePng = async () => {
     try {
       const dataUrl = await renderCertificateToPngDataUrl(
-        certConfig,
+        shownConfig,
         previewRecipient,
         eventTitle,
         2
@@ -549,7 +556,7 @@ export const CertificateDesigner: React.FC = () => {
         shareTitle: "Feztra Certificate (PNG)",
       });
     } catch {
-      handleDownloadSampleSvg();
+      await handleDownloadSampleSvg();
     }
   };
 
@@ -1455,7 +1462,7 @@ export const CertificateDesigner: React.FC = () => {
                   className="rounded-lg overflow-hidden shadow-[0_22px_55px_-16px_rgba(15,23,42,0.3)] ring-1 ring-slate-950/10 bg-white"
                 >
                   <CertificateCanvasRenderer
-                    config={certConfig}
+                    config={shownConfig}
                     recipient={previewRecipient}
                     eventTitle={eventTitle}
                     interactive={true}

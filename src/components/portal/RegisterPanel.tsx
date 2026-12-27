@@ -71,6 +71,10 @@ export const RegisterPanel: React.FC<RegisterPanelProps> = ({ event, squads, onR
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isRegistering || !teamName.trim() || !leaderEmail.trim()) return;
+    if (teammates.some((tm) => tm.email.trim() && !tm.name.trim())) {
+      setError("One of your teammates has an email but no name. Add the name, or empty the email.");
+      return;
+    }
     const named = teammates.filter((tm) => tm.name.trim());
     if (named.some((tm) => tm.email.trim() && !isValidEmail(tm.email.trim()))) {
       setError("One of the teammate emails is not valid.");
