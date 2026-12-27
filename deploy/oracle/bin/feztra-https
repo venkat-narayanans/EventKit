@@ -27,7 +27,7 @@ has() { [ -s "/etc/letsencrypt/live/$1/fullchain.pem" ]; }
   printf 'server {\n  listen 80 default_server;\n  listen [::]:80 default_server;\n  server_name _;\n'
   printf '  location /.well-known/acme-challenge/ { root /var/www/acme; }\n  location / { return 444; }\n}\n'
   if has $main || has test; then
-    printf 'server {\n  listen 443 ssl default_server;\n  listen [::]:443 ssl default_server;\n  ssl_reject_handshake on;\n}\n'
+    printf 'server {\n  listen 443 ssl http2 default_server;\n  listen [::]:443 ssl http2 default_server;\n  ssl_reject_handshake on;\n}\n'
   fi
   if has $main; then
     printf 'server {\n  listen 80;\n  listen [::]:80;\n  server_name %s www.%s;\n' $main $main
