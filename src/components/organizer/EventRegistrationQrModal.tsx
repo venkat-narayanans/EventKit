@@ -542,7 +542,7 @@ export const EventRegistrationQrModal: React.FC<EventRegistrationQrModalProps> =
                     </div>
                     <div className="text-left">
                       <div className="font-semibold tracking-tight text-xl text-slate-900 leading-none">
-                        FEZTRA 2026
+                        FEZTRA
                       </div>
                       <div className="text-xs font-semibold text-blue-600">
                         Campus events

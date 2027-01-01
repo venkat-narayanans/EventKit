@@ -135,6 +135,11 @@ describe("UI Components Render & Runtime Regression Suite", () => {
     expect(
       await screen.findByText(/Print it for notice boards/i)
     ).toBeTruthy();
+
+    // The poster is printed in any year, so the brand line must not carry one.
+    const poster = document.getElementById("festra-printable-poster");
+    expect(poster?.textContent).toContain("FEZTRA");
+    expect(poster?.textContent).not.toMatch(/FEZTRA\s*20\d\d/);
   });
 
   it("HomeClient renders Landing on / and respects ?view=portal and browser popstate back navigation", async () => {
